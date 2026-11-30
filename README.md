@@ -4,7 +4,7 @@ Extension VS Code qui affiche un workflow Plone (DCWorkflow) sous forme de graph
 
 ## Ce qu'elle fait
 
-- **`workflows/<id>/definition.xml`** : graphe des états et des transitions, édition dans des panneaux, matrice états × permissions avec copier-coller, grille des rôles d'un état, tableau des erreurs, chemins entre deux états, traductions PO et marques des différences avec le dernier commit.
+- **`workflows/<id>/definition.xml`** : graphe des états et des transitions, avec recherche et réorganisation, édition dans des panneaux, matrice filtrable états × permissions avec copier-coller, grille des rôles d'un état, tableau des erreurs, chemins entre deux états, traductions PO et marques des différences avec le dernier commit.
 - **`workflows.xml`** : quel workflow est lié à quel type de contenu, et création d'un workflow.
 - **Validation** : onglet Problèmes de VS Code, soulignement dans le XML, corrections rapides et alertes sur le graphe, pour chaque `definition.xml` ouvert.
 

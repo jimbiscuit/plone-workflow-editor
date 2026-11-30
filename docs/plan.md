@@ -34,6 +34,8 @@ src/
     view/paths.ts       # chemins entre deux états
     view/problemsTable.ts # filtres et regroupement du tableau des erreurs
     view/workflowsView.ts # workflows.xml → vue envoyée à la webview, classée par workflow
+    view/graphSearch.ts   # recherche dans le graphe et nœuds à cadrer
+    view/text.ts          # comparaison de textes sans casse ni accents
     i18n/               # lecture des .po et recherche des traductions
     diff/               # différences avec le dernier commit, et leur fusion pour l'affichage
     layout/             # placement, definition.layout.json et géométrie des flèches
@@ -58,7 +60,7 @@ webview/                # React + @xyflow/react + elkjs, bundle Vite → dist/we
   panels/{Details,StatePanel,StatePermissions,CellPanel,TransitionPanel,WorkflowPanel,VariableFields,fields,common}.tsx,
   MatrixTab.tsx, Matrix.tsx, RoleGrid.tsx, OrphanList.tsx, InvalidBanner.tsx, Alert.tsx, problems.ts,
   AddPermissionRow.tsx, ChangeMark.tsx, clipboard.ts, marks.ts, showRoles.ts, vscodeApi.ts,
-  ProblemsTab.tsx,
+  ProblemsTab.tsx, GraphSearch.tsx, showInGraph.ts,
   WorkflowsApp.tsx, WorkflowBlock.tsx  # workflows.xml
 test/
   fixtures/synthetic.xml         # constructions absentes des vrais fichiers
@@ -166,6 +168,7 @@ test/
   - `orphan-transition` (avertissement) : transition utilisée par aucun état ;
   - `duplicate-role` (avertissement) : même rôle deux fois dans une map ;
   - `duplicate-id` (erreur) : deux états ou deux transitions de même identifiant, signalés à partir du second. Les références désignent le premier.
+  - `duplicate-permission-map` (erreur) : deux maps d'un état pour la même permission, signalées à partir de la deuxième. Une correction retire la map seulement si elle répète la première (`acquired` et ensemble des rôles) et ne contient ni commentaire ni élément non géré. Entre deux maps différentes, aucune : celle que Plone applique n'a pas été vérifiée.
 - **Maps manquantes** : une permission mappée dans **aucun** état (`Manage portal` dans codt et envclassone) donne un seul avertissement, sur sa ligne `<permission>`. Sinon, un avertissement par état concerné.
 - **Suggestion de permission** : la plus proche (Levenshtein), si elle est seule à cette distance et à 20 % au plus de la longueur du nom écrit. Au-delà, les fixtures donnent de mauvaises propositions. Si l'état a déjà une map pour elle, il n'y a pas de correction.
 - Réglage `ploneWorkflow.validation.rules` : `{ "<ruleId>": "error" | "warning" | "info" | "off" }`. Une valeur inconnue est ignorée.
@@ -211,7 +214,7 @@ test/
   - après la dernière ligne des deux vues (`AddPermissionRow.tsx`) : ajouter une permission, avec la demande `addPermission` ;
   - après la dernière colonne de la grille des rôles : un champ ouvre une colonne pour un rôle. Le XML ne change qu'à la première case cochée. Un rôle déjà affiché est seulement amené dans la vue.
 - Sur un XML invalide, seules la copie et la consultation restent possibles.
-- **Limite connue** : quand un état a deux maps pour la même permission, les panneaux et la matrice ne montrent que la première, avec un avertissement dans l'éditeur de rôles. La validation ne le signale pas.
+- **Limite connue** : quand un état a deux maps pour la même permission, les panneaux et la matrice ne montrent que la première, avec un avertissement dans l'éditeur de rôles. La règle `duplicate-permission-map` le signale.
 
 ### J6 : workflows.xml
 - **Un `portal_type` n'a qu'un seul workflow**, partagé ou non avec d'autres types (règle donnée par l'utilisateur ; le vrai fichier la respecte : 32 types, 8 workflows partagés). Un premier tableau « type → chaîne de workflows » a été abandonné pour cette raison.
@@ -302,7 +305,7 @@ test/
 - Filtres, regroupement et groupes repliés sont gardés dans l'état de la webview.
 - Sous 1150 px, la sévérité se réduit à son symbole et la règle passe à la ligne. Sous 920 px, la colonne Permission est masquée : chaque message cite sa permission, ce qu'un test vérifie sur les fixtures.
 - Ni l'extension ni le protocole n'ont changé : tout vient du message `diagnostics`. La logique est dans `core/view/problemsTable.ts`.
-- Non prévu : tri par colonne, corrections rapides depuis le tableau, centrage du graphe sur la sélection, anomalies des autres workflows.
+- Non prévu : tri par colonne, corrections rapides depuis le tableau, anomalies des autres workflows. Le centrage du graphe passe par « Voir dans le graphe » (voir « Recherche et centrage »).
 
 ### Retour vers workflows.xml
 - Bouton « ← workflows.xml » dans l'en-tête de l'éditeur de `definition.xml`, disponible même sur un XML invalide. Message `openWorkflows`.
@@ -310,6 +313,28 @@ test/
 - Elle s'ouvre dans l'éditeur nodal, filtre vidé, sur le bloc du workflow, surligné 3 s (message `showWorkflow`, comme après une création). Le workflow est désigné par le **dossier** de la définition (espaces ↔ `_`), pas par son `workflow_id`. S'il n'est cité nulle part, un message le dit.
 - `WorkflowsEditorProvider.show` : une webview masquée est détruite et ne reçoit rien. La demande attend son prochain `ready`. Un éditeur déjà visible reste dans sa colonne.
 - **Limite connue** : depuis un profil sans `workflows.xml`, hors du dossier ouvert, rien n'est trouvé.
+
+### Réorganiser le graphe
+- Bouton des contrôles du graphe et menu du fond, même sur un XML invalide (le XML n'est pas touché). Toujours confirmé : les positions et les flèches déviées sont perdues, **sans annulation**.
+- `LayoutStore.reset` n'agit que sur le mode en cours. En `file`, `definition.layout.json` est supprimé, puis recréé au prochain déplacement ; un fichier illisible n'est jamais supprimé, et rien n'est alors redisposé. Des positions restées d'un autre mode sont gardées.
+- Messages `resetLayout`, puis `layout` avec `reset: true` : la webview relance ELK et recadre. Comme à la première ouverture, les nouvelles positions ne sont mémorisées qu'au premier déplacement.
+
+### Recherche et centrage
+- Champ en haut à gauche du graphe ; Ctrl/Cmd+F y mène sur l'onglet Graphe. États puis transitions, par identifiant, `title` ou traduction chargée (même non affichée), sans casse ni accents. D'abord les identifiants qui commencent par le texte, puis ceux qui le contiennent, puis les autres.
+- Flèches, Entrée ou clic choisissent. Échap vide le champ puis le quitte, sans fermer les chemins.
+- Le résultat est sélectionné et cadré, à l'échelle 1 au plus : l'état, ou les états que relie la transition. Une transition sans flèche est seulement sélectionnée. Les éléments supprimés et les nœuds fantômes ne sont pas cherchés.
+- « Voir dans le graphe », dans les panneaux État et Transition, fait de même depuis la matrice ou le tableau des erreurs.
+- **`fitView` (@xyflow/react 13)** : un `padding` donné en nombre compte en pixels. Les marges sont donc écrites en pourcentage.
+- Non vérifié : Ctrl+F dans un vrai VS Code (essayé dans Chromium).
+
+### Filtre de la matrice
+- Champs « Permissions » et « États » (identifiant ou titre), sans casse ni accents ; les termes séparés par des virgules s'additionnent. La case d'angle compte « n sur m ».
+- La plage, le clavier, la copie, le collage et le panneau des cases utilisent les mêmes axes (`matrixAxes`, `rangeBetween`) : **aucune case masquée n'est modifiée**. Changer le filtre efface la sélection de cases.
+- Ctrl+C et Ctrl+V dans un champ de filtre restent ceux du navigateur.
+- Les lignes et colonnes supprimées suivent le même filtre. La ligne « + » reste.
+- « Un état » : seul le filtre des permissions vaut. Les actions d'une colonne ne visent alors que les lignes affichées, et leur libellé le dit. « Copier le rôle » prend toujours l'état entier.
+- Les menus d'un en-tête d'état gardent leur portée : l'état entier, et tous les états marqués, même masqués (le libellé donne leur nombre).
+- **Limite connue** : une permission ajoutée, ou un état créé ou renommé, qui ne répond pas au filtre n'apparaît pas ; seul le compte « n sur m » le montre.
 
 ## Fichiers critiques
 - `src/core/xml/tokenizer.ts` et `tree.ts` : la garantie de préservation du format en dépend.
