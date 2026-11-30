@@ -19,6 +19,7 @@ import {
   copyRole,
   pasteOnRange,
   stateRows,
+  textFilter,
 } from "../src/core/view/permissions";
 import type { StateView, WorkflowView } from "../src/core/view/workflowView";
 import { AddPermissionRow } from "./AddPermissionRow";
@@ -35,6 +36,8 @@ interface Props {
   /** Les colonnes de rôles, dans l'ordre. */
   roles: string[];
   onAddRole: (role: string) => void;
+  /** Le filtre des permissions, tel que saisi. */
+  filter: string;
   problems: ProblemView[];
   /** Faux quand le XML est invalide. */
   editable: boolean;
@@ -77,15 +80,20 @@ function RolePrompt({
   );
 }
 
-export function RoleGrid({ view, state, roles: columns, onAddRole, problems, editable }: Props) {
+export function RoleGrid({ view, state, roles: columns, onAddRole, filter, problems, editable }: Props) {
   const clipboard = useContext(ClipboardContext);
-  const rows = stateRows(view, state.key);
+  const allRows = stateRows(view, state.key);
+  const matches = textFilter(filter);
+  /** Les lignes affichées : les actions sur une colonne ne visent qu'elles. */
+  const rows = matches ? allRows.filter(({ permission }) => matches(permission)) : allRows;
+  const visible = new Set(rows.map(({ permission }) => permission));
   const changes = useContext(ChangesContext);
+  // Les lignes supprimées sont placées parmi toutes les autres, puis filtrées comme elles.
   const shownRows = shownStateRows(
-    rows.map(({ permission }) => permission),
+    allRows.map(({ permission }) => permission),
     changes,
     state.key,
-  );
+  ).filter((row) => (row.deleted ? !matches || matches(row.item) : visible.has(row.key)));
   // Un rôle que l'état a perdu garde sa colonne, même une fois l'éditeur rouvert.
   const lost = Object.values(changes?.cells ?? {})
     .filter(({ stateKey }) => stateKey === state.key)
@@ -102,7 +110,7 @@ export function RoleGrid({ view, state, roles: columns, onAddRole, problems, edi
   const scroller = useRef<HTMLDivElement>(null);
 
   // Les actions d'un menu ouvert désignent des éléments qui ont pu changer.
-  useEffect(closeMenu, [view, state.key, editable, closeMenu]);
+  useEffect(closeMenu, [view, state.key, filter, editable, closeMenu]);
 
   // Seul le défilement horizontal change : les en-têtes restent en haut.
   useEffect(() => {
@@ -154,9 +162,18 @@ export function RoleGrid({ view, state, roles: columns, onAddRole, problems, edi
     );
   };
 
+  const nothing = rows.length === 0;
+  /** Avec un filtre, le libellé dit que les lignes masquées ne sont pas touchées. */
+  const acquiredWhere = matches ? "sur les permissions affichées" : "partout";
+  const roleWhere = matches ? "pour les permissions affichées" : "pour toutes les permissions";
+
   const acquiredItems = (): MenuItem[] => [
-    { label: "Cocher « acquired » partout", action: () => everywhere({ acquired: true }) },
-    { label: "Décocher « acquired » partout", action: () => everywhere({ acquired: false }) },
+    { label: `Cocher « acquired » ${acquiredWhere}`, disabled: nothing, action: () => everywhere({ acquired: true }) },
+    {
+      label: `Décocher « acquired » ${acquiredWhere}`,
+      disabled: nothing,
+      action: () => everywhere({ acquired: false }),
+    },
   ];
 
   const roleItems = (role: string) => (): MenuItem[] => {
@@ -169,8 +186,8 @@ export function RoleGrid({ view, state, roles: columns, onAddRole, problems, edi
         disabled: copied === null,
         action: () => copy(copied),
       },
-      { label: "Cocher pour toutes les permissions", action: () => everywhere({ addRoles: [role] }) },
-      { label: "Décocher pour toutes les permissions", action: () => everywhere({ removeRoles: [role] }) },
+      { label: `Cocher ${roleWhere}`, disabled: nothing, action: () => everywhere({ addRoles: [role] }) },
+      { label: `Décocher ${roleWhere}`, disabled: nothing, action: () => everywhere({ removeRoles: [role] }) },
     ];
   };
 
@@ -203,7 +220,8 @@ export function RoleGrid({ view, state, roles: columns, onAddRole, problems, edi
         <thead>
           <tr>
             <th className="corner">
-              {rows.length} permissions × {roles.length} rôles
+              {rows.length === allRows.length ? allRows.length : `${rows.length} sur ${allRows.length}`} permissions ×{" "}
+              {roles.length} rôles
             </th>
             <th
               scope="col"

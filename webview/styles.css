@@ -835,6 +835,20 @@ details.permission > :last-child {
   gap: 6px;
 }
 
+.matrix-toolbar input[type="search"] {
+  width: 170px;
+  padding: 2px 6px;
+  font: inherit;
+  color: var(--vscode-input-foreground, var(--vscode-foreground));
+  background: var(--vscode-input-background, transparent);
+  border: 1px solid var(--vscode-input-border, var(--border));
+}
+
+.matrix-toolbar input[type="search"]:focus {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
 .matrix-toolbar select {
   max-width: 100%;
   padding: 2px 6px;

@@ -11,12 +11,15 @@ import {
   copyRole,
   copyState,
   knownRoles,
+  matrixAxes,
+  NO_FILTER,
   pasteActions,
   pasteOnRange,
   type PermissionClipboard,
   permissionRows,
   rangeBetween,
   stateRows,
+  textFilter,
 } from "../../src/core/view/permissions";
 import { buildView, type WorkflowView } from "../../src/core/view/workflowView";
 import { parseXml } from "../../src/core/xml/tree";
@@ -489,9 +492,10 @@ describe("copier-coller", () => {
     const a = { stateKey: second!, permission: "View" };
     const b = { stateKey: first!, permission: "Delete objects" };
     const expected = { permissions: ["Delete objects", "Modify portal content", "View"], stateKeys: [first, second] };
-    expect(rangeBetween(view, a, b)).toEqual(expected);
-    expect(rangeBetween(view, b, a)).toEqual(expected);
-    expect(rangeBetween(view, a, { ...b, stateKey: "disparu" })).toBeNull();
+    const axes = matrixAxes(view, NO_FILTER);
+    expect(rangeBetween(axes, a, b)).toEqual(expected);
+    expect(rangeBetween(axes, b, a)).toEqual(expected);
+    expect(rangeBetween(axes, a, { ...b, stateKey: "disparu" })).toBeNull();
   });
 
   it("ne montre une permission non déclarée qu'à l'état qui la mappe", () => {
@@ -580,5 +584,94 @@ describe.each(fixtureVariants.filter(([name]) => !name.includes("workflows.xml")
     const added = run(text, { type: "addPermission", name: "zz: Nouvelle permission", createMaps: true });
     const removed = run(added, { type: "removePermission", name: "zz: Nouvelle permission", removeMaps: true });
     expect(removed).toBe(expanded(text));
+  });
+});
+
+describe("filtre de la matrice", () => {
+  const view = viewOf(article);
+  const all = matrixAxes(view, NO_FILTER);
+  const stateKeys = view.states.map(({ key }) => key);
+
+  it("textFilter : un terme suffit, sans casse ni accents ; sans terme, tout répond", () => {
+    for (const empty of ["", "  ", " , ,"]) {
+      expect(textFilter(empty)).toBeNull();
+    }
+    const matches = textFilter(" Éditeur, view ,")!;
+    expect(matches("urban Editeur")).toBe(true);
+    expect(matches("View")).toBe(true);
+    expect(matches("Delete objects")).toBe(false);
+    // Plusieurs champs : l'identifiant ou le titre.
+    expect(matches("a", "Aperçu (view)")).toBe(true);
+  });
+
+  it("sans filtre, les axes sont ceux de la matrice entière", () => {
+    expect(all).toEqual({ rows: permissionRows(view), stateKeys });
+  });
+
+  it("filtre les permissions et les états, chacun de son côté, dans l'ordre de la matrice", () => {
+    const axes = matrixAxes(view, { permissions: "delete, view", states: "" });
+    expect(axes.stateKeys).toEqual(stateKeys);
+    const names = axes.rows.map(({ permission }) => permission);
+    expect(names).toEqual(all.rows.map(({ permission }) => permission).filter((name) => /delete|view/i.test(name)));
+    expect(names).toContain("View");
+    expect(matrixAxes(view, { permissions: "", states: "abandoned, deposit" })).toEqual({
+      rows: all.rows,
+      stateKeys: stateKeys.filter((key) => /abandoned|deposit/.test(key)),
+    });
+  });
+
+  it("cherche un état par son identifiant ou son titre", () => {
+    const titled = viewOf(
+      '<dc-workflow workflow_id="w"><state state_id="a" title="Brouillon"/><state state_id="b" title="Publié"/></dc-workflow>',
+    );
+    expect(matrixAxes(titled, { permissions: "", states: "publie" }).stateKeys).toEqual(["b"]);
+    expect(matrixAxes(titled, { permissions: "", states: "a" }).stateKeys).toEqual(["a"]);
+  });
+
+  it("une plage ne contient aucune case masquée, même entre ses deux coins", () => {
+    const [first, , third] = stateKeys;
+    const axes = { rows: [all.rows[0]!, all.rows[5]!], stateKeys: [first!, third!] };
+    const range = rangeBetween(
+      axes,
+      { stateKey: first!, permission: all.rows[0]!.permission },
+      { stateKey: third!, permission: all.rows[5]!.permission },
+    );
+    expect(range).toEqual({
+      permissions: [all.rows[0]!.permission, all.rows[5]!.permission],
+      stateKeys: [first, third],
+    });
+  });
+
+  it("un coin masqué : plus de plage", () => {
+    const axes = matrixAxes(view, { permissions: "view", states: "" });
+    const shown = { stateKey: stateKeys[0]!, permission: "View" };
+    expect(rangeBetween(axes, shown, shown)).not.toBeNull();
+    expect(rangeBetween(axes, shown, { ...shown, permission: "Delete objects" })).toBeNull();
+  });
+
+  it("coller sur une plage filtrée ne modifie que les cases visibles", () => {
+    const axes = matrixAxes(view, { permissions: "delete objects, view", states: "deposit, abandoned" });
+    expect(axes.rows.map(({ permission }) => permission)).toEqual(["Delete objects", "View"]);
+    expect(axes.stateKeys).toHaveLength(2);
+    const range = rangeBetween(
+      axes,
+      { stateKey: axes.stateKeys[0]!, permission: "Delete objects" },
+      { stateKey: axes.stateKeys[1]!, permission: "View" },
+    )!;
+    const source = { kind: "permission", sourceId: "s", permission: "View", value: { acquired: false, roles: ["Neuf"] } };
+    const pasted = pasteOnRange(source as PermissionClipboard, range) as { operation: Operation };
+    const after = viewOf(run(article, pasted.operation));
+    const changed = after.states.flatMap((state) =>
+      all.rows
+        .map(({ permission }) => permission)
+        .filter(
+          (permission) =>
+            !sameValue(cellValue(state, permission), cellValue(stateOf(view, state.key), permission)),
+        )
+        .map((permission) => `${state.key} ${permission}`),
+    );
+    expect(changed.sort()).toEqual(
+      axes.stateKeys.flatMap((key) => [`${key} Delete objects`, `${key} View`]).sort(),
+    );
   });
 });

@@ -3,6 +3,7 @@
 
 import type { CellRef, CellValue, MapValue } from "../edit/permissions";
 import type { Operation } from "../edit/operations";
+import { fold } from "./text";
 import type { StateView, WorkflowView } from "./workflowView";
 
 export type { CellRef, CellValue, MapValue };
@@ -41,6 +42,44 @@ export function permissionRows(view: WorkflowView): PermissionRow[] {
       declared: false,
     })),
   ];
+}
+
+/** Les filtres de la matrice, tels que saisis. */
+export interface MatrixFilter {
+  permissions: string;
+  states: string;
+}
+
+export const NO_FILTER: MatrixFilter = { permissions: "", states: "" };
+
+/**
+ * Ce qu'un filtre retient : les textes dont un champ contient un des termes,
+ * séparés par des virgules, sans casse ni accents. `null` s'il n'y a aucun terme.
+ */
+export function textFilter(text: string): ((...fields: string[]) => boolean) | null {
+  const terms = text
+    .split(",")
+    .map((term) => fold(term.trim()))
+    .filter(Boolean);
+  return terms.length === 0
+    ? null
+    : (...fields) => fields.some((field) => terms.some((term) => fold(field).includes(term)));
+}
+
+/** Les lignes et les colonnes que montre la matrice. */
+export interface MatrixAxes {
+  rows: PermissionRow[];
+  stateKeys: string[];
+}
+
+export function matrixAxes(view: WorkflowView, filter: MatrixFilter): MatrixAxes {
+  const permission = textFilter(filter.permissions);
+  const state = textFilter(filter.states);
+  const rows = permissionRows(view);
+  return {
+    rows: permission ? rows.filter((row) => permission(row.permission)) : rows,
+    stateKeys: view.states.filter(({ key, title }) => !state || state(key, title)).map(({ key }) => key),
+  };
 }
 
 const unique = (values: readonly string[]) => [...new Set(values)];
@@ -126,24 +165,21 @@ export function copyCells(view: WorkflowView, { permissions, stateKeys }: CellRa
 
 /**
  * Le rectangle entre deux cases, dans l'ordre de la matrice, ou `null` si l'une
- * d'elles n'existe plus.
+ * d'elles n'y est plus. Il ne couvre que les axes montrés : rien de masqué n'est
+ * copié ni modifié.
  */
-export function rangeBetween(view: WorkflowView, anchor: CellRef, focus: CellRef): CellRange | null {
+export function rangeBetween(axes: MatrixAxes, anchor: CellRef, focus: CellRef): CellRange | null {
   const between = (all: string[], a: string, b: string): string[] | null => {
     const from = all.indexOf(a);
     const to = all.indexOf(b);
     return from === -1 || to === -1 ? null : all.slice(Math.min(from, to), Math.max(from, to) + 1);
   };
   const permissions = between(
-    permissionRows(view).map(({ permission }) => permission),
+    axes.rows.map(({ permission }) => permission),
     anchor.permission,
     focus.permission,
   );
-  const stateKeys = between(
-    view.states.map(({ key }) => key),
-    anchor.stateKey,
-    focus.stateKey,
-  );
+  const stateKeys = between(axes.stateKeys, anchor.stateKey, focus.stateKey);
   return permissions && stateKeys && { permissions, stateKeys };
 }
 

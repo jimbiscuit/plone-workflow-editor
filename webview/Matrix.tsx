@@ -9,9 +9,12 @@ import {
   type CellRef,
   cellValue,
   copyCells,
+  type MatrixAxes,
+  type MatrixFilter,
   pasteOnRange,
   permissionRows,
   rangeBetween,
+  textFilter,
 } from "../src/core/view/permissions";
 import type { EntityRef, WorkflowView } from "../src/core/view/workflowView";
 import { AddPermissionRow } from "./AddPermissionRow";
@@ -32,6 +35,9 @@ export interface MatrixCursor {
 
 export interface MatrixProps {
   view: WorkflowView;
+  filter: MatrixFilter;
+  /** Les lignes et les colonnes que le filtre laisse voir. */
+  axes: MatrixAxes;
   problems: ProblemView[];
   cursor: MatrixCursor | null;
   onCursor: (cursor: MatrixCursor | null) => void;
@@ -53,10 +59,14 @@ const STEPS: Record<string, [row: number, column: number]> = {
 
 /** Vrai si Ctrl+C et Ctrl+V doivent rester ceux du navigateur. */
 const isTextTarget = (target: EventTarget | null): boolean =>
-  target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.type === "text");
+  target instanceof HTMLTextAreaElement ||
+  // « search » : les filtres. Y coller du texte ne doit pas coller des cases.
+  (target instanceof HTMLInputElement && (target.type === "text" || target.type === "search"));
 
 export function Matrix({
   view,
+  filter,
+  axes,
   problems,
   cursor,
   onCursor,
@@ -68,21 +78,33 @@ export function Matrix({
 }: MatrixProps) {
   const clipboard = useContext(ClipboardContext);
   const showRoles = useContext(ShowRolesContext);
-  const rows = useMemo(() => permissionRows(view), [view]);
+  const { rows, stateKeys } = axes;
+  const allRows = useMemo(() => permissionRows(view), [view]);
   const changes = useContext(ChangesContext);
   // Les lignes et colonnes supprimées ne sont qu'affichées : le clavier, la
-  // sélection et les collages ne connaissent que `rows` et `view.states`.
+  // sélection et les collages ne connaissent que les axes. Elles sont placées
+  // parmi toutes les autres, puis filtrées comme elles.
+  const permissionMatches = textFilter(filter.permissions);
+  const stateMatches = textFilter(filter.states);
+  const visibleRows = new Set(rows.map(({ permission }) => permission));
+  const visibleStates = new Set(stateKeys);
   const shownRows = interleave(
-    rows.map(({ permission }) => permission),
+    allRows.map(({ permission }) => permission),
     changes?.deleted.rows ?? [],
     (permission) => permission,
-  );
+  ).filter((row) => (row.deleted ? !permissionMatches || permissionMatches(row.item) : visibleRows.has(row.key)));
   const columns = interleave(
     view.states.map(({ key }) => key),
     changes?.deleted.states ?? [],
     ({ key }) => key,
+  ).filter((column) =>
+    column.deleted
+      ? !stateMatches || stateMatches(column.key, column.item.title)
+      : visibleStates.has(column.key),
   );
-  const range = cursor && rangeBetween(view, cursor.anchor, cursor.focus);
+  const range = cursor && rangeBetween(axes, cursor.anchor, cursor.focus);
+  /** « 3 sur 31 » quand le filtre en masque. */
+  const counted = (shown: number, total: number) => (shown === total ? `${total}` : `${shown} sur ${total}`);
   const byCell = useMemo(() => problemsByCell(problems), [problems]);
   const [message, setMessage] = useState("");
   const [menu, setMenu] = useState<MenuState>();
@@ -147,21 +169,21 @@ export function Matrix({
       return;
     }
     const step = STEPS[event.key];
-    if (!step || event.ctrlKey || event.metaKey || event.altKey || !rows[0] || !view.states[0]) {
+    if (!step || event.ctrlKey || event.metaKey || event.altKey || !rows[0] || stateKeys[0] === undefined) {
       return;
     }
     event.preventDefault();
-    const first = { permission: rows[0].permission, stateKey: view.states[0].key };
+    const first = { permission: rows[0].permission, stateKey: stateKeys[0] };
     if (!cursor || !range) {
       onCursor({ anchor: first, focus: first });
       return;
     }
     const clamp = (value: number, length: number) => Math.max(0, Math.min(length - 1, value));
     const row = rows.findIndex(({ permission }) => permission === cursor.focus.permission);
-    const column = view.states.findIndex(({ key }) => key === cursor.focus.stateKey);
+    const column = stateKeys.indexOf(cursor.focus.stateKey);
     const focus = {
       permission: rows[clamp(row + step[0], rows.length)]!.permission,
-      stateKey: view.states[clamp(column + step[1], view.states.length)]!.key,
+      stateKey: stateKeys[clamp(column + step[1], stateKeys.length)]!,
     };
     onCursor({ anchor: event.shiftKey ? cursor.anchor : focus, focus });
   };
@@ -182,12 +204,17 @@ export function Matrix({
           {message}
         </p>
       )}
+      {((permissionMatches && shownRows.length === 0) || (stateMatches && columns.length === 0)) && (
+        <p className="matrix-message" role="status">
+          {columns.length === 0 ? "Aucun état" : "Aucune permission"} ne correspond au filtre.
+        </p>
+      )}
       <div className="matrix-scroll">
         <table ref={grid} role="grid" aria-multiselectable tabIndex={0} onKeyDown={move}>
           <thead>
             <tr>
               <th className="corner">
-                {rows.length} permissions × {view.states.length} états
+                {counted(rows.length, allRows.length)} permissions × {counted(stateKeys.length, view.states.length)} états
               </th>
               {columns.map((column) => {
                 if (column.deleted) {

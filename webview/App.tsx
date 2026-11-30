@@ -5,7 +5,14 @@ import type { Positions } from "../src/core/layout/positions";
 import type { ExtensionToWebview } from "../src/core/protocol";
 import type { ProblemView } from "../src/core/validate/rules";
 import { DEFAULT_QUERY, type ProblemsQuery } from "../src/core/view/problemsTable";
-import { knownRoles, type PermissionClipboard, rangeBetween } from "../src/core/view/permissions";
+import {
+  knownRoles,
+  type MatrixFilter,
+  matrixAxes,
+  NO_FILTER,
+  type PermissionClipboard,
+  rangeBetween,
+} from "../src/core/view/permissions";
 import type { EntityRef, WorkflowView } from "../src/core/view/workflowView";
 import { ChangesContext } from "./ChangeMark";
 import { ClipboardContext, describeClipboard } from "./clipboard";
@@ -61,6 +68,7 @@ export function App() {
   const [reveal, setReveal] = useState<EntityRef | null>(null);
   const revealed = useCallback(() => setReveal(null), []);
   const [matrixMode, setMatrixMode] = useState<MatrixMode>(() => persistedState().matrixMode ?? "all");
+  const [matrixFilter, setMatrixFilter] = useState<MatrixFilter>(() => persistedState().matrixFilter ?? NO_FILTER);
   /** Filtres et regroupement du tableau des erreurs. */
   const [problemsQuery, setProblemsQuery] = useState<ProblemsQuery>(() => ({
     ...DEFAULT_QUERY,
@@ -102,6 +110,13 @@ export function App() {
   const showMode = useCallback((next: MatrixMode) => {
     setMatrixMode(next);
     persist({ matrixMode: next });
+  }, []);
+
+  // La sélection de cases ne survit pas à un filtre : une partie pourrait en être masquée.
+  const filterMatrix = useCallback((next: MatrixFilter) => {
+    setCursor(null);
+    setMatrixFilter(next);
+    persist({ matrixFilter: next });
   }, []);
 
   const showQuery = useCallback((next: ProblemsQuery) => {
@@ -192,9 +207,11 @@ export function App() {
       paths && [paths.from, paths.to].every((key) => view?.states.some((state) => state.key === key)) ? paths : null,
     [paths, view],
   );
+  // Les mêmes pour la matrice et pour le panneau de ses cases.
+  const axes = useMemo(() => view && matrixAxes(view, matrixFilter), [view, matrixFilter]);
   const range =
-    tab === "matrix" && matrixMode === "all" && view && cursor
-      ? rangeBetween(view, cursor.anchor, cursor.focus)
+    tab === "matrix" && matrixMode === "all" && axes && cursor
+      ? rangeBetween(axes, cursor.anchor, cursor.focus)
       : null;
 
   return (
@@ -254,7 +271,7 @@ export function App() {
                     stale={view !== undefined}
                   />
                 )}
-                {view && saved && (
+                {view && axes && saved && (
                   <main>
                     {tab === "graph" && (
                       <OrphanList view={view} problems={problems} selection={selection} onSelect={select} />
@@ -284,6 +301,9 @@ export function App() {
                           <MatrixTab
                             mode={matrixMode}
                             onMode={showMode}
+                          filter={matrixFilter}
+                          onFilter={filterMatrix}
+                          axes={axes}
                             roleState={roleState}
                             roles={roles}
                             onAddRole={addRole}

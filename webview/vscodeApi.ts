@@ -1,4 +1,5 @@
 import type { ExtensionToWebview, WebviewToExtension } from "../src/core/protocol";
+import type { MatrixFilter } from "../src/core/view/permissions";
 import type { ProblemsQuery } from "../src/core/view/problemsTable";
 import type { EntityRef } from "../src/core/view/workflowView";
 
@@ -9,6 +10,8 @@ export interface PersistedState {
   /** Filtres et regroupement du tableau des erreurs. */
   problemsQuery?: ProblemsQuery;
   matrixMode?: "all" | "state";
+  /** Les permissions et les états que montre la matrice. */
+  matrixFilter?: MatrixFilter;
   /** L'état que montre la grille des rôles. */
   roleState?: string;
   /** Le graphe écrit les traductions à la place des identifiants. */
