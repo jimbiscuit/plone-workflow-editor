@@ -1,0 +1,2106 @@
+@import "@xyflow/react/dist/style.css";
+
+:root {
+  --border: var(--vscode-panel-border, #8884);
+  --muted: var(--vscode-descriptionForeground, #888);
+  --accent: var(--vscode-focusBorder, #3794ff);
+  --error: var(--vscode-editorError-foreground, #f14c4c);
+  --warning: var(--vscode-editorWarning-foreground, #cca700);
+  --info: var(--vscode-editorInfo-foreground, #3794ff);
+  --edge: var(--vscode-descriptionForeground, #888);
+  --edge-selected: var(--accent);
+  --path: var(--vscode-charts-blue, #3794ff);
+  --path-strong: var(--vscode-charts-orange, #d18616);
+  --added: var(--vscode-editorGutter-addedBackground, #2ea043);
+  --modified: var(--vscode-editorGutter-modifiedBackground, #0078d4);
+  --deleted: var(--vscode-editorGutter-deletedBackground, #f85149);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--vscode-foreground);
+  background: var(--vscode-editor-background);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+header,
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.1em;
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  margin: 4px 0 8px;
+  font-size: 1.1em;
+  overflow-wrap: anywhere;
+}
+
+h3 {
+  margin: 16px 0 6px;
+  font-size: 1em;
+}
+
+h4 {
+  margin: 0;
+  font-size: 1em;
+  overflow-wrap: anywhere;
+}
+
+/* Pas de style sur `button` seul : React Flow a ses propres contrôles. */
+header button,
+.banner button,
+.actions button {
+  flex-shrink: 0;
+  padding: 4px 12px;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+
+header button:hover,
+.banner button:hover,
+.actions button:hover:enabled {
+  background: var(--vscode-button-hoverBackground);
+}
+
+header button.back {
+  padding: 4px 8px;
+  white-space: nowrap;
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
+}
+
+header button.back:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.actions button.secondary {
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+  background: var(--vscode-button-secondaryBackground, #8883);
+}
+
+.actions button.secondary:hover {
+  background: var(--vscode-button-secondaryHoverBackground, #8885);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+button.link,
+button.item {
+  padding: 0;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: var(--vscode-textLink-foreground);
+  background: none;
+}
+
+button.link:hover {
+  text-decoration: underline;
+}
+
+button.item {
+  width: 100%;
+  padding: 3px 6px;
+  color: inherit;
+}
+
+button.item:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+button.item.selected {
+  color: var(--vscode-list-activeSelectionForeground);
+  background: var(--vscode-list-activeSelectionBackground);
+}
+
+.banner {
+  background: var(--vscode-inputValidation-errorBackground, #5a1d1d);
+  border-bottom-color: var(--vscode-inputValidation-errorBorder, #be1100);
+}
+
+.placeholder {
+  padding: 0 12px;
+}
+
+main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.orphans,
+.details {
+  flex-shrink: 0;
+  overflow: auto;
+  padding: 8px 10px 24px;
+}
+
+.orphans {
+  width: 190px;
+  border-right: 1px solid var(--border);
+}
+
+.details {
+  width: 320px;
+  border-left: 1px solid var(--border);
+}
+
+@media (max-width: 800px) {
+  .orphans {
+    width: 130px;
+  }
+
+  .details {
+    width: 230px;
+  }
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empty,
+.panel-kind,
+.field-label,
+.field-hint,
+.acquired {
+  color: var(--muted);
+}
+
+pre {
+  padding: 6px 8px;
+  overflow: auto;
+  background: var(--vscode-textCodeBlock-background);
+}
+
+code {
+  font-family: var(--vscode-editor-font-family, monospace);
+}
+
+.permission {
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+
+.permission p {
+  margin: 2px 0;
+}
+
+.exits li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.broken-text {
+  color: var(--warning);
+}
+
+summary {
+  cursor: pointer;
+}
+
+.variable {
+  margin: 6px 0 12px 12px;
+}
+
+/* Anomalies */
+
+.alert-symbol {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: middle;
+  color: var(--vscode-editor-background);
+  border-radius: 50%;
+}
+
+.alert-symbol.error {
+  background: var(--error);
+}
+
+.alert-symbol.warning {
+  background: var(--warning);
+}
+
+.alert-symbol.info {
+  background: var(--info);
+}
+
+/* En bas à droite : les badges occupent le haut du nœud, la poignée le milieu du bas. */
+.node-alert {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+}
+
+.node-alert .alert-symbol {
+  width: 18px;
+  height: 18px;
+  font-size: 12px;
+}
+
+.edge-alert {
+  margin-left: 4px;
+}
+
+.edge-alert .alert-symbol {
+  width: 12px;
+  height: 12px;
+  font-size: 9px;
+}
+
+.problems {
+  margin-bottom: 10px;
+}
+
+.problems li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+}
+
+.problems .alert-symbol {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+/* Champs d'édition */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+
+.field-label,
+.field-hint {
+  font-size: 0.9em;
+}
+
+.field.checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.field input[type="text"],
+.field textarea,
+.field select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 3px 6px;
+  font: inherit;
+  color: var(--vscode-input-foreground, var(--vscode-foreground));
+  background: var(--vscode-input-background, transparent);
+  border: 1px solid var(--vscode-input-border, var(--border));
+}
+
+.field select {
+  color: var(--vscode-dropdown-foreground, var(--vscode-foreground));
+  background: var(--vscode-dropdown-background, var(--vscode-editor-background));
+}
+
+.field textarea {
+  resize: vertical;
+  font-family: var(--vscode-editor-font-family, monospace);
+}
+
+.field input:focus,
+.field textarea:focus,
+.field select:focus {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.field :disabled {
+  opacity: 0.6;
+}
+
+.list-field > button.link {
+  align-self: flex-start;
+}
+
+.list-row {
+  display: flex;
+  gap: 4px;
+}
+
+button.icon {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  color: var(--muted);
+  background: none;
+}
+
+button.icon:hover:enabled {
+  color: var(--vscode-foreground);
+  background: var(--vscode-list-hoverBackground);
+}
+
+.context-menu {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  padding: 4px 0;
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  border: 1px solid var(--vscode-menu-border, var(--border));
+  border-radius: 4px;
+  box-shadow: 0 2px 8px #0005;
+}
+
+.context-menu button {
+  padding: 4px 16px;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+}
+
+.context-menu button:hover:enabled,
+.context-menu button:focus-visible {
+  outline: none;
+  color: var(--vscode-menu-selectionForeground, var(--vscode-list-activeSelectionForeground));
+  background: var(--vscode-menu-selectionBackground, var(--vscode-list-activeSelectionBackground));
+}
+
+/* Graphe */
+
+/* Les deux onglets se superposent : le graphe garde ses dimensions quand il est masqué. */
+.center {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+/* `opacity` en plus : React Flow rend ses nœuds visibles un par un. */
+.layer.hidden {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.graph {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.graph.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.layout-failure {
+  position: absolute;
+  z-index: 10;
+  inset: 0 0 auto;
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--vscode-inputValidation-warningBackground, #352a05);
+}
+
+.react-flow {
+  --xy-background-color: var(--vscode-editor-background);
+  --xy-controls-button-background-color: var(--vscode-editorWidget-background);
+  --xy-controls-button-background-color-hover: var(--vscode-list-hoverBackground);
+  --xy-controls-button-color: var(--vscode-foreground);
+  --xy-controls-button-color-hover: var(--vscode-foreground);
+  --xy-controls-button-border-color: var(--border);
+  --xy-edge-stroke: var(--edge);
+  --xy-connectionline-stroke: var(--accent);
+  --xy-edge-stroke-selected: var(--edge-selected);
+}
+
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke-width: 2.5;
+}
+
+.react-flow__edge.broken .react-flow__edge-path {
+  stroke-dasharray: 6 4;
+}
+
+.react-flow__handle {
+  visibility: hidden;
+}
+
+/* La poignée de départ apparaît au survol d'un état, quand l'édition est possible. */
+.react-flow__node-state:hover .react-flow__handle.source.connectable,
+.react-flow__handle.connectingfrom {
+  visibility: visible;
+}
+
+.react-flow__node-state .react-flow__handle.source {
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  cursor: crosshair;
+  background: var(--accent);
+  border: 2px solid var(--vscode-editor-background);
+}
+
+.node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 4px 10px;
+  text-align: center;
+  background: var(--vscode-editorWidget-background);
+  border: 1px solid var(--vscode-editorWidget-border, var(--edge));
+  border-radius: 6px;
+}
+
+.node.initial {
+  border: 2px solid var(--vscode-charts-green, #388a34);
+}
+
+.node.selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.node.ghost {
+  color: var(--warning);
+  background: var(--vscode-editor-background);
+  border: 2px dashed var(--warning);
+}
+
+.node-id,
+.node-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.node-id {
+  font-weight: 600;
+}
+
+.node-title {
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+
+.badge {
+  position: absolute;
+  top: -9px;
+  padding: 0 6px;
+  font-size: 0.75em;
+  line-height: 16px;
+  border-radius: 8px;
+  color: var(--vscode-editor-background);
+}
+
+.initial-badge {
+  left: 8px;
+  background: var(--vscode-charts-green, #388a34);
+}
+
+.duplicate-badge {
+  right: 8px;
+  background: var(--warning);
+}
+
+button.edge-label {
+  position: absolute;
+  padding: 0 5px;
+  cursor: pointer;
+  pointer-events: all;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--vscode-foreground);
+  background: var(--vscode-editor-background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+/* La capsule se glisse pour dévier sa flèche. */
+button.edge-label {
+  touch-action: none;
+  user-select: none;
+}
+
+button.edge-label:hover {
+  z-index: 3;
+  background: var(--vscode-editorWidget-background);
+}
+
+button.edge-label.broken {
+  color: var(--warning);
+  border: 1px dashed var(--warning);
+}
+
+button.edge-label.selected {
+  z-index: 2;
+  border: 1px solid var(--edge-selected);
+  outline: 1px solid var(--edge-selected);
+}
+
+.guard-icon {
+  margin-right: 4px;
+  font-style: italic;
+  font-weight: 700;
+  color: var(--vscode-charts-orange, #d18616);
+}
+
+/* Onglets et presse-papiers */
+
+.tabs {
+  display: flex;
+  gap: 2px;
+}
+
+header .tabs button {
+  color: var(--muted);
+  background: none;
+  border-bottom: 2px solid transparent;
+}
+
+header .tabs button:hover {
+  color: var(--vscode-foreground);
+  background: var(--vscode-list-hoverBackground);
+}
+
+header .tabs button[aria-selected="true"] {
+  color: var(--vscode-foreground);
+  border-bottom-color: var(--accent);
+}
+
+.clipboard-status {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: right;
+  text-overflow: ellipsis;
+  font-size: 0.9em;
+  color: var(--muted);
+}
+
+.node.marked,
+.node.marked.selected {
+  outline: 2px dashed var(--accent);
+  outline-offset: 3px;
+}
+
+.marked-states {
+  margin-bottom: 12px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+/* Permissions */
+
+/* Les libellés de collage sont longs : ils passent à la ligne au lieu d'élargir le panneau. */
+.details .actions button {
+  flex-shrink: 1;
+  max-width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.details button.chip {
+  margin: 0 4px 4px 0;
+  padding: 0 8px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9em;
+  color: inherit;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.details button.chip:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.copy-roles {
+  margin: 0 0 8px;
+}
+
+.copy-roles .field-label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+details.permission {
+  border-bottom: 1px solid var(--border);
+}
+
+details.permission summary {
+  padding: 4px 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+details.permission summary .badge {
+  position: static;
+  margin-left: 4px;
+}
+
+details.permission summary .alert {
+  margin-left: 4px;
+}
+
+.permission-summary {
+  display: block;
+  padding-left: 14px;
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+details.permission > :last-child {
+  margin-bottom: 10px;
+}
+
+.cell-editor .field.checkbox {
+  margin-bottom: 2px;
+}
+
+.role-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+/* Visible au survol et au clavier : la liste reste lisible. */
+.role-row .copy-role {
+  flex-shrink: 0;
+  font-size: 0.85em;
+  opacity: 0;
+}
+
+.role-row:hover .copy-role,
+.role-row .copy-role:focus-visible {
+  opacity: 1;
+}
+
+.roles {
+  margin: 6px 0;
+}
+
+.other-role {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 3px 6px;
+  font: inherit;
+  color: var(--vscode-input-foreground, var(--vscode-foreground));
+  background: var(--vscode-input-background, transparent);
+  border: 1px solid var(--vscode-input-border, var(--border));
+}
+
+.actions > p {
+  width: 100%;
+  margin: 0;
+}
+
+.managed li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+/* Matrice */
+
+.matrix-tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--vscode-editor-background);
+}
+
+.matrix-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.matrix-toolbar .modes {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.matrix-toolbar .modes button {
+  padding: 2px 10px;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  color: var(--muted);
+  background: none;
+}
+
+.matrix-toolbar .modes button:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.matrix-toolbar .modes button[aria-pressed="true"] {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+
+.matrix-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.matrix-toolbar select {
+  max-width: 100%;
+  padding: 2px 6px;
+  font: inherit;
+  color: var(--vscode-dropdown-foreground, var(--vscode-foreground));
+  background: var(--vscode-dropdown-background, var(--vscode-editor-background));
+  border: 1px solid var(--vscode-input-border, var(--border));
+}
+
+/* Les « + » après la dernière ligne et la dernière colonne. */
+.matrix-tab button.add-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  text-decoration: none;
+  color: var(--vscode-foreground);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.matrix-tab button.add-button:hover:enabled {
+  background: var(--vscode-list-hoverBackground);
+  border-color: var(--accent);
+}
+
+.matrix-tab button.add-button:disabled {
+  cursor: default;
+}
+
+.role-grid thead th.add-column {
+  padding: 4px;
+}
+
+.role-grid .add-column {
+  min-width: 30px;
+}
+
+.role-prompt {
+  position: fixed;
+  z-index: 20;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--vscode-input-foreground, var(--vscode-foreground));
+  background: var(--vscode-input-background, var(--vscode-editorWidget-background));
+  border: 1px solid var(--accent);
+  box-shadow: 0 2px 8px #0005;
+}
+
+/* Grille permissions × rôles d'un état */
+
+.role-grid {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.role-grid table {
+  border-spacing: 0;
+  width: max-content;
+  font-size: 0.9em;
+}
+
+.role-grid th,
+.role-grid td {
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.role-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0;
+  vertical-align: bottom;
+  background: var(--vscode-editorWidget-background);
+}
+
+.role-grid thead th.corner {
+  left: 0;
+  z-index: 3;
+  padding: 4px 8px;
+  text-align: left;
+  font-weight: normal;
+  color: var(--muted);
+}
+
+.role-grid thead button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  flex-direction: column-reverse;
+  width: 100%;
+  padding: 6px 0;
+}
+
+/* Noms à la verticale, lus de bas en haut : les colonnes restent étroites. */
+.role-grid thead button span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+}
+
+.role-grid button {
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  background: none;
+}
+
+.role-grid button:hover {
+  text-decoration: underline;
+}
+
+.role-grid tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  max-width: 300px;
+  padding: 2px 8px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: var(--vscode-editorWidget-background);
+}
+
+/* En fenêtre étroite, les noms de permission laissent de la place aux rôles. */
+@media (max-width: 1000px) {
+  .role-grid tbody th {
+    max-width: 180px;
+  }
+}
+
+.role-grid tbody th button {
+  padding: 0;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.role-grid .badge {
+  position: static;
+  display: inline-block;
+  margin-left: 6px;
+}
+
+.role-grid .missing-badge {
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.role-grid th .alert {
+  margin-left: 6px;
+}
+
+.role-grid td {
+  min-width: 30px;
+  height: 26px;
+  padding: 0;
+}
+
+/* Toute la case est cliquable. */
+.role-grid td label {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  min-height: 26px;
+  cursor: pointer;
+}
+
+.role-grid td input {
+  margin: 0;
+  cursor: pointer;
+}
+
+.role-grid td input:disabled {
+  cursor: default;
+}
+
+/* `acquired` n'est pas un rôle : un trait plus épais le sépare. */
+.role-grid .acquired-column {
+  border-right: 3px solid var(--border);
+}
+
+.role-grid tr.missing td {
+  background: repeating-linear-gradient(45deg, transparent 0 5px, #8882 5px 7px);
+}
+
+.role-grid tr.undeclared th {
+  color: var(--warning);
+}
+
+.role-grid tr.flagged.error th {
+  box-shadow: inset 3px 0 0 var(--error);
+}
+
+.role-grid tr.flagged.warning th {
+  box-shadow: inset 3px 0 0 var(--warning);
+}
+
+.role-grid tr.flagged.info th {
+  box-shadow: inset 3px 0 0 var(--info);
+}
+
+/* Croisement : la ligne et la colonne survolées. */
+.role-grid tbody tr:hover td,
+.role-grid tbody td.hovered {
+  background-color: var(--vscode-list-hoverBackground);
+}
+
+.role-grid thead th.hovered {
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+.role-grid tbody tr:hover td.hovered {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.matrix {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  /* Sans quoi la matrice prend la hauteur de son contenu, et ne défile plus. */
+  min-height: 0;
+  background: var(--vscode-editor-background);
+}
+
+.matrix-message {
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--vscode-inputValidation-warningBackground, #352a05);
+  border-bottom: 1px solid var(--vscode-inputValidation-warningBorder, var(--warning));
+}
+
+.matrix-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* `separate` : les bordures suivent les en-têtes fixes. */
+.matrix table {
+  border-spacing: 0;
+  table-layout: fixed;
+  width: max-content;
+  font-size: 0.9em;
+  user-select: none;
+  outline: none;
+}
+
+.matrix th,
+.matrix td {
+  position: relative;
+  box-sizing: border-box;
+  padding: 3px 6px;
+  vertical-align: top;
+  text-align: left;
+  overflow-wrap: anywhere;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  width: 130px;
+  min-width: 130px;
+  max-width: 130px;
+  height: 44px;
+  vertical-align: bottom;
+  background: var(--vscode-editorWidget-background);
+}
+
+.matrix tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  font-weight: 600;
+  background: var(--vscode-editorWidget-background);
+}
+
+.matrix thead th.corner {
+  left: 0;
+  z-index: 3;
+  width: 220px;
+  min-width: 220px;
+  max-width: 220px;
+  font-weight: normal;
+  color: var(--muted);
+}
+
+.matrix tbody th .badge {
+  position: static;
+  display: inline-block;
+  margin-left: 4px;
+}
+
+.matrix th .alert {
+  margin-left: 4px;
+}
+
+.matrix th button {
+  padding: 0;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: inherit;
+  background: none;
+}
+
+.matrix th button:hover {
+  text-decoration: underline;
+}
+
+.matrix th.in-range,
+.matrix th.selected {
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+.matrix tbody th.in-range {
+  box-shadow: inset -3px 0 0 var(--accent);
+}
+
+.matrix th.marked {
+  outline: 2px dashed var(--accent);
+  outline-offset: -3px;
+}
+
+.matrix td {
+  height: 30px;
+  cursor: cell;
+  /* Les en-têtes fixes ne doivent pas cacher la case du curseur. */
+  scroll-margin: 46px 0 0 222px;
+}
+
+.matrix td:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.matrix tr.add-row td {
+  cursor: default;
+  background: none;
+}
+
+.matrix td.missing {
+  background: repeating-linear-gradient(45deg, transparent 0 5px, #8882 5px 7px);
+}
+
+.matrix .no-map {
+  color: var(--muted);
+}
+
+.matrix .acquired-badge {
+  position: static;
+  display: inline-block;
+  margin-right: 4px;
+  color: var(--vscode-badge-foreground, var(--vscode-editor-background));
+  background: var(--vscode-badge-background, var(--muted));
+}
+
+.matrix td .alert {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+
+.matrix td.flagged {
+  padding-right: 20px;
+}
+
+.matrix .flagged.error {
+  box-shadow: inset 0 0 0 2px var(--error);
+}
+
+.matrix .flagged.warning {
+  box-shadow: inset 0 0 0 2px var(--warning);
+}
+
+.matrix .flagged.info {
+  box-shadow: inset 0 0 0 2px var(--info);
+}
+
+.matrix th.undeclared {
+  color: var(--warning);
+}
+
+/* La sélection teinte le fond : le contour d'une anomalie reste visible. */
+.matrix td.in-range {
+  background: var(--vscode-editor-selectionBackground, #3794ff44);
+}
+
+.matrix td.cursor {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+.matrix table:not(:focus) td.cursor {
+  outline-style: dashed;
+}
+
+/* Tableau des erreurs. `.problems` est la liste du panneau de droite. */
+
+.problems-tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--vscode-editor-background);
+}
+
+.problems-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.problems-toolbar input {
+  flex: 0 1 160px;
+  min-width: 120px;
+  padding: 2px 6px;
+  font: inherit;
+  color: var(--vscode-input-foreground, var(--vscode-foreground));
+  background: var(--vscode-input-background, transparent);
+  border: 1px solid var(--vscode-input-border, var(--border));
+}
+
+.problems-toolbar input:focus {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.problems-toolbar .severities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.problems-toolbar .severities button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+}
+
+.problems-toolbar .severities button:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+/* Une sévérité masquée : estompée et barrée, pas seulement d'une autre couleur. */
+.problems-toolbar .severities button[aria-pressed="false"] {
+  color: var(--muted);
+  text-decoration: line-through;
+  border-color: var(--border);
+}
+
+.problems-toolbar .severities button[aria-pressed="false"] .alert-symbol {
+  opacity: 0.4;
+}
+
+.problems-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.problems-toolbar select {
+  max-width: 100%;
+  padding: 2px 6px;
+  font: inherit;
+  color: var(--vscode-dropdown-foreground, var(--vscode-foreground));
+  background: var(--vscode-dropdown-background, var(--vscode-editor-background));
+  border: 1px solid var(--vscode-input-border, var(--border));
+}
+
+.problems-count {
+  color: var(--muted);
+}
+
+.problems-count:empty {
+  display: none;
+}
+
+.problems-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.problems-scroll table {
+  width: 100%;
+  border-spacing: 0;
+  font-size: 0.95em;
+}
+
+.problems-scroll th,
+.problems-scroll td {
+  padding: 4px 8px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+  border-bottom: 1px solid var(--border);
+}
+
+.problems-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  white-space: nowrap;
+  background: var(--vscode-editorWidget-background);
+}
+
+.problems-scroll .severity-cell,
+.problems-scroll .rule-cell {
+  white-space: nowrap;
+}
+
+/* En fenêtre étroite, le tableau défile en largeur plutôt que d'écraser les messages. */
+.problems-scroll .message-cell {
+  min-width: 260px;
+}
+
+/* `button.link` couperait les identifiants n'importe où : la colonne serait écrasée. */
+.problems-scroll .element-cell button.link {
+  overflow-wrap: break-word;
+}
+
+/* Pour que le message reste à l'écran : la sévérité se réduit à son symbole et la
+   règle passe à la ligne. Le libellé reste lu par les lecteurs d'écran. */
+@media (max-width: 1150px) {
+  /* Sans quoi le libellé masqué sort de la zone de défilement, et la page défile. */
+  .problems-scroll .severity-cell {
+    position: relative;
+    text-align: center;
+  }
+
+  .problems-scroll .severity-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .problems-scroll .rule-cell {
+    white-space: normal;
+  }
+
+  .problems-scroll .message-cell {
+    min-width: 180px;
+  }
+}
+
+/* Plus étroit encore, la colonne cède sa place : chaque message cite sa permission. */
+@media (max-width: 920px) {
+  .problems-scroll .permission-column {
+    display: none;
+  }
+}
+
+.problems-scroll tr.problem {
+  cursor: pointer;
+}
+
+.problems-scroll tr.problem:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.problems-scroll tr.problem.selected {
+  color: var(--vscode-list-activeSelectionForeground);
+  background: var(--vscode-list-activeSelectionBackground);
+}
+
+.problems-scroll tr.selected button.link {
+  color: inherit;
+}
+
+.problems-scroll .group-row th {
+  padding: 0;
+  background: var(--vscode-editorWidget-background);
+}
+
+.problems-scroll .group-row button {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 8px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: none;
+}
+
+.problems-scroll .group-row button:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+/* Chemins entre deux états : le renfort se voit à l'épaisseur autant qu'à la couleur. */
+
+.react-flow__edge.on-path .react-flow__edge-path {
+  stroke: var(--path);
+  stroke-width: 2;
+}
+
+.react-flow__edge.path-strong .react-flow__edge-path {
+  stroke: var(--path-strong);
+  stroke-width: 3.5;
+}
+
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--edge-selected);
+}
+
+.react-flow__node.dimmed,
+.react-flow__edge.dimmed,
+button.edge-label.dimmed,
+.edge-label.removed.dimmed {
+  opacity: 0.2;
+}
+
+button.edge-label.dimmed:hover {
+  opacity: 1;
+}
+
+button.edge-label.on-path {
+  z-index: 1;
+  border-color: var(--path);
+}
+
+button.edge-label.path-strong {
+  z-index: 2;
+  font-weight: 700;
+  border: 2px solid var(--path-strong);
+}
+
+/* Après les autres états de la capsule : celle qu'on glisse passe devant. */
+button.edge-label.dragging {
+  z-index: 4;
+  cursor: grabbing;
+}
+
+/* En bas à gauche : les autres badges occupent le haut, l'anomalie le bas à droite. */
+.endpoint-badge {
+  top: auto;
+  bottom: -9px;
+  left: -7px;
+  font-weight: 700;
+  background: var(--path-strong);
+}
+
+.paths-panel {
+  position: absolute;
+  z-index: 10;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(300px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  padding: 6px 10px;
+  background: var(--vscode-editorWidget-background);
+  border: 1px solid var(--vscode-editorWidget-border, var(--border));
+  border-radius: 4px;
+  box-shadow: 0 2px 8px #0005;
+}
+
+/* `header` seul vise la barre du haut : ses règles sont annulées ici. */
+.paths-panel header {
+  display: block;
+  padding: 0;
+  border: none;
+}
+
+.paths-panel .actions {
+  margin-bottom: 4px;
+}
+
+.paths-panel p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.paths-panel .paths-truncated {
+  color: var(--warning);
+}
+
+/* La liste seule défile : « Inverser » et « Quitter » restent à portée. */
+.paths-panel ul {
+  min-height: 0;
+  overflow: auto;
+}
+
+button.path {
+  display: block;
+  width: 100%;
+  padding: 4px 6px;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: inherit;
+  background: none;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+button.path:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+button.path[aria-pressed="true"] {
+  color: var(--vscode-list-activeSelectionForeground);
+  background: var(--vscode-list-activeSelectionBackground);
+}
+
+.path-length {
+  display: block;
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+
+.path-length .badge {
+  position: static;
+  display: inline-block;
+  margin-left: 6px;
+  background: var(--path-strong);
+}
+
+.path-state {
+  font-weight: 600;
+}
+
+.path-transitions {
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+
+/* Traductions */
+
+.translation-controls {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.translation-controls label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.translation-controls select {
+  padding: 2px 6px;
+  font: inherit;
+  color: var(--vscode-dropdown-foreground, var(--vscode-foreground));
+  background: var(--vscode-dropdown-background, var(--vscode-editor-background));
+  border: 1px solid var(--vscode-input-border, var(--border));
+}
+
+.translation-controls input:disabled + span {
+  opacity: 0.5;
+}
+
+/* Deux lignes au plus : les nœuds gardent leur taille. */
+.node-translation {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.untranslated {
+  font-style: italic;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* Une longue traduction est coupée : les icônes du guard et de l'anomalie restent. */
+.edge-text {
+  display: inline-block;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+
+.translation {
+  margin: -2px 0 10px;
+  padding-left: 8px;
+  border-left: 2px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.translation p {
+  margin: 2px 0;
+}
+
+.translation-text {
+  font-weight: 600;
+}
+
+.translation-missing {
+  color: var(--error);
+}
+
+.translation-origin {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+/* workflows.xml : les types de contenu, classés par workflow */
+
+.workflows-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.workflows-toolbar .actions {
+  margin: 0;
+}
+
+.workflows-toolbar input {
+  flex: 0 1 320px;
+  min-width: 0;
+  padding: 3px 6px;
+  font: inherit;
+  color: var(--vscode-input-foreground, var(--vscode-foreground));
+  background: var(--vscode-input-background, var(--vscode-editorWidget-background));
+  border: 1px solid var(--vscode-input-border, var(--border));
+}
+
+.workflows-toolbar input:focus {
+  outline: 1px solid var(--accent);
+}
+
+/* `min-height: 0` : sans lui, la zone prendrait la hauteur de la liste et ne défilerait pas. */
+.workflows-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 12px 16px;
+}
+
+.default-notice {
+  margin: 0 0 10px;
+}
+
+.workflow-block {
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.workflow-block.droppable {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+
+.workflow-block.over {
+  border-style: solid;
+  outline: 2px solid var(--accent);
+  background: var(--vscode-list-dropBackground, #3794ff22);
+}
+
+.workflow-block.highlighted {
+  outline: 2px solid var(--accent);
+}
+
+.block-header {
+  border-bottom: 1px solid var(--border);
+}
+
+.block-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 3px 6px 3px 10px;
+}
+
+.block-title h2 {
+  min-width: 0;
+  margin: 0;
+  font-size: 1em;
+}
+
+.block-title.warning h2 {
+  color: var(--warning);
+}
+
+.block-title .count {
+  margin-left: auto;
+  font-size: 0.9em;
+  color: var(--muted);
+}
+
+.block-title button.icon {
+  line-height: 20px;
+}
+
+.workflow-block > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  margin: 0;
+}
+
+.workflow-block > p {
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 0.9em;
+}
+
+.type-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-width: 0;
+  padding: 2px 2px 2px 10px;
+  overflow-wrap: anywhere;
+  user-select: none;
+  background: var(--vscode-editorWidget-background);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.type-chip.movable {
+  cursor: grab;
+}
+
+.type-chip.movable:hover {
+  border-color: var(--accent);
+}
+
+.type-chip.match {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.type-chip.dragged {
+  opacity: 0.4;
+}
+
+.type-name {
+  min-width: 0;
+}
+
+.type-detail {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+.mark {
+  display: inline-block;
+  padding: 0 6px;
+  font-size: 0.8em;
+  line-height: 16px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.mark.default {
+  color: var(--vscode-foreground);
+  border-color: var(--vscode-charts-green, #388a34);
+}
+
+.mark.missing {
+  border-style: dashed;
+  border-color: var(--warning);
+}
+
+/* Différences avec le dernier commit : ajouté, modifié, supprimé. Comme la gouttière
+   de l'éditeur, une barre à gauche : les bordures, contours, ombres et fonds disent
+   déjà l'état initial, la sélection et les anomalies. */
+
+.change.added,
+.change-bar.added,
+.change-mark.added {
+  --change: var(--added);
+}
+
+.change.modified,
+.change-bar.modified,
+.change-mark.modified {
+  --change: var(--modified);
+}
+
+.change-bar.deleted,
+.change-mark.deleted {
+  --change: var(--deleted);
+}
+
+/* Carrée : les anomalies sont rondes. */
+.change-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  vertical-align: middle;
+  color: var(--vscode-editor-background);
+  background: var(--change);
+  border-radius: 2px;
+}
+
+.change-bar {
+  position: relative;
+}
+
+.change-bar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--change);
+  pointer-events: none;
+}
+
+.field.change-bar,
+.removed-row,
+div.change-bar,
+li.change-bar,
+summary.change-bar {
+  padding-left: 8px;
+}
+
+.removed-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+details.permission summary.change-bar {
+  padding-left: 8px;
+}
+
+summary .change-mark,
+.role-grid th .change-mark {
+  margin-left: 4px;
+}
+
+.removed-values {
+  display: block;
+}
+
+/* L'élément qui les a perdus a déjà sa barre. */
+.removed-values .removed-row {
+  padding-left: 0;
+}
+
+.removed-values .removed-row::before {
+  display: none;
+}
+
+.removed-text {
+  color: var(--deleted);
+  text-decoration: line-through;
+}
+
+pre.removed-text {
+  white-space: pre-wrap;
+}
+
+.managed li.change-bar > span {
+  flex: 1;
+}
+
+.matrix th.change-bar {
+  padding-left: 9px;
+}
+
+.matrix td.change-bar {
+  padding-left: 9px;
+}
+
+.matrix th .change-mark {
+  margin-left: 4px;
+}
+
+/* Dans la grille des rôles, pas de barre : à gauche, c'est le liseré d'une anomalie. */
+.matrix th > .change-mark:first-child,
+.role-grid th > .change-mark:first-child {
+  margin: 0 4px 0 0;
+}
+
+/* En bas : le haut droit revient à l'icône d'une anomalie. */
+.matrix td .cell-change {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+}
+
+.matrix td.removed {
+  cursor: default;
+}
+
+.matrix th.removed {
+  font-weight: normal;
+}
+
+.role-grid td {
+  position: relative;
+}
+
+.role-grid td.removed {
+  text-align: center;
+  vertical-align: middle;
+  color: var(--deleted);
+}
+
+.role-grid td.cell-added {
+  box-shadow: inset 0 -3px 0 var(--added);
+}
+
+.role-grid td.cell-modified {
+  box-shadow: inset 0 -3px 0 var(--modified);
+}
+
+.role-grid td.cell-deleted {
+  box-shadow: inset 0 -3px 0 var(--deleted);
+}
+
+.role-grid td .cell-change {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 9px;
+  height: 9px;
+  font-size: 9px;
+  pointer-events: none;
+}
+
+/* Graphe : la bordure reste celle de l'état initial, le contour celui de la sélection. */
+.node.change::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 5px;
+  background: var(--change);
+  border-radius: 4px 0 0 4px;
+}
+
+/* Au milieu à gauche : les quatre coins ont déjà leurs badges. */
+.node .node-change {
+  position: absolute;
+  top: calc(50% - 8px);
+  left: -9px;
+  width: 16px;
+  height: 16px;
+}
+
+.node.removed,
+.node.ghost.removed {
+  color: var(--deleted);
+  background: var(--vscode-editor-background);
+  border: 2px dashed var(--deleted);
+}
+
+.react-flow__node-removed {
+  cursor: default;
+}
+
+/* La sélection et les chemins gardent la priorité sur le trait. */
+.react-flow__edge.change-added:not(.selected, .on-path, .path-strong) .react-flow__edge-path {
+  stroke: var(--added);
+}
+
+.react-flow__edge.removed .react-flow__edge-path {
+  stroke: var(--deleted);
+  stroke-dasharray: 5 4;
+}
+
+.edge-change {
+  margin-left: 4px;
+  width: 11px;
+  height: 11px;
+  font-size: 10px;
+}
+
+.edge-label.removed {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 5px;
+  pointer-events: all;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  background: var(--vscode-editor-background);
+  border: 1px dashed var(--deleted);
+  border-radius: 8px;
+}
+
+.edge-label.removed .change-mark {
+  width: 11px;
+  height: 11px;
+  font-size: 10px;
+}
+
+/* workflows.xml : les pastilles et les blocs. La barre suit l'arrondi. */
+.type-chip.change {
+  border-left: 4px solid var(--change);
+}
+
+.type-chip.removed {
+  padding-right: 10px;
+  border: 1px dashed var(--deleted);
+}
+
+.workflow-block.removed {
+  border: 1px dashed var(--deleted);
+}
+
+.block-title h2.removed-text {
+  color: var(--deleted);
+}

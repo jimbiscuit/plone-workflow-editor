@@ -1,0 +1,225 @@
+{
+  "name": "plone-workflow-editor",
+  "displayName": "Plone Workflow Editor",
+  "description": "Éditeur nodal des workflows Plone (DCWorkflow) qui préserve le format du XML.",
+  "version": "0.0.1",
+  "publisher": "plone-tools",
+  "private": true,
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "L'extension lance git pour comparer les fichiers au dernier commit."
+    }
+  },
+  "activationEvents": [
+    "onLanguage:xml"
+  ],
+  "contributes": {
+    "configuration": {
+      "title": "Plone Workflow Editor",
+      "properties": {
+        "ploneWorkflow.layout.mode": {
+          "type": "string",
+          "enum": [
+            "workspaceState",
+            "auto",
+            "file"
+          ],
+          "enumDescriptions": [
+            "Les positions sont mémorisées dans le stockage local de VS Code.",
+            "Disposition automatique à chaque ouverture. Les déplacements ne sont pas mémorisés.",
+            "Les positions sont écrites dans un definition.layout.json à côté du XML, au premier déplacement."
+          ],
+          "default": "workspaceState",
+          "scope": "resource",
+          "description": "Position des nœuds dans l'éditeur de workflow."
+        },
+        "ploneWorkflow.validation.rules": {
+          "type": "object",
+          "scope": "resource",
+          "default": {},
+          "additionalProperties": false,
+          "markdownDescription": "Sévérité de chaque règle de validation des `definition.xml`. `off` désactive la règle ; une règle absente garde sa sévérité par défaut.",
+          "properties": {
+            "unknown-transition": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info",
+                "off"
+              ],
+              "default": "error",
+              "description": "Un <exit-transition> référence une transition inexistante."
+            },
+            "unknown-state": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info",
+                "off"
+              ],
+              "default": "error",
+              "description": "new_state ou initial_state désigne un état inexistant."
+            },
+            "undeclared-permission": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info",
+                "off"
+              ],
+              "default": "error",
+              "description": "Une permission-map porte sur une permission non déclarée."
+            },
+            "missing-permission-map": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info",
+                "off"
+              ],
+              "default": "warning",
+              "description": "Une permission gérée n'a pas de permission-map dans un état."
+            },
+            "isolated-state": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info",
+                "off"
+              ],
+              "default": "warning",
+              "description": "Un état n'a ni transition entrante ni transition sortante."
+            },
+            "orphan-transition": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info",
+                "off"
+              ],
+              "default": "warning",
+              "description": "Une transition n'est proposée par aucun état."
+            },
+            "duplicate-role": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info",
+                "off"
+              ],
+              "default": "warning",
+              "description": "Un rôle figure deux fois dans une permission-map."
+            },
+            "duplicate-id": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info",
+                "off"
+              ],
+              "default": "error",
+              "description": "Deux états ou deux transitions ont le même identifiant."
+            },
+            "missing-translation": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info",
+                "off"
+              ],
+              "default": "error",
+              "description": "Le title d'un état ou d'une transition est introuvable dans les fichiers PO de la langue affichée."
+            }
+          }
+        }
+      }
+    },
+    "customEditors": [
+      {
+        "viewType": "ploneWorkflow.definition",
+        "displayName": "Éditeur de workflow Plone",
+        "selector": [
+          {
+            "filenamePattern": "**/workflows/*/definition.xml"
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "ploneWorkflow.workflows",
+        "displayName": "Éditeur de workflows.xml (Plone)",
+        "selector": [
+          {
+            "filenamePattern": "**/workflows.xml"
+          }
+        ],
+        "priority": "option"
+      }
+    ],
+    "commands": [
+      {
+        "command": "ploneWorkflow.openInEditor",
+        "title": "Ouvrir dans l'éditeur de workflow",
+        "icon": "$(type-hierarchy)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "ploneWorkflow.openInEditor",
+          "when": "!activeCustomEditorId && resourcePath =~ /[\\\\\\/]workflows\\.xml$|[\\\\\\/]workflows[\\\\\\/][^\\\\\\/]+[\\\\\\/]definition\\.xml$/i",
+          "group": "navigation"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "pnpm run build:extension && pnpm run build:webview",
+    "build:extension": "node esbuild.mjs",
+    "build:webview": "vite build",
+    "watch": "pnpm run watch:extension & pnpm run watch:webview",
+    "watch:extension": "node esbuild.mjs --watch",
+    "watch:webview": "vite build --watch",
+    "package": "pnpm run build && pnpm dlx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository",
+    "typecheck":"tsc -p tsconfig.json && tsc -p webview/tsconfig.json",
+    "test": "vitest run",
+    "test:integration": "pnpm run build && node esbuild.mjs --tests && node dist/test/runTest.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/vscode": "~1.100.0",
+    "@types/vscode-webview": "^1.57.5",
+    "@vitejs/plugin-react": "^6.3.0",
+    "@vscode/test-electron": "^3.1.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@xyflow/react": "^13.0.3",
+    "elkjs": "^0.12.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

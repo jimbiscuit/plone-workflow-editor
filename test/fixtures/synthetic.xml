@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Constructions absentes des fichiers réels. -->
+<dc-workflow xmlns:i18n="http://xml.zope.org/namespaces/i18n"
+    workflow_id='synthetic_workflow' title="Synthèse &amp; cas limites"
+    state_variable="review_state" initial_state="draft" manager_bypass="True">
+ <description>Workflow de test</description>
+ <permission>View</permission>
+ <!-- permissions spécifiques -->
+ <permission>Modify portal content</permission>
+ <state state_id="draft" title='L&apos;ébauche'>
+  <description>
+   Première ligne
+   Seconde &lt;ligne&gt; &#233;&#x21;
+  </description>
+  <exit-transition transition_id="publish" />
+  <permission-map name="View" acquired="False">
+   <permission-role>Manager</permission-role>
+  </permission-map>
+  <assignment name="review_comment" type="TALES">string:x</assignment>
+ </state>
+ <state state_id="published" title="Publié"></state>
+ <transition transition_id="publish" title="" new_state="published" trigger="USER" before_script="" after_script="">
+  <action url="%(content_url)s/publish?a=1&amp;b=2" category="workflow" icon="">Publier</action>
+  <guard>
+   <guard-role>Manager</guard-role>
+   <guard-group>editors</guard-group>
+   <guard-expression><![CDATA[python: here.x < 2 and here.y > 0]]></guard-expression>
+  </guard>
+ </transition>
+ <transition transition_id="retract" new_state="draft" trigger="AUTOMATIC">
+  <guard/>
+ </transition>
+ <worklist worklist_id="reviewer_queue" title="">
+  <description>File de relecture</description>
+  <action url="%(portal_url)s/search" category="global" icon="">Pending</action>
+  <guard>
+   <guard-permission>Review portal content</guard-permission>
+  </guard>
+  <match name="review_state" values="pending"/>
+ </worklist>
+ <variable variable_id="action" for_catalog="False" for_status="True" update_always="True">
+  <description>Previous transition</description>
+  <default>
+   <value type="string">none</value>
+  </default>
+  <guard>
+  </guard>
+ </variable>
+ <script script_id="after_publish" type="Script (Python)"/>
+ <élément-inconnu>
+  <imbriqué a="1"/>
+ </élément-inconnu>
+</dc-workflow>

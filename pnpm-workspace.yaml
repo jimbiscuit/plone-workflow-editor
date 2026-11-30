@@ -1,0 +1,3 @@
+# esbuild vérifie son binaire natif dans un script postinstall.
+allowBuilds:
+  esbuild: true
