@@ -1539,6 +1539,12 @@ button.edge-label.dragging {
   max-height: calc(100% - 16px);
 }
 
+/* Les 300 px du panneau des chemins, ses deux marges et un écart restent libres. */
+.graph:has(.paths-panel) .graph-search {
+  width: min(260px, calc(100% - 324px));
+  min-width: 120px;
+}
+
 .graph-search input {
   box-sizing: border-box;
   width: 100%;
