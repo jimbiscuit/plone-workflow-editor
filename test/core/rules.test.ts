@@ -192,6 +192,67 @@ describe("règles", () => {
     const fixed = applyEdits(text, problems.flatMap(({ fix }) => fix!.edits));
     expect(fixed).toBe(text.replace(role + role + role, role));
   });
+
+  /** Un seul état dont les maps de « A » sont celles données, une par ligne. */
+  const mapped = (...maps: string[]) =>
+    sample({ states: `<state state_id="a">\n  ${maps.join("\n  ")}\n </state>`, permissions: ["A"], transitions: "" });
+  const map = (acquired: string, ...roles: string[]) =>
+    `<permission-map name="A" acquired="${acquired}">${roles
+      .map((role) => `<permission-role>${role}</permission-role>`)
+      .join("")}</permission-map>`;
+
+  it("duplicate-permission-map : signale la seconde map sur son nom, avec sa case", () => {
+    const text = mapped(map("False", "R"), map("True"));
+    const [problem, ...others] = checkText(text);
+    expect(others).toEqual([]);
+    expect(problem).toMatchObject({
+      ruleId: "duplicate-permission-map",
+      severity: "error",
+      ref: { kind: "state", key: "a" },
+      permission: "A",
+      message:
+        "L'état « a » a une autre permission-map pour « A », différente de la première : seule la première est affichée.",
+    });
+    expect(problem!.range.start).toBeGreaterThan(text.indexOf('acquired="False"'));
+    expect(text.slice(problem!.range.start, problem!.range.end)).toBe("A");
+    // Quelle map garder est un choix : aucune correction.
+    expect(problem!.fix).toBeUndefined();
+  });
+
+  it("duplicate-permission-map : retire une map qui répète la première, à l'ordre des rôles près", () => {
+    const repeated = map("False", "S", "R");
+    const text = mapped(map("False", "R", "S"), repeated);
+    const [problem, ...others] = checkText(text);
+    expect(others).toEqual([]);
+    expect(problem!.message).toBe(
+      "L'état « a » a une autre permission-map pour « A », identique à la première : seule la première est affichée.",
+    );
+    expect(problem!.fix!.title).toBe("Retirer la permission-map en double de « A »");
+    expect(applyEdits(text, problem!.fix!.edits)).toBe(text.replace(`  ${repeated}\n`, ""));
+  });
+
+  it.each([
+    ["un commentaire", '<permission-map name="A" acquired="True"><!-- à garder --></permission-map>'],
+    ["un élément non géré", '<permission-map name="A" acquired="True"><autre/></permission-map>'],
+  ])("duplicate-permission-map : aucune correction si la map contient %s", (_, second) => {
+    const [problem, ...others] = checkText(mapped(map("True"), second));
+    expect(others).toEqual([]);
+    expect(problem!.ruleId).toBe("duplicate-permission-map");
+    expect(problem!.fix).toBeUndefined();
+  });
+
+  it("duplicate-permission-map : chaque map après la première, comparée à celle-ci", () => {
+    const problems = checkText(mapped(map("True"), map("False"), map("True")));
+    expect(problems.map(({ ruleId, fix }) => [ruleId, fix !== undefined])).toEqual([
+      ["duplicate-permission-map", false],
+      ["duplicate-permission-map", true],
+    ]);
+  });
+
+  it("duplicate-permission-map : la même permission dans deux états n'est pas un doublon", () => {
+    const states = `<state state_id="a">${map("True")}<exit-transition transition_id="go"/></state>\n <state state_id="b">${map("True")}</state>`;
+    expect(checkText(sample({ states, permissions: ["A"] }))).toEqual([]);
+  });
 });
 
 describe("suggestion de permission", () => {

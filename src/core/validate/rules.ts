@@ -1,3 +1,4 @@
+import { sameValue } from "../edit/permissions";
 import { removeElement, setAttr, type TextEdit } from "../edit/primitives";
 import type { EntityTranslation, TranslationsView } from "../i18n/translations";
 import type { PermissionMap, State, Workflow } from "../model/dcworkflow";
@@ -16,6 +17,7 @@ export const RULES = {
   "isolated-state": "warning",
   "orphan-transition": "warning",
   "duplicate-role": "warning",
+  "duplicate-permission-map": "error",
   "duplicate-id": "error",
   "missing-translation": "error",
 } as const satisfies Record<string, Severity>;
@@ -80,6 +82,7 @@ export function validate(document: XmlDocument, workflow: Workflow, settings: Ru
     ...isolatedStates(workflow, index),
     ...orphanTransitions(workflow, index),
     ...duplicateRoles(document, index),
+    ...duplicatePermissionMaps(document, index),
     ...duplicateIds(workflow, index),
   ]
     .flatMap((found): Problem[] => {
@@ -386,6 +389,47 @@ function duplicateRoles(document: XmlDocument, { states }: Index): Found[] {
       })),
     ),
   );
+}
+
+/**
+ * Les maps qui suivent la première d'une même permission dans un état. Les vues
+ * n'affichent que la première, et sa case n'est pas modifiable.
+ */
+function duplicatePermissionMaps(document: XmlDocument, { states }: Index): Found[] {
+  const valueOf = ({ acquired, roles }: PermissionMap) => ({ acquired, roles: roles.map(({ value }) => value) });
+  /** Retirer la map ne perd rien : ni commentaire, ni élément que l'éditeur n'interprète pas. */
+  const removable = ({ source, raw }: PermissionMap) =>
+    raw.length === 0 && !document.text.slice(source.start, source.end).includes("<!--");
+  return states.flatMap(({ state, ref }) => {
+    const firsts = new Map<string, PermissionMap>();
+    return state.permissionMaps.flatMap((map): Found[] => {
+      const first = firsts.get(map.name);
+      if (!first) {
+        firsts.set(map.name, map);
+        return [];
+      }
+      const identical = sameValue(valueOf(first), valueOf(map));
+      const compared = identical ? "identique à la première" : "différente de la première";
+      return [
+        {
+          ruleId: "duplicate-permission-map",
+          message: `L'état « ${state.id} » a une autre permission-map pour « ${map.name} », ${compared} : seule la première est affichée.`,
+          range: attributeRange(map.source, "name"),
+          ref,
+          permission: map.name,
+          // Entre deux maps différentes, le choix revient au développeur.
+          ...(identical && removable(map)
+            ? {
+                fix: {
+                  title: `Retirer la permission-map en double de « ${map.name} »`,
+                  edits: removeElement(document, map.source),
+                },
+              }
+            : {}),
+        },
+      ];
+    });
+  });
 }
 
 function duplicateIds(workflow: Workflow, { states, transitionRefs }: Index): Found[] {

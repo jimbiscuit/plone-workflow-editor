@@ -126,6 +126,17 @@
               "default": "warning",
               "description": "Un rôle figure deux fois dans une permission-map."
             },
+            "duplicate-permission-map": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info",
+                "off"
+              ],
+              "default": "error",
+              "description": "Un état a deux permission-maps pour la même permission."
+            },
             "duplicate-id": {
               "type": "string",
               "enum": [
