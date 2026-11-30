@@ -141,6 +141,9 @@ class Session {
       case "moveNodes":
         await this.layouts.save(this.document.uri, message.positions);
         break;
+      case "resetLayout":
+        await this.resetLayout();
+        break;
       case "openWorkflows":
         await this.openWorkflows();
         break;
@@ -156,6 +159,21 @@ class Session {
       case "rendered":
         this.host.rendered.fire({ uri: this.document.uri, nodes: message.nodes, edges: message.edges });
         break;
+    }
+  }
+
+  private async resetLayout(): Promise<void> {
+    const file =
+      this.layouts.mode(this.document.uri) === "file"
+        ? " definition.layout.json sera supprimé, puis recréé au prochain déplacement."
+        : "";
+    const confirmed = await vscodePrompts.confirm(
+      "Réorganiser le graphe ?",
+      `Les états reprennent la disposition automatique et les flèches déviées sont redressées. Les positions actuelles seront perdues, sans annulation possible.${file} Le XML n'est pas modifié.`,
+      "Réorganiser",
+    );
+    if (confirmed && (await this.layouts.reset(this.document.uri))) {
+      await this.post({ type: "layout", positions: {}, reset: true });
     }
   }
 

@@ -49,6 +49,23 @@ export class LayoutStore {
   }
 
   /**
+   * Oublie les positions et les décalages des flèches, dans le mode en cours.
+   * Faux s'il n'a pas été possible de les effacer.
+   */
+  reset(uri: vscode.Uri): Promise<boolean> {
+    const mode = this.mode(uri);
+    const result = this.queue.then(async () => {
+      if (mode === "workspaceState") {
+        await this.state.update(stateKey(uri), undefined);
+        return true;
+      }
+      return mode === "auto" || this.deleteLayoutFile(layoutFileUri(uri));
+    });
+    this.queue = result.catch(() => undefined);
+    return result;
+  }
+
+  /**
    * Après une édition : copie des positions vers les nouvelles clés (nouvelle →
    * ancienne) et ajoute `positions`. Les anciennes entrées restent, pour
    * l'annulation. N'écrit que si des positions sont déjà mémorisées : une édition
@@ -117,6 +134,28 @@ export class LayoutStore {
       await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(text));
     } catch (error) {
       this.warn(`Écriture impossible de ${vscode.workspace.asRelativePath(file)} : ${String(error)}`);
+    }
+  }
+
+  private async deleteLayoutFile(file: vscode.Uri): Promise<boolean> {
+    // À côté d'une version en lecture seule, il n'y a rien à effacer.
+    if (!vscode.workspace.fs.isWritableFileSystem(file.scheme)) {
+      return true;
+    }
+    const current = await this.readLayoutFile(file);
+    // Illisible : comme à l'écriture, il n'est pas touché.
+    if (!current) {
+      return false;
+    }
+    if (current.text === undefined) {
+      return true;
+    }
+    try {
+      await vscode.workspace.fs.delete(file);
+      return true;
+    } catch (error) {
+      this.warn(`Suppression impossible de ${vscode.workspace.asRelativePath(file)} : ${String(error)}`);
+      return false;
     }
   }
 }

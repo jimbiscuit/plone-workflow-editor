@@ -35,9 +35,18 @@ export async function checkLayoutStore(directory: string): Promise<void> {
     await noFile();
     console.log("ok - layout workspaceState (défaut) : mémorise sans créer de fichier");
 
+    assert.equal(await store.reset(uri), true);
+    assert.deepEqual(await store.load(uri), {});
+    // Une réorganisation demandée pendant une écriture passe après elle.
+    const [, forgotten] = await Promise.all([store.save(uri, a), store.reset(uri)]);
+    assert.equal(forgotten, true);
+    assert.deepEqual(await store.load(uri), {});
+    console.log("ok - layout workspaceState : réorganiser oublie les positions");
+
     await setMode("auto");
     await store.save(uri, { a: { x: 9, y: 9 } });
     assert.deepEqual(await store.load(uri), {});
+    assert.equal(await store.reset(uri), true);
     await noFile();
     console.log("ok - layout auto : rien n'est lu ni écrit");
 
@@ -55,13 +64,24 @@ export async function checkLayoutStore(directory: string): Promise<void> {
     assert.deepEqual(warnings, []);
     console.log("ok - layout file : crée le fichier, garde les entrées absentes, pas de réécriture inutile");
 
+    assert.equal(await store.reset(uri), true);
+    await noFile();
+    assert.equal(await store.reset(uri), true, "sans fichier, il n'y a rien à effacer");
+    assert.deepEqual(warnings, []);
+    await store.save(uri, { ...a, ...b });
+    assert.equal(await readFile(file, "utf8"), written);
+    console.log("ok - layout file : réorganiser supprime le fichier, recréé au déplacement suivant");
+
     const conflict = `<<<<<<< HEAD\n${written}>>>>>>> autre\n`;
     await writeFile(file, conflict);
     assert.deepEqual(await store.load(uri), {});
     await store.save(uri, a);
     assert.equal(await readFile(file, "utf8"), conflict);
     assert.equal(warnings.length, 2);
-    console.log("ok - layout file : un fichier illisible est signalé et jamais écrasé");
+    assert.equal(await store.reset(uri), false);
+    assert.equal(await readFile(file, "utf8"), conflict);
+    assert.equal(warnings.length, 3);
+    console.log("ok - layout file : un fichier illisible est signalé, jamais écrasé ni supprimé");
 
     // `definition.xml` est ici un fichier : rien ne peut être créé « dedans ».
     await writeFile(uri.fsPath, "");

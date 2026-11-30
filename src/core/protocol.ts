@@ -77,6 +77,8 @@ export type WebviewToExtension =
    * `layout` et `nodePositions` portent aussi ces décalages.
    */
   | { type: "moveNodes"; positions: Positions }
+  /** Oublier les positions et redisposer le graphe ; l'extension demande confirmation. */
+  | { type: "resetLayout" }
   | { type: "revealInXml"; ref: EntityRef }
   /** Une des langues proposées ; le choix vaut pour tous les éditeurs. */
   | { type: "setLanguage"; language: string }
@@ -116,8 +118,11 @@ export type ExtensionToWebview =
   | { type: "showWorkflow"; workflowId: string }
   /** Le dernier `model` ou `workflowsModel` reçu reste affiché. */
   | { type: "parseError"; line: number; message: string }
-  /** Positions mémorisées ; vide en mode `auto`. */
-  | { type: "layout"; positions: Positions }
+  /**
+   * Positions mémorisées ; vide en mode `auto`. `reset` : elles viennent d'être
+   * oubliées, et le graphe redisposé est à recadrer.
+   */
+  | { type: "layout"; positions: Positions; reset?: true }
   /**
    * Précède le `model` d'une édition : `copies` (nouvelle clé → ancienne) puis
    * `positions` complètent les positions connues.

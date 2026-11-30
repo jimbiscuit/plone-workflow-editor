@@ -1,6 +1,7 @@
 import {
   Background,
   type ColorMode,
+  ControlButton,
   Controls,
   MarkerType,
   type NodeChangeset,
@@ -28,6 +29,11 @@ import { alertOf, problemsOf, problemsOfEdge } from "./problems";
 import { ShowRolesContext } from "./showRoles";
 import { graphLabel } from "./translations";
 import { onMessage, persist, persistedState, postMessage } from "./vscodeApi";
+
+/** `fitView` ignore les flèches : sans plafond, les boucles d'un petit graphe sortent du cadre. */
+const FIT_VIEW = { maxZoom: 1, padding: 0.12 };
+
+const resetLayout = () => postMessage({ type: "resetLayout" });
 
 /** En deçà, un geste sur une poignée est un clic, pas une flèche tirée. */
 const MIN_CONNECTION_DRAG = 12;
@@ -57,6 +63,8 @@ interface Props {
 /** Une vue et les nœuds placés pour elle : les flèches ne précèdent jamais leurs nœuds. */
 interface Placed {
   view: WorkflowView;
+  /** Les positions mémorisées dont le placement est parti. */
+  saved: Positions;
   nodes: GraphNode[];
   /** Décalages des flèches déviées, par clé de flèche. */
   bends: Positions;
@@ -182,13 +190,18 @@ export function Graph({
   const flow = useRef<ReactFlowInstance<GraphNode, ArrowEdge>>(undefined);
   const dragStart = useRef<{ x: number; y: number }>(undefined);
   const container = useRef<HTMLDivElement>(null);
+  /** Le graphe vient d'être réorganisé : à recadrer une fois ses nœuds placés. */
+  const refit = useRef(false);
   /** Pour les gestes sur les flèches, qui ne sont pas recalculées quand un nœud bouge. */
   const latest = useRef<Placed>(undefined);
 
-  // Précède le modèle d'une édition : les nœuds renommés ou créés gardent leur place.
+  // `nodePositions` précède le modèle d'une édition : les nœuds renommés ou créés gardent leur place.
   useEffect(
     () =>
       onMessage((message) => {
+        if (message.type === "layout" && message.reset) {
+          refit.current = true;
+        }
         if (message.type !== "nodePositions") {
           return;
         }
@@ -260,7 +273,11 @@ export function Graph({
       x: Math.round(point.x - NODE_SIZE.width / 2),
       y: Math.round(point.y - NODE_SIZE.height / 2),
     };
-    return [{ label: "Nouvel état…", action: () => sendOperation({ type: "createState", position }) }];
+    return [
+      { label: "Nouvel état…", action: () => sendOperation({ type: "createState", position }) },
+      // Ne touche pas au XML : proposé même s'il est invalide.
+      { label: "Réorganiser le graphe…", always: true, action: resetLayout },
+    ];
   };
 
   /** Une flèche peut être lâchée n'importe où sur un état, y compris sa source. */
@@ -315,7 +332,7 @@ export function Graph({
         known.current = { ...known.current, ...positions };
       }
       setFailure(problem);
-      setPlaced({ view, nodes: nodesOf(view, positions), bends: bendsOf(view, known.current) });
+      setPlaced({ view, saved, nodes: nodesOf(view, positions), bends: bendsOf(view, known.current) });
     };
     void place();
 
@@ -323,6 +340,19 @@ export function Graph({
       outdated = true;
     };
   }, [view, saved]);
+
+  const shownSaved = placed?.saved;
+  useEffect(() => {
+    if (!refit.current) {
+      return;
+    }
+    // À l'image suivante : React Flow a alors les nouvelles positions.
+    const frame = requestAnimationFrame(() => {
+      refit.current = false;
+      void flow.current?.fitView(FIT_VIEW);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [shownSaved]);
 
   const nodeCount = placed?.nodes.length;
   const shownView = placed?.view;
@@ -336,13 +366,14 @@ export function Graph({
   // ils ne sont ni mémorisés, ni disposés par ELK, ni comptés.
   const overlay = useMemo(
     () => (shownView ? graphOverlay(shownView, changes) : null),
-    [shownView, changes],
+    // `shownSaved` : après une réorganisation, les nœuds supprimés sont replacés aussi.
+    [shownView, changes, shownSaved],
   );
   const [removed, setRemoved] = useState<{ overlay: typeof overlay; nodes: GraphNode[] }>({
     overlay: null,
     nodes: [],
   });
-  // Recalculés quand la vue ou les différences changent, pas pendant un déplacement.
+  // Recalculés quand la vue, les différences ou la disposition changent, pas pendant un déplacement.
   // Pendant le rendu, et non après : le premier cadrage du graphe doit les compter.
   if (removed.overlay !== overlay) {
     const nodes = overlay ? removedNodes(overlay.nodes, overlay.edges, placed?.nodes ?? [], known.current) : [];
@@ -597,8 +628,7 @@ export function Graph({
         onMoveEnd={(_, viewport) => persist({ viewport })}
         defaultViewport={initialViewport}
         fitView={!initialViewport}
-        // `fitView` ignore les flèches : sans plafond, les boucles d'un petit graphe sortent du cadre.
-        fitViewOptions={{ maxZoom: 1, padding: 0.12 }}
+        fitViewOptions={FIT_VIEW}
         minZoom={0.1}
         onInit={(instance) => {
           flow.current = instance;
@@ -620,7 +650,11 @@ export function Graph({
         disableKeyboardA11y
       >
         <Background />
-        <Controls showInteractive={false} />
+        <Controls showInteractive={false}>
+          <ControlButton onClick={resetLayout} title="Réorganiser le graphe" aria-label="Réorganiser le graphe">
+            <ArrangeIcon />
+          </ControlButton>
+        </Controls>
       </ReactFlow>
       {paths && search && shownView && (
         <PathsPanel
@@ -636,6 +670,13 @@ export function Graph({
     </div>
   );
 }
+
+/** Trois nœuds disposés en arbre. React Flow remplit les icônes de ses boutons. */
+const ArrangeIcon = () => (
+  <svg viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M5 1h6v4H8.75v2.25H13V11h2v4H9v-4h2.25V8.75h-6.5V11H7v4H1v-4h2V7.25h4.25V5H5z" />
+  </svg>
+);
 
 const themeOfBody = (): ColorMode =>
   document.body.classList.contains("vscode-light") ||
