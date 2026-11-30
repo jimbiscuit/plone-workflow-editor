@@ -19,6 +19,7 @@ import { ProblemsTab } from "./ProblemsTab";
 import { CellPanel } from "./panels/CellPanel";
 import { Details } from "./panels/Details";
 import { FormContext } from "./panels/fields";
+import { ShowInGraphContext } from "./showInGraph";
 import { ShowRolesContext } from "./showRoles";
 import { TranslationControls } from "./TranslationControls";
 import { TranslationsContext } from "./translations";
@@ -56,6 +57,9 @@ export function App() {
   /** À part de la sélection multiple : on consulte des entités sans quitter les chemins. */
   const [paths, setPaths] = useState<PathQuery | null>(null);
   const [cursor, setCursor] = useState<MatrixCursor | null>(null);
+  /** Ce que le graphe doit cadrer, une seule fois. */
+  const [reveal, setReveal] = useState<EntityRef | null>(null);
+  const revealed = useCallback(() => setReveal(null), []);
   const [matrixMode, setMatrixMode] = useState<MatrixMode>(() => persistedState().matrixMode ?? "all");
   /** Filtres et regroupement du tableau des erreurs. */
   const [problemsQuery, setProblemsQuery] = useState<ProblemsQuery>(() => ({
@@ -120,6 +124,16 @@ export function App() {
       show("matrix");
     },
     [select, showMode, show],
+  );
+
+  const showInGraph = useCallback(
+    (ref: EntityRef) => {
+      select(ref);
+      show("graph");
+      // Un nouvel objet : redemander le même élément le recadre.
+      setReveal({ ...ref });
+    },
+    [select, show],
   );
 
   useEffect(() => {
@@ -187,136 +201,140 @@ export function App() {
     <ChangesContext.Provider value={changes}>
       <ClipboardContext.Provider value={clipboard}>
         <ShowRolesContext.Provider value={showRoles}>
-          <TranslationsContext.Provider value={translations}>
-            <div className="app">
-              <header>
-                <button
-                  type="button"
-                  className="back"
-                  title="Voir ce workflow dans workflows.xml"
-                  onClick={() => postMessage({ type: "openWorkflows" })}
-                >
-                  ← workflows.xml
-                </button>
-                <h1>{init?.fileName ?? "Chargement…"}</h1>
-                {view && (
-                  <nav className="tabs" role="tablist">
-                    {TABS.map(([name, label]) => (
-                      <button type="button" role="tab" key={name} aria-selected={tab === name} onClick={() => show(name)}>
-                        {label}
-                        {name === "problems" && ` (${problems.length})`}
-                      </button>
-                    ))}
-                  </nav>
-                )}
-                <span className="clipboard-status" role="status">
-                  {clipboard && `Copié : ${describeClipboard(clipboard)}`}
-                </span>
-                {view && translations && (
-                  <TranslationControls
-                    translations={translations}
-                    shown={showTranslations}
-                    onShown={
-                      tab === "graph"
-                        ? (shown) => {
-                            setShowTranslations(shown);
-                            persist({ showTranslations: shown });
-                          }
-                        : undefined
-                    }
-                    onLanguage={(language) => postMessage({ type: "setLanguage", language })}
+          <ShowInGraphContext.Provider value={showInGraph}>
+            <TranslationsContext.Provider value={translations}>
+              <div className="app">
+                <header>
+                  <button
+                    type="button"
+                    className="back"
+                    title="Voir ce workflow dans workflows.xml"
+                    onClick={() => postMessage({ type: "openWorkflows" })}
+                  >
+                    ← workflows.xml
+                  </button>
+                  <h1>{init?.fileName ?? "Chargement…"}</h1>
+                  {view && (
+                    <nav className="tabs" role="tablist">
+                      {TABS.map(([name, label]) => (
+                        <button type="button" role="tab" key={name} aria-selected={tab === name} onClick={() => show(name)}>
+                          {label}
+                          {name === "problems" && ` (${problems.length})`}
+                        </button>
+                      ))}
+                    </nav>
+                  )}
+                  <span className="clipboard-status" role="status">
+                    {clipboard && `Copié : ${describeClipboard(clipboard)}`}
+                  </span>
+                  {view && translations && (
+                    <TranslationControls
+                      translations={translations}
+                      shown={showTranslations}
+                      onShown={
+                        tab === "graph"
+                          ? (shown) => {
+                              setShowTranslations(shown);
+                              persist({ showTranslations: shown });
+                            }
+                          : undefined
+                      }
+                      onLanguage={(language) => postMessage({ type: "setLanguage", language })}
+                    />
+                  )}
+                  <button type="button" onClick={() => postMessage({ type: "openAsXml" })}>
+                    Ouvrir le XML
+                  </button>
+                </header>
+                {error && (
+                  <InvalidBanner
+                    line={error.line}
+                    message={error.message}
+                    shown={tab === "problems" ? "tableau" : "graphe"}
+                    stale={view !== undefined}
                   />
                 )}
-                <button type="button" onClick={() => postMessage({ type: "openAsXml" })}>
-                  Ouvrir le XML
-                </button>
-              </header>
-              {error && (
-                <InvalidBanner
-                  line={error.line}
-                  message={error.message}
-                  shown={tab === "problems" ? "tableau" : "graphe"}
-                  stale={view !== undefined}
-                />
-              )}
-              {view && saved && (
-                <main>
-                  {tab === "graph" && (
-                    <OrphanList view={view} problems={problems} selection={selection} onSelect={select} />
-                  )}
-                  <div className="center">
-                    {/* Masqué mais monté : le graphe garde ses dimensions et ses positions. */}
-                    <div className={tab === "graph" ? "layer" : "layer hidden"} inert={tab !== "graph"}>
-                      <Graph
-                        view={view}
-                        problems={problems}
-                        saved={saved}
-                        selection={selection}
-                        onSelect={select}
-                        marked={present}
-                        onMark={setMarked}
-                        editable={editable}
-                        translated={showTranslations && translations?.language != null ? translations : null}
-                        paths={shownPaths}
-                        onPaths={setPaths}
-                        onOpenPaths={openPaths}
-                      />
-                    </div>
-                    {tab === "matrix" && (
-                      <div className="layer">
-                        <MatrixTab
-                          mode={matrixMode}
-                          onMode={showMode}
-                          roleState={roleState}
-                          roles={roles}
-                          onAddRole={addRole}
+                {view && saved && (
+                  <main>
+                    {tab === "graph" && (
+                      <OrphanList view={view} problems={problems} selection={selection} onSelect={select} />
+                    )}
+                    <div className="center">
+                      {/* Masqué mais monté : le graphe garde ses dimensions et ses positions. */}
+                      <div className={tab === "graph" ? "layer" : "layer hidden"} inert={tab !== "graph"}>
+                        <Graph
                           view={view}
                           problems={problems}
-                          cursor={cursor}
-                          onCursor={setCursor}
+                          saved={saved}
                           selection={selection}
                           onSelect={select}
                           marked={present}
                           onMark={setMarked}
                           editable={editable}
+                          translated={showTranslations && translations?.language != null ? translations : null}
+                          paths={shownPaths}
+                          onPaths={setPaths}
+                          onOpenPaths={openPaths}
+                          reveal={reveal}
+                          onRevealed={revealed}
                         />
                       </div>
-                    )}
-                    {tab === "problems" && (
-                      <div className="layer">
-                        <ProblemsTab
+                      {tab === "matrix" && (
+                        <div className="layer">
+                          <MatrixTab
+                            mode={matrixMode}
+                            onMode={showMode}
+                            roleState={roleState}
+                            roles={roles}
+                            onAddRole={addRole}
+                            view={view}
+                            problems={problems}
+                            cursor={cursor}
+                            onCursor={setCursor}
+                            selection={selection}
+                            onSelect={select}
+                            marked={present}
+                            onMark={setMarked}
+                            editable={editable}
+                          />
+                        </div>
+                      )}
+                      {tab === "problems" && (
+                        <div className="layer">
+                          <ProblemsTab
+                            problems={problems}
+                            query={problemsQuery}
+                            onQuery={showQuery}
+                            selection={selection}
+                            onSelect={select}
+                          />
+                        </div>
+                      )}
+                    </div>
+                    <FormContext.Provider value={form}>
+                      {range ? (
+                        <aside className="details">
+                          <CellPanel view={view} range={range} problems={problems} onSelect={select} />
+                        </aside>
+                      ) : (
+                        <Details
+                          view={view}
                           problems={problems}
-                          query={problemsQuery}
-                          onQuery={showQuery}
                           selection={selection}
                           onSelect={select}
+                          marked={present}
+                          onUnmark={() => setMarked([])}
+                          onPaths={openPaths}
+                          createdVariable={createdVariable}
+                          onVariableShown={variableShown}
                         />
-                      </div>
-                    )}
-                  </div>
-                  <FormContext.Provider value={form}>
-                    {range ? (
-                      <aside className="details">
-                        <CellPanel view={view} range={range} problems={problems} onSelect={select} />
-                      </aside>
-                    ) : (
-                      <Details
-                        view={view}
-                        problems={problems}
-                        selection={selection}
-                        onSelect={select}
-                        marked={present}
-                        onUnmark={() => setMarked([])}
-                        onPaths={openPaths}
-                        createdVariable={createdVariable}
-                        onVariableShown={variableShown}
-                      />
-                    )}
-                  </FormContext.Provider>
-                </main>
-              )}
-            </div>
-          </TranslationsContext.Provider>
+                      )}
+                    </FormContext.Provider>
+                  </main>
+                )}
+              </div>
+            </TranslationsContext.Provider>
+          </ShowInGraphContext.Provider>
         </ShowRolesContext.Provider>
       </ClipboardContext.Provider>
     </ChangesContext.Provider>

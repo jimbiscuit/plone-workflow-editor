@@ -14,6 +14,7 @@ import { graphOverlay, type OverlayNode } from "../src/core/diff/display";
 import type { WorkflowDiff } from "../src/core/diff/types";
 import type { TranslationsView } from "../src/core/i18n/translations";
 import { bendKey, placeNodes, type Position, type Positions } from "../src/core/layout/positions";
+import { graphTargets } from "../src/core/view/graphSearch";
 import { findPaths, pathEmphasis } from "../src/core/view/paths";
 import type { ProblemView } from "../src/core/validate/rules";
 import type { EntityRef, WorkflowView } from "../src/core/view/workflowView";
@@ -22,6 +23,7 @@ import { ClipboardContext, permissionItems, targetsOf } from "./clipboard";
 import { ContextMenu, type MenuItem, type MenuState } from "./ContextMenu";
 import { duplicateRequest, sendOperation, setDisplayedPositions } from "./editing";
 import { type ArrowEdge, edgeTypes, type Emphasis, type GraphNode, NODE_SIZE, nodeTypes } from "./graphElements";
+import { GraphSearch } from "./GraphSearch";
 import { layoutWithElk } from "./layoutWithElk";
 import { isMarking, toggleMark } from "./marks";
 import { type PathQuery, PathsPanel } from "./PathsPanel";
@@ -61,6 +63,9 @@ interface Props {
   onPaths: (query: PathQuery | null) => void;
   /** Montre les chemins d'un état vers un autre. */
   onOpenPaths: (from: string, to: string) => void;
+  /** Un élément à cadrer, demandé depuis un autre onglet ou un panneau. */
+  reveal: EntityRef | null;
+  onRevealed: () => void;
 }
 
 /** Une vue et les nœuds placés pour elle : les flèches ne précèdent jamais leurs nœuds. */
@@ -177,6 +182,8 @@ export function Graph({
   paths,
   onPaths,
   onOpenPaths,
+  reveal,
+  onRevealed,
 }: Props) {
   const clipboard = useContext(ClipboardContext);
   const changes: WorkflowDiff | null = useContext(ChangesContext);
@@ -356,6 +363,31 @@ export function Graph({
     });
     return () => cancelAnimationFrame(frame);
   }, [shownSaved]);
+
+  /** Cadre un état, ou les états qu'une transition relie, sans dépasser l'échelle 1. */
+  const frame = useCallback((ref: EntityRef) => {
+    const targets = latest.current ? graphTargets(latest.current.view, ref) : [];
+    // Une transition sans flèche n'a rien à cadrer : la vue ne bouge pas.
+    if (targets.length > 0) {
+      void flow.current?.fitView({ nodes: targets.map((id) => ({ id })), maxZoom: 1, padding: "10%", duration: 300 });
+    }
+  }, []);
+
+  const ready = placed !== undefined;
+  useEffect(() => {
+    if (!reveal || !ready) {
+      return;
+    }
+    // Deux images plus tard : venu d'un autre onglet, le graphe a changé de largeur,
+    // et React Flow ne l'a pas encore mesurée.
+    let next = requestAnimationFrame(() => {
+      next = requestAnimationFrame(() => {
+        frame(reveal);
+        onRevealed();
+      });
+    });
+    return () => cancelAnimationFrame(next);
+  }, [reveal, ready, frame, onRevealed]);
 
   const nodeCount = placed?.nodes.length;
   const shownView = placed?.view;
@@ -659,6 +691,16 @@ export function Graph({
           </ControlButton>
         </Controls>
       </ReactFlow>
+      {shownView && (
+        <GraphSearch
+          view={shownView}
+          onChoose={(ref) => {
+            onMark([]);
+            onSelect(ref);
+            frame(ref);
+          }}
+        />
+      )}
       {paths && search && shownView && (
         <PathsPanel
           view={shownView}

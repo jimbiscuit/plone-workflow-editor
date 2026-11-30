@@ -1513,6 +1513,78 @@ button.edge-label.dragging {
   background: var(--path-strong);
 }
 
+/* La recherche, à gauche du graphe : les chemins occupent la droite. */
+.graph-search {
+  position: absolute;
+  z-index: 11;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-direction: column;
+  width: min(260px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+}
+
+.graph-search input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--vscode-input-foreground, var(--vscode-foreground));
+  background: var(--vscode-input-background, var(--vscode-editorWidget-background));
+  border: 1px solid var(--vscode-input-border, var(--border));
+  border-radius: 3px;
+}
+
+.graph-search input:focus {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.graph-search ul,
+.graph-search-empty {
+  min-height: 0;
+  margin: 2px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  background: var(--vscode-editorWidget-background);
+  border: 1px solid var(--vscode-editorWidget-border, var(--border));
+  border-radius: 4px;
+  box-shadow: 0 2px 8px #0005;
+}
+
+.graph-search-empty {
+  padding: 4px 8px;
+  color: var(--muted);
+}
+
+.graph-search li {
+  padding: 4px 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.graph-search li:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.graph-search li[aria-selected="true"] {
+  color: var(--vscode-list-activeSelectionForeground);
+  background: var(--vscode-list-activeSelectionBackground);
+}
+
+.graph-search-kind {
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+
+.graph-search-title {
+  display: block;
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+
 .paths-panel {
   position: absolute;
   z-index: 10;

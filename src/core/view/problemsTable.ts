@@ -1,6 +1,7 @@
 // Le tableau des anomalies d'un workflow : filtres et regroupement.
 
 import type { ProblemView, Severity } from "../validate/rules";
+import { fold } from "./text";
 import type { EntityRef } from "./workflowView";
 
 export type GroupBy = "none" | "severity" | "rule" | "element" | "permission";
@@ -40,9 +41,6 @@ const ENTITY_LABELS = { state: "État", transition: "Transition" } as const;
 
 export const elementLabel = (ref: EntityRef): string =>
   ref.kind === "workflow" ? "Workflow" : `${ENTITY_LABELS[ref.kind]} ${ref.key}`;
-
-/** Sans casse ni accents. */
-const fold = (text: string): string => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** La recherche et la règle, sans les sévérités. */
 function searched(problems: readonly ProblemView[], { text, rule }: ProblemsQuery): ProblemView[] {

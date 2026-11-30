@@ -3,6 +3,7 @@ import type { EntityDiff, RawDiff } from "../../src/core/diff/types";
 import type { GuardChanges } from "../../src/core/edit/operations";
 import type { EntityRef, GuardView, WorkflowView } from "../../src/core/view/workflowView";
 import { ChangeMark, EntityMark } from "../ChangeMark";
+import { ShowInGraphContext } from "../showInGraph";
 import { postMessage } from "../vscodeApi";
 import { FormContext, ListField, TextField } from "./fields";
 
@@ -31,6 +32,7 @@ export function PanelHeader({
   change?: EntityDiff | null;
   children?: ReactNode;
 }) {
+  const showInGraph = useContext(ShowInGraphContext);
   return (
     <div className="panel-header">
       <span className="panel-kind">{kind}</span>
@@ -40,6 +42,12 @@ export function PanelHeader({
       {change?.renamedFrom != null && <p className="empty">Renommé (avant : {change.renamedFrom})</p>}
       <div className="actions">
         {children}
+        {/* Ne modifie rien : proposé même sur un XML invalide. */}
+        {xml.kind !== "workflow" && (
+          <button type="button" className="secondary" onClick={() => showInGraph(xml)}>
+            Voir dans le graphe
+          </button>
+        )}
         <button type="button" className="secondary" onClick={() => postMessage({ type: "revealInXml", ref: xml })}>
           Voir dans le XML
         </button>
