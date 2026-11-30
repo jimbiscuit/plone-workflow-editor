@@ -30,8 +30,11 @@ import { ShowRolesContext } from "./showRoles";
 import { graphLabel } from "./translations";
 import { onMessage, persist, persistedState, postMessage } from "./vscodeApi";
 
-/** `fitView` ignore les flèches : sans plafond, les boucles d'un petit graphe sortent du cadre. */
-const FIT_VIEW = { maxZoom: 1, padding: 0.12 };
+/**
+ * `fitView` ignore les flèches : sans plafond ni marge, les boucles d'un petit graphe
+ * sortent du cadre. La marge est en pourcentage : un nombre seul compte en pixels.
+ */
+const FIT_VIEW = { maxZoom: 1, padding: "6%" } as const;
 
 const resetLayout = () => postMessage({ type: "resetLayout" });
 
