@@ -6,7 +6,7 @@
 //   node scripts/release.mjs --dry-run  print the next version, write nothing
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const LEVELS = ["none", "patch", "minor", "major"];
@@ -40,6 +40,36 @@ export function nextVersion(version, messages) {
   return `${major}.${minor}.${patch + 1}`;
 }
 
+const SECTIONS = [
+  ["breaking", "⚠ Breaking changes"],
+  ["feat", "Features"],
+  ["fix", "Bug fixes"],
+  ["perf", "Performance"],
+];
+
+/**
+ * Changelog section of a release, from the commits it contains.
+ * `commits` are `{ hash, message }`; only breaking changes, feat, fix and perf are listed
+ * (the same commits that call for a release).
+ */
+export function changelogSection(version, date, commits) {
+  const groups = new Map(SECTIONS.map(([key]) => [key, []]));
+  for (const { hash, message } of commits) {
+    const header = message.split("\n", 1)[0];
+    const match = /^(\w+)(?:\(([^)]*)\))?(!)?: (.+)$/.exec(header);
+    if (!match) continue;
+    const [, type, scope, bang, subject] = match;
+    const footer = /^BREAKING[ -]CHANGE: (.+)$/m.exec(message)?.[1];
+    const line = `- ${scope ? `**${scope}:** ` : ""}${subject} (${hash})`;
+    if (bang || footer) groups.get("breaking").push(footer ? `${line}: ${footer}` : line);
+    else if (groups.has(type)) groups.get(type).push(line);
+  }
+  const body = SECTIONS.filter(([key]) => groups.get(key).length > 0).map(
+    ([key, title]) => `### ${title}\n\n${groups.get(key).join("\n")}`,
+  );
+  return [`## [${version}] - ${date}`, ...body].join("\n\n") + "\n";
+}
+
 function git(...args) {
   return execFileSync("git", args, { encoding: "utf8" }).trim();
 }
@@ -67,10 +97,15 @@ function main() {
   if (!current) throw new Error('No "version" found in package.json.');
 
   const base = baseRevision();
-  const messages = git("log", `${base}..HEAD`, "--format=%B%x00")
+  const commits = git("log", `${base}..HEAD`, "--format=%h%x01%B%x00")
     .split("\0")
-    .map((message) => message.trim())
-    .filter(Boolean);
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => {
+      const [hash, ...message] = entry.split("\x01");
+      return { hash, message: message.join("\x01").trim() };
+    });
+  const messages = commits.map((commit) => commit.message);
   const next = nextVersion(current, messages);
 
   if (!next) {
@@ -94,7 +129,13 @@ function main() {
     readmeUrl,
     readme.replaceAll(`plone-workflow-editor-${current}.vsix`, `plone-workflow-editor-${next}.vsix`),
   );
-  git("add", "package.json", "README.md");
+  const changelogUrl = new URL("../CHANGELOG.md", import.meta.url);
+  const section = changelogSection(next, new Date().toISOString().slice(0, 10), commits);
+  const previous = existsSync(changelogUrl)
+    ? readFileSync(changelogUrl, "utf8").replace(/^# Changelog\n+/, "")
+    : "";
+  writeFileSync(changelogUrl, `# Changelog\n\n${section}${previous ? `\n${previous}` : ""}`);
+  git("add", "package.json", "README.md", "CHANGELOG.md");
   git("commit", "-m", `chore(release): ${next}`);
   git("tag", "-a", `v${next}`, "-m", next);
   console.log(`Committed and tagged v${next} (not pushed).`);

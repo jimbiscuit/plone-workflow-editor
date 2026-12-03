@@ -52,7 +52,7 @@ In VS Code, F5 runs “Run Extension”.
 | `fix:`, `perf:` | patch |
 | only `docs:`, `chore:`, `test:`, `refactor:`… or unprefixed messages | none: the current version is packaged again |
 
-Commit messages are written in English, as `type(scope): subject`. The highest level wins. When the version changes, the script updates `package.json` and the file name above, commits `chore(release): X.Y.Z` and creates the tag `vX.Y.Z`. It does not push: run `git push --follow-tags` yourself. It refuses to bump if the working tree has uncommitted changes, before building. `node scripts/release.mjs --dry-run` shows the next version without changing anything.
+Commit messages are written in English, as `type(scope): subject`. The highest level wins. When the version changes, the script updates `package.json` and the file name above, adds a section to `CHANGELOG.md` (breaking changes, features, fixes and performance commits since the last release), commits `chore(release): X.Y.Z` and creates the tag `vX.Y.Z`. It does not push: run `git push --follow-tags` yourself. Pushing the tag starts the `Release` GitHub workflow (`.github/workflows/release.yml`), which runs the tests, builds the `.vsix` and creates a GitHub Release with that version's changelog section as notes and the `.vsix` attached. It refuses to bump if the working tree has uncommitted changes, before building. `node scripts/release.mjs --dry-run` shows the next version without changing anything.
 
 ## Settings
 

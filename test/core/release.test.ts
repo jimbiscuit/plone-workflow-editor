@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commitLevel, nextVersion } from "../../scripts/release.mjs";
+import { changelogSection, commitLevel, nextVersion } from "../../scripts/release.mjs";
 
 describe("commitLevel", () => {
   it("reads the type of a Conventional Commit", () => {
@@ -37,5 +37,34 @@ describe("nextVersion", () => {
   it("raises only the minor for a breaking change while in 0.x", () => {
     expect(nextVersion("0.2.5", ["feat!: a"])).toBe("0.3.0");
     expect(nextVersion("0.2.5", ["feat: a"])).toBe("0.3.0");
+  });
+});
+
+describe("changelogSection", () => {
+  it("groups the commits that call for a release and skips the others", () => {
+    const section = changelogSection("0.2.0", "2026-01-02", [
+      { hash: "a1", message: "feat(graph): add a search" },
+      { hash: "b2", message: "fix: keep the zoom" },
+      { hash: "c3", message: "perf: lay out faster" },
+      { hash: "d4", message: "docs: update" },
+      { hash: "e5", message: "Ajoute une recherche" },
+    ]);
+    expect(section).toBe(
+      [
+        "## [0.2.0] - 2026-01-02",
+        "### Features\n\n- **graph:** add a search (a1)",
+        "### Bug fixes\n\n- keep the zoom (b2)",
+        "### Performance\n\n- lay out faster (c3)",
+      ].join("\n\n") + "\n",
+    );
+  });
+
+  it("lists a breaking change first, with its footer", () => {
+    const section = changelogSection("1.0.0", "2026-01-02", [
+      { hash: "a1", message: "feat: x" },
+      { hash: "b2", message: "refactor: y\n\nBREAKING CHANGE: the format changed" },
+      { hash: "c3", message: "fix!: z" },
+    ]);
+    expect(section).toContain("### ⚠ Breaking changes\n\n- y (b2): the format changed\n- z (c3)\n\n### Features");
   });
 });
