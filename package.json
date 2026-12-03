@@ -2,7 +2,7 @@
   "name": "plone-workflow-editor",
   "displayName": "Plone Workflow Editor",
   "description": "Node editor for Plone workflows (DCWorkflow) that preserves the XML format.",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "publisher": "plone-tools",
   "private": true,
   "repository": {

@@ -19,7 +19,7 @@ It requires VS Code 1.100 or later, and a trusted folder (it runs `git`).
 ```sh
 pnpm install
 pnpm run package
-code --install-extension plone-workflow-editor-0.0.1.vsix
+code --install-extension plone-workflow-editor-0.1.0.vsix
 ```
 
 `pnpm run package` also bumps the version (see [Releasing](#releasing)), so the file name above follows the current version.
