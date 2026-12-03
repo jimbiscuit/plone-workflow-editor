@@ -20,7 +20,9 @@ export type WorkflowsOperation =
   | { type: "setDefault"; from: string | null; to: string | null }
   | { type: "addType"; typeId: string; workflowId: string | null }
   | { type: "removeType"; key: string }
-  | { type: "declareWorkflow"; workflowId: string };
+  | { type: "declareWorkflow"; workflowId: string }
+  /** Removes the declarations. Refused while a type or `<default>` uses the workflow. */
+  | { type: "deleteWorkflow"; workflowId: string };
 
 /**
  * The shape of `<type>` elements before a `<bound-workflow>` is added or removed:
@@ -117,6 +119,8 @@ function build(
     }
     case "declareWorkflow":
       return { edits: declareWorkflow(document, tool, operation.workflowId) };
+    case "deleteWorkflow":
+      return { edits: deleteWorkflow(document, tool, operation.workflowId) };
   }
 }
 
@@ -292,4 +296,23 @@ function declareWorkflow(document: XmlDocument, tool: WorkflowTool, workflowId: 
   const last = tool.declarations.at(-1)?.source;
   const position = last ? { after: last } : tool.bindings ? { before: tool.bindings } : "last";
   return insertChild(document, tool.source, xml, position);
+}
+
+/** A type left bound to a removed declaration would designate a missing workflow. */
+function deleteWorkflow(document: XmlDocument, tool: WorkflowTool, workflowId: string): TextEdit[] {
+  const users = [
+    ...(boundIds(tool.defaultChain).includes(workflowId) ? ["<default>"] : []),
+    ...tool.types.filter((type) => boundIds(type).includes(workflowId)).map(({ typeId }) => `type ${typeId}`),
+  ];
+  if (users.length > 0) {
+    fail(`“${workflowId}” is still used by ${list(users)}: assign them another workflow first.`);
+  }
+  const declarations = tool.declarations.filter(({ name }) => name === workflowId);
+  if (declarations.length === 0) {
+    gone();
+  }
+  return declarations.flatMap(({ source }) => {
+    keepComments(document, source);
+    return removeElement(document, source);
+  });
 }

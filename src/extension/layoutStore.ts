@@ -65,6 +65,15 @@ export class LayoutStore {
     return result;
   }
 
+  /** For a deleted definition: its layout file goes with its folder, not what the workspace keeps. */
+  forget(uri: vscode.Uri): Promise<void> {
+    const result = this.queue.then(async () => {
+      await this.state.update(stateKey(uri), undefined);
+    });
+    this.queue = result.catch(() => undefined);
+    return result;
+  }
+
   /**
    * After an edit: copies positions to the new keys (new → old) and adds
    * `positions`. The old entries stay, for undo. Only writes if positions are

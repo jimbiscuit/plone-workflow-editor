@@ -16,8 +16,9 @@ import { parseXml } from "../core/xml/tree";
 import { acceptLineEndings, applyToDocument, type Prompts, reportFailure } from "./applyOperation";
 import { type CreationContext, createWorkflow } from "./createWorkflow";
 import { allDefinitions } from "./definitionLocator";
+import { type DeletionContext, deleteWorkflow } from "./deleteWorkflow";
 
-export interface WorkflowsContext extends CreationContext {
+export interface WorkflowsContext extends CreationContext, DeletionContext {
   /** The memory of the shapes of this document (see `Shapes`); completed after each write. */
   shapes: Map<string, string> & Shapes;
 }
@@ -29,7 +30,8 @@ export interface WorkflowsOutcome {
 
 /**
  * Like `runOperation`: inputs and confirmations, then a single `WorkspaceEdit`
- * computed on the current text. `workflows.xml` is never saved.
+ * computed on the current text. `workflows.xml` is never saved. Only the files of
+ * a created or deleted workflow are written to disk at once.
  */
 export async function runWorkflowsOperation(
   document: vscode.TextDocument,
@@ -45,6 +47,10 @@ export async function runWorkflowsOperation(
     if (request.type === "createWorkflow") {
       const created = await createWorkflow(document, context);
       return created === undefined ? {} : { created };
+    }
+    if (request.type === "deleteWorkflow") {
+      await deleteWorkflow(document, request.workflowId, context);
+      return {};
     }
     const operation = await complete(before, request, context);
     if (!operation) {
@@ -77,7 +83,7 @@ function read(document: vscode.TextDocument) {
 /** Asks for what the request is missing. `undefined`: the user gives up. */
 async function complete(
   { parsed, tool }: ReturnType<typeof read>,
-  request: Exclude<WorkflowsRequest, { type: "createWorkflow" }>,
+  request: Exclude<WorkflowsRequest, { type: "createWorkflow" | "deleteWorkflow" }>,
   context: WorkflowsContext,
 ): Promise<WorkflowsOperation | undefined> {
   const { prompts } = context;

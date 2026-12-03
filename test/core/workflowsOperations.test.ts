@@ -9,7 +9,7 @@ import {
   type WorkflowsOperation,
 } from "../../src/core/edit/workflowsOperations";
 import { buildWorkflowTool } from "../../src/core/model/workflows";
-import { buildWorkflowsView } from "../../src/core/view/workflowsView";
+import { buildWorkflowsView, groupByWorkflow } from "../../src/core/view/workflowsView";
 import { parseXml } from "../../src/core/xml/tree";
 import { find, findAll, fixtureVariants, lineNumber, load, withLines } from "./helpers";
 
@@ -59,6 +59,20 @@ describe("real file: the diff of each action", () => {
 
   it("to “No workflow”: one line removed", () => {
     expect(run(text, assign("Ticket", "ticket_workflow", null))).toBe(withLines(text, lineOf("Ticket") + 1, 1));
+  });
+
+  it("deletes an unused workflow: only the line of its declaration", () => {
+    const unused = run(text, assign("Ticket", "ticket_workflow", null));
+    const declaration = find(document.root, "object", ["name", "ticket_workflow"]).start;
+    expect(run(unused, { type: "deleteWorkflow", workflowId: "ticket_workflow" })).toBe(
+      withLines(unused, lineNumber(text, declaration), 1),
+    );
+  });
+
+  it("refuses to delete a workflow a type uses, and names it", () => {
+    expect(() => run(text, { type: "deleteWorkflow", workflowId: "ticket_workflow" })).toThrow(
+      "“ticket_workflow” is still used by type Ticket: assign them another workflow first.",
+    );
   });
 
   it("from “No workflow”: one line added", () => {
@@ -274,6 +288,34 @@ describe("special cases", () => {
   });
 });
 
+describe("deletion of a workflow", () => {
+  const remove = (text: string, workflowId = "a") => run(text, { type: "deleteWorkflow", workflowId });
+  const tool = (bindings: string, declarations = ' <object name="a" meta_type="Workflow"/>\n') =>
+    `<object>\n${declarations} <object name="b" meta_type="Workflow"/>\n <bindings>\n${bindings} </bindings>\n</object>\n`;
+
+  it("removes every declaration of the name", () => {
+    const twice = ' <object name="a" meta_type="Workflow"/>\n <object name="a" meta_type="Workflow"/>\n';
+    expect(remove(tool("", twice))).toBe(tool("", ""));
+  });
+
+  it("is refused while <default> or a chain of several workflows cites it", () => {
+    const bindings =
+      '  <default>\n   <bound-workflow workflow_id="a"/>\n  </default>\n' +
+      '  <type type_id="t">\n   <bound-workflow workflow_id="b"/>\n   <bound-workflow workflow_id="a"/>\n  </type>\n' +
+      '  <type type_id="u">\n   <bound-workflow workflow_id="b"/>\n  </type>\n';
+    expect(() => remove(tool(bindings))).toThrow("is still used by <default>, type t: ");
+  });
+
+  it("does not lose a comment", () => {
+    const commented = ' <object name="a" meta_type="Workflow"><!-- why --></object>\n';
+    expect(() => remove(tool("", commented))).toThrow("comment");
+  });
+
+  it("needs a declaration", () => {
+    expect(() => remove(tool("", ""))).toThrow("no longer exists");
+  });
+});
+
 describe.each(fixtureVariants.filter(([name]) => name.includes("workflows.xml")))("sweep of %s", (_, read) => {
   const text = read();
   const view = viewOf(text);
@@ -312,6 +354,22 @@ describe.each(fixtureVariants.filter(([name]) => name.includes("workflows.xml"))
       detour.do(assign(key, from, "zz_workflow"));
       detour.do(assign(key, "zz_workflow", null));
       expect(detour.do(assign(key, null, from)), key).toBe(text);
+    }
+  });
+
+  it("each declaration: deleted once unused, without touching another line", () => {
+    for (const { workflowId, types } of groupByWorkflow(view).workflows.filter(({ declared }) => declared)) {
+      const session = editor(text);
+      for (const { key } of types) {
+        session.do(assign(key, workflowId, null));
+      }
+      const unused = session.text;
+      const deleted = session.do({ type: "deleteWorkflow", workflowId });
+      expect(viewOf(deleted).declared, workflowId).toEqual(view.declared.filter((name) => name !== workflowId));
+      const kept = deleted.split("\n");
+      const lines = unused.split("\n");
+      const at = lines.findIndex((line, index) => line !== kept[index]);
+      expect([...lines.slice(0, at), ...lines.slice(at + 1)], workflowId).toEqual(kept);
     }
   });
 

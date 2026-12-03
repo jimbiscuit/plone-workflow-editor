@@ -19,6 +19,7 @@ import {
   searchWorkspace,
   type WorkspaceSearch,
 } from "./definitionLocator";
+import type { DeletionContext } from "./deleteWorkflow";
 import { type BaselineFactory, type BaselineSource, gitBaseline } from "./gitBaseline";
 import { revealElement } from "./revealInXml";
 import { type EditorHost, setupWebview } from "./webviewHtml";
@@ -42,14 +43,15 @@ export class WorkflowsEditorProvider implements vscode.CustomTextEditorProvider 
 
   constructor(
     private readonly host: EditorHost,
+    private readonly forgetDefinition: DeletionContext["forgetDefinition"],
     private readonly search: WorkspaceSearch = searchWorkspace,
     private readonly baselines: BaselineFactory = gitBaseline,
   ) {}
 
   resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
-    const { host, search, acceptedLineEndings } = this;
+    const { host, forgetDefinition, search, acceptedLineEndings } = this;
     const baseline = this.baselines(document);
-    const session = new Session(host, search, acceptedLineEndings, document, panel.webview, baseline);
+    const session = new Session(host, forgetDefinition, search, acceptedLineEndings, document, panel.webview, baseline);
     const key = document.uri.toString();
     const entry = { session, panel };
     this.sessions.set(key, entry);
@@ -107,6 +109,7 @@ class Session {
 
   constructor(
     private readonly host: EditorHost,
+    private readonly forgetDefinition: DeletionContext["forgetDefinition"],
     private readonly search: WorkspaceSearch,
     private readonly acceptedLineEndings: Set<string>,
     private readonly document: vscode.TextDocument,
@@ -234,9 +237,11 @@ class Session {
       acceptedLineEndings: this.acceptedLineEndings,
       shapes: this.shapes,
       definitions: () => this.findDefinitions(),
+      forgetDefinition: this.forgetDefinition,
     });
-    if (created !== undefined) {
-      // Without waiting for the watcher: the new file must be known.
+    if (created !== undefined || request.type === "deleteWorkflow") {
+      // Without waiting for the watcher: a new file must be known, a deleted one forgotten.
+      // Even after a failed deletion, which may have removed some files.
       this.definitions = undefined;
     }
     clearTimeout(this.timer);

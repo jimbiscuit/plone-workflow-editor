@@ -43,6 +43,14 @@ export async function checkLayoutStore(directory: string): Promise<void> {
     assert.deepEqual(await store.load(uri), {});
     console.log("ok - layout workspaceState: rearranging forgets the positions");
 
+    await store.save(uri, a);
+    await setMode("auto");
+    // Whatever the mode: the definition has been deleted.
+    await store.forget(uri);
+    await setMode(undefined);
+    assert.deepEqual(await store.load(uri), {});
+    console.log("ok - layout: a deleted definition leaves nothing in the workspace state");
+
     await setMode("auto");
     await store.save(uri, { a: { x: 9, y: 9 } });
     assert.deepEqual(await store.load(uri), {});

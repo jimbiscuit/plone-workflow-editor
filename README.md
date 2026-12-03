@@ -5,12 +5,12 @@ VS Code extension that displays a Plone workflow (DCWorkflow) as an editable gra
 ## What it does
 
 - **`workflows/<id>/definition.xml`**: graph of states and transitions, with search and rearrangement, editing in panels, a filterable states × permissions matrix with copy-paste, a role grid for a state, a problems table, paths between two states, PO translations and marks showing the differences with the last commit.
-- **`workflows.xml`**: which workflow is bound to which content type, and creation of a workflow.
+- **`workflows.xml`**: which workflow is bound to which content type, creation and deletion of a workflow.
 - **Validation**: VS Code Problems tab, underlining in the XML, quick fixes and alerts on the graph, for each open `definition.xml`.
 
 The text editor remains the default editor. To open the graph, use “Open in Workflow Editor” in the title bar of the XML editor.
 
-The extension never saves an open file, and each action is undone in one go. Only the creation of a workflow writes a new `definition.xml` directly to disk.
+The extension never saves an open file, and each action is undone in one go. Two actions on workflows also act on disk at once: creating one writes a new `definition.xml`; deleting one permanently deletes its `workflows/<id>/` folder, after a confirmation. Undo does not change these files.
 
 It requires VS Code 1.100 or later, and a trusted folder (it runs `git`).
 

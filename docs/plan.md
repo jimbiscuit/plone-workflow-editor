@@ -227,7 +227,7 @@ test/
   - Changing the workflow of a type or of `<default>` only modifies the value of `workflow_id` (one line). Removing or putting back a workflow removes or adds a line.
   - **Round trip without diff**: removing or adding a `<bound-workflow>` changes the shape of a `<type>` (`/>` or ` />`, `<type/>`, one line). The editor remembers the text before and after (`Shapes`); on the reverse change, it starts again from the original text, if the `<type>` has not been retouched.
   - A new element takes the indentation of its neighbors, and the quotes and closing most frequent for its name. A declaration follows the last one, so it stays in its `##code-section`.
-- **Editing** (`edit/workflowsOperations.ts`): `assignType`, `setDefault`, `addType`, `removeType`, `declareWorkflow`. The changes carry the expected workflow: if the XML has changed, they are refused. A deletion never erases a comment placed inside the element. A `type_id` cannot be renamed, and a declaration cannot be deleted.
+- **Editing** (`edit/workflowsOperations.ts`): `assignType`, `setDefault`, `addType`, `removeType`, `declareWorkflow`, `deleteWorkflow`. The changes carry the expected workflow: if the XML has changed, they are refused. A deletion never erases a comment placed inside the element. A `type_id` cannot be renamed.
   - A `<type>` or `<default>` with **other attributes** (`remove`, `default_chain`…) is locked, because their effect is not interpreted. A type with **several workflows** is fixed in the XML. Both can still be deleted.
   - As for `definition.xml`: native inputs and confirmations, a single `WorkspaceEdit`, never any save, warning about mixed line endings.
 - **View** (`WorkflowsApp.tsx`): one block per workflow, declared or bound, in alphabetical order, even without a type; then “No workflow”. A separate block gathers the types with several workflows, if any.
@@ -239,6 +239,14 @@ test/
   - Skeleton in the format of the exports: `creation` state, `state_variable="review_state"`, the five standard variables, without permission or transition.
   - Or a copy of a found `definition.xml` (the editor text if it is not saved): only `workflow_id` changes, and `title` if it repeated it. The other files of the source folder (scripts) are not copied; a message lists them.
   - **`definition.xml` is written to disk** next to `workflows.xml`, without ever overwriting; the `<object>` declaration is added without saving. If this addition fails, what has just been created is removed. **Undo removes the declaration, not the file.**
+- **Deleting a workflow** (`deleteWorkflow.ts`), from the menu of its block. Choices of the user:
+  - **refused while a `<type>` or `<default>` uses it**, even among several workflows: they must be given another workflow first. The message names them;
+  - the folder is **permanently deleted** (no trash) with everything in it, scripts included. The confirmation lists the files.
+  - All the declarations of that name are removed without saving, then the folder. If the edit fails, no file is deleted. **Undo restores the declaration, not the files.**
+  - Only the folder next to this `workflows.xml` is deleted, never one of another profile. Without a `definition.xml` there, or if another referenced id has the same folder name, only the declaration is removed.
+  - Refused for a symbolic link, or while a document of the folder has unsaved changes. If the XML or the list of files changes during the confirmation, nothing is done.
+  - The editors of the deleted files are closed, and the positions kept in the workspace are forgotten.
+  - The Problems entries of the deleted definition are removed explicitly: VS Code may keep its document open for a while, and `fs.delete` fires no event (seen in an integration run: still there after 30 s).
 - **Opening** (`definitionLocator.ts`): a click on a workflow looks for `workflows/<id>/definition.xml` (spaces → `_`) next to the file, otherwise with `workspace.findFiles` (choice if there are several), then opens it in the node editor. The search is kept until a `definition.xml` is created or deleted, or the webview is recreated.
 - **Protocol**: `workflowsOp`, `openWorkflow` and `revealChain`; in return `workflowsModel`, then `definitions`, and `showWorkflow` after a creation. The page indicates its editor (`data-view-type`), and `main.tsx` chooses `App` or `WorkflowsApp` without waiting for `init`.
 - **Known limitations**:

@@ -76,12 +76,12 @@ async function open(directory: string, file: string) {
     onDidChangeViewState: new vscode.EventEmitter().event,
   } as unknown as vscode.WebviewPanel;
   const provider = file.endsWith("workflows.xml")
-    ? new WorkflowsEditorProvider(host)
+    ? new WorkflowsEditorProvider(host, async () => undefined)
     : new WorkflowEditorProvider(
         host,
         new LayoutStore(memento()),
         new TranslationStore(memento()),
-        new WorkflowsEditorProvider(host),
+        new WorkflowsEditorProvider(host, async () => undefined),
       );
   provider.resolveCustomTextEditor(document, panel);
   received.fire({ type: "ready" });

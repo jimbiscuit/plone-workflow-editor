@@ -20,7 +20,11 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
   const host: EditorHost = { extensionUri: context.extensionUri, webviewReady, rendered };
   const layouts = new LayoutStore(context.workspaceState);
   const translations = new TranslationStore(context.workspaceState);
-  const workflowsEditor = new WorkflowsEditorProvider(host);
+  const diagnostics = registerDiagnostics(translations);
+  const workflowsEditor = new WorkflowsEditorProvider(host, async (definition) => {
+    diagnostics.forget(definition);
+    await layouts.forget(definition);
+  });
 
   context.subscriptions.push(
     webviewReady,
@@ -31,7 +35,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
     ),
     vscode.window.registerCustomEditorProvider(WORKFLOWS_VIEW_TYPE, workflowsEditor),
     vscode.commands.registerCommand("ploneWorkflow.openInEditor", openInEditor),
-    registerDiagnostics(translations),
+    diagnostics,
     translations,
   );
 

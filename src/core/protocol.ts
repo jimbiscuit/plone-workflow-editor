@@ -54,7 +54,9 @@ export type WorkflowsRequest =
   /** Without `workflowId`, it is asked too. */
   | { type: "addType"; workflowId?: string }
   /** A `definition.xml` and its declaration. */
-  | { type: "createWorkflow" };
+  | { type: "createWorkflow" }
+  /** The declaration and the folder of the `definition.xml`. */
+  | { type: "deleteWorkflow"; workflowId: string };
 
 /** A place of `workflows.xml` to show. */
 export type RevealTarget =

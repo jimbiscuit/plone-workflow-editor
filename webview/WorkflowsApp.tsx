@@ -209,6 +209,12 @@ export function WorkflowsApp() {
         disabled: !declared,
         action: () => postMessage({ type: "revealChain", target: { kind: "declaration", name: workflowId } }),
       },
+      {
+        // Offered even with types: the refusal says what to do first.
+        label: "Delete the workflow…",
+        disabled: !editable || !declared || workflowId === "",
+        action: () => sendRequest({ type: "deleteWorkflow", workflowId }),
+      },
     ];
     return (
       <Block

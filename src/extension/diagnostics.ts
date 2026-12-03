@@ -123,9 +123,12 @@ const quickFixes: vscode.CodeActionProvider = {
 
 /**
  * Validates each open `definition.xml`, with or without a graph: Problems tab,
- * underlining and quick fixes.
+ * underlining and quick fixes. `forget`: for a file the extension deletes, whose
+ * document VS Code may only close much later.
  */
-export function registerDiagnostics(translationStore: TranslationStore): vscode.Disposable {
+export function registerDiagnostics(
+  translationStore: TranslationStore,
+): vscode.Disposable & { forget: (uri: vscode.Uri) => void } {
   const collection = vscode.languages.createDiagnosticCollection("ploneWorkflow");
   const timers = new Map<string, NodeJS.Timeout>();
 
@@ -149,12 +152,18 @@ export function registerDiagnostics(translationStore: TranslationStore): vscode.
     return entry.translations;
   };
 
-  const cancel = (document: vscode.TextDocument) => {
-    clearTimeout(timers.get(document.uri.toString()));
-    timers.delete(document.uri.toString());
+  const cancel = (uri: vscode.Uri) => {
+    clearTimeout(timers.get(uri.toString()));
+    timers.delete(uri.toString());
+  };
+  const forget = (uri: vscode.Uri) => {
+    cancel(uri);
+    collection.delete(uri);
+    held.get(uri.toString())?.dispose();
+    held.delete(uri.toString());
   };
   const refresh = (document: vscode.TextDocument) => {
-    cancel(document);
+    cancel(document.uri);
     if (isValidated(document)) {
       collection.set(document.uri, diagnosticsOf(document, translationsFor(document)));
     }
@@ -166,16 +175,11 @@ export function registerDiagnostics(translationStore: TranslationStore): vscode.
     vscode.workspace.onDidOpenTextDocument(refresh),
     vscode.workspace.onDidChangeTextDocument(({ document, contentChanges }) => {
       if (contentChanges.length > 0 && isValidated(document)) {
-        cancel(document);
+        cancel(document.uri);
         timers.set(document.uri.toString(), setTimeout(() => refresh(document), DEBOUNCE_MS));
       }
     }),
-    vscode.workspace.onDidCloseTextDocument((document) => {
-      cancel(document);
-      collection.delete(document.uri);
-      held.get(document.uri.toString())?.dispose();
-      held.delete(document.uri.toString());
-    }),
+    vscode.workspace.onDidCloseTextDocument((document) => forget(document.uri)),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration(VALIDATION_SETTING)) {
         refreshAll();
@@ -192,5 +196,5 @@ export function registerDiagnostics(translationStore: TranslationStore): vscode.
     }),
   ];
   refreshAll();
-  return vscode.Disposable.from(...subscriptions);
+  return Object.assign(vscode.Disposable.from(...subscriptions), { forget });
 }

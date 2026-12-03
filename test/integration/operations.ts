@@ -284,7 +284,7 @@ async function checkLineEndings(directory: string): Promise<void> {
   await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
 }
 
-const memento = (memory = new Map<string, unknown>()): vscode.Memento => ({
+export const memento = (memory = new Map<string, unknown>()): vscode.Memento => ({
   keys: () => [...memory.keys()],
   get: (key: string, fallback?: unknown) => memory.get(key) ?? fallback,
   update: async (key, value) => void memory.set(key, value),
@@ -311,7 +311,7 @@ async function checkSession(directory: string): Promise<void> {
     rendered: new vscode.EventEmitter(),
   };
   const translations = new TranslationStore(memento());
-  new WorkflowEditorProvider(host, new LayoutStore(memento()), translations, new WorkflowsEditorProvider(host)).resolveCustomTextEditor(
+  new WorkflowEditorProvider(host, new LayoutStore(memento()), translations, new WorkflowsEditorProvider(host, async () => undefined)).resolveCustomTextEditor(
     document,
     panel as unknown as vscode.WebviewPanel,
   );
@@ -474,7 +474,7 @@ async function checkSharedClipboard(directory: string): Promise<void> {
     host,
     new LayoutStore(memento()),
     new TranslationStore(memento()),
-    new WorkflowsEditorProvider(host),
+    new WorkflowsEditorProvider(host, async () => undefined),
   );
   const open = async (name: string) => {
     const { document, original } = await copyFixture(directory, name);

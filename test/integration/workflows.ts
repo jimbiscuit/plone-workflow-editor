@@ -18,10 +18,12 @@ import {
   folderName,
   openWorkflow,
 } from "../../src/extension/definitionLocator";
+import { registerDiagnostics } from "../../src/extension/diagnostics";
 import type { ExtensionApi } from "../../src/extension/extension";
+import { TranslationStore } from "../../src/extension/translationStore";
 import type { EditorHost, RenderedEvent } from "../../src/extension/webviewHtml";
 import { WorkflowsEditorProvider } from "../../src/extension/workflowsEditor";
-import { scripted } from "./operations";
+import { memento, scripted } from "./operations";
 
 /** Compiled into dist/test/. */
 const FIXTURES = resolve(__dirname, "..", "..", "test/fixtures/real");
@@ -95,6 +97,8 @@ export async function checkWorkflows(api: ExtensionApi, directory: string): Prom
   await checkSavedDiff(directory);
   await checkRequests(directory);
   await checkCreation(directory);
+  await checkDeletion(directory);
+  await checkForgottenProblems(directory);
   await checkLocator(directory);
   await checkSession(directory);
   await checkWorkflowsLocator(directory);
@@ -110,6 +114,7 @@ function contextFor(uri: vscode.Uri) {
       ...script.context,
       shapes,
       definitions: () => findDefinitions(uri, async () => []),
+      forgetDefinition: async () => undefined,
     };
     return { ...script, context };
   };
@@ -453,7 +458,7 @@ async function checkSession(directory: string): Promise<void> {
     webviewReady: new vscode.EventEmitter(),
     rendered: new vscode.EventEmitter(),
   };
-  new WorkflowsEditorProvider(host, async () => []).resolveCustomTextEditor(document, {
+  new WorkflowsEditorProvider(host, async () => undefined, async () => []).resolveCustomTextEditor(document, {
     webview,
     onDidDispose: disposed.event,
     onDidChangeViewState: new vscode.EventEmitter().event,
@@ -519,6 +524,162 @@ async function checkSession(directory: string): Promise<void> {
   }
 }
 
+/** The declaration and the folder, once no type uses the workflow. */
+async function checkDeletion(directory: string): Promise<void> {
+  const { uri, file, local, original, document, elsewhere } = await profile(directory, "suppression");
+  const folder = dirname(local.fsPath);
+  const other = await elsewhere("testing", "ticket_workflow");
+  const layout = join(folder, "definition.layout.json");
+  const script = join(folder, "scripts", "notify.py");
+  await write(layout, "{}");
+  await write(script, "# notify");
+
+  const forgotten: string[] = [];
+  const context = contextFor(uri);
+  const request = { type: "deleteWorkflow", workflowId: "ticket_workflow" } as const;
+  const run = async (answers: (boolean | undefined)[], change: Partial<WorkflowsContext> = {}) => {
+    const run = context(...answers);
+    await runWorkflowsOperation(document, request, {
+      ...run.context,
+      forgetDefinition: async (definition) => void forgotten.push(definition.toString()),
+      ...change,
+    });
+    return run;
+  };
+  /** Nothing has changed, neither in the XML nor on disk. */
+  const untouched = async (text: string) => {
+    assert.equal(document.getText(), text);
+    assert.ok((await present(local.fsPath)) && (await present(script)) && (await present(layout)));
+    assert.deepEqual(forgotten, []);
+  };
+
+  const used = await run([]);
+  assert.deepEqual(used.asked, []);
+  assert.match(used.errors[0]!, /still used by type Ticket/);
+  await untouched(original);
+
+  await runWorkflowsOperation(document, assign("Ticket", "ticket_workflow", null), context().context);
+  const unused = document.getText();
+
+  const cancelled = await run([false]);
+  assert.match(cancelled.asked[0]!, /Delete workflow “ticket_workflow”\?/);
+  assert.match(
+    cancelled.asked[0]!,
+    /workflows\/ticket_workflow\/ is permanently deleted, with 3 files:\ndefinition\.layout\.json\ndefinition\.xml\nscripts\/notify\.py\n/,
+  );
+  assert.deepEqual(cancelled.errors, []);
+  await untouched(unused);
+
+  const definition = await vscode.workspace.openTextDocument(local);
+  const dirty = new vscode.WorkspaceEdit();
+  dirty.insert(local, new vscode.Position(1, 0), "<!-- unsaved -->");
+  assert.ok(await vscode.workspace.applyEdit(dirty));
+  const unsaved = await run([]);
+  assert.deepEqual(unsaved.asked, []);
+  assert.match(unsaved.errors[0]!, /unsaved changes/);
+  await untouched(unused);
+  await vscode.window.showTextDocument(definition);
+  await vscode.commands.executeCommand("workbench.action.files.revert");
+  await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+
+  // A file appears while the confirmation is open.
+  const late = join(folder, "late.txt");
+  const racing = context(true);
+  const confirm = racing.context.prompts.confirm;
+  racing.context.prompts.confirm = async (...question) => {
+    await write(late, "late");
+    return confirm(...question);
+  };
+  await runWorkflowsOperation(document, request, racing.context);
+  assert.match(racing.errors[0]!, /changed during the confirmation/);
+  await untouched(unused);
+  assert.ok(await present(late));
+  await rm(late);
+
+  const failing = await run([true], {
+    apply: async () => {
+      throw new Error("refused");
+    },
+  });
+  assert.match(failing.errors[0]!, /refused/);
+  await untouched(unused);
+  console.log("ok - a workflow in use, an unsaved file, a change or a failure keeps every file");
+
+  await vscode.commands.executeCommand("vscode.openWith", local, "default", { preview: false });
+  const opened = () =>
+    vscode.window.tabGroups.all
+      .flatMap((group) => group.tabs)
+      .some(({ input }) => input instanceof vscode.TabInputText && input.uri.toString() === local.toString());
+  assert.ok(opened());
+  const done = await run([true]);
+  assert.deepEqual(done.errors, []);
+  assert.equal(await present(folder), false);
+  assert.ok(await present(other.fsPath), "the definition of another profile stays");
+  assert.equal(document.getText(), planned(unused, request));
+  assert.ok(document.isDirty);
+  assert.equal(await bytes(file), original);
+  assert.deepEqual(forgotten, [local.toString()]);
+  await waitFor(() => !opened(), "the closed tab of the deleted definition");
+
+  await vscode.window.showTextDocument(document);
+  await vscode.commands.executeCommand("undo");
+  assert.equal(document.getText(), unused);
+  assert.equal(await present(folder), false);
+  console.log("ok - a deletion removes the declaration and the folder; undo restores only the declaration");
+
+  // Without any definition next to workflows.xml: only the declaration.
+  const bare = await run([true]);
+  assert.match(bare.asked[0]!, /No file is deleted: there is no definition\.xml/);
+  assert.deepEqual(bare.errors, []);
+  assert.equal(document.getText(), planned(unused, request));
+  assert.ok(await present(other.fsPath));
+  await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+
+  const shared = await profile(directory, "dossier-partage", (text) =>
+    text.replace(
+      '<object name="ticket_workflow"',
+      '<object name="My Workflow" meta_type="Workflow"/>\n <object name="My_Workflow" meta_type="Workflow"/>\n <object name="ticket_workflow"',
+    ),
+  );
+  const common = await write(
+    join(dirname(shared.file), "workflows", "My_Workflow", "definition.xml"),
+    await readFile(shared.local.fsPath, "utf8"),
+  );
+  const keeping = contextFor(shared.uri)(true);
+  await runWorkflowsOperation(shared.document, { type: "deleteWorkflow", workflowId: "My Workflow" }, keeping.context);
+  assert.match(keeping.asked[0]!, /also the one of “My_Workflow”/);
+  assert.deepEqual(keeping.errors, []);
+  assert.ok(await present(common.fsPath));
+  assert.doesNotMatch(shared.document.getText(), /"My Workflow"/);
+  await vscode.window.showTextDocument(shared.document);
+  await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+  console.log("ok - without its own folder, only the declaration is deleted");
+}
+
+/** VS Code may keep a deleted document open for minutes: its problems must not stay. */
+async function checkForgottenProblems(directory: string): Promise<void> {
+  const { local } = await profile(directory, "problemes-oublies");
+  const valid = await readFile(local.fsPath, "utf8");
+  await writeFile(local.fsPath, valid.replace(/new_state="[^"]+"/, 'new_state="nowhere"'));
+  await vscode.workspace.openTextDocument(local);
+  const count = () => vscode.languages.getDiagnostics(local).length;
+  await waitFor(() => count() > 0, "the problems of the definition");
+  const ofExtension = count();
+
+  // A second registration, next to the one of the activated extension: it adds as many problems.
+  const translations = new TranslationStore(memento());
+  const diagnostics = registerDiagnostics(translations);
+  try {
+    await waitFor(() => count() === 2 * ofExtension, "the problems of the second registration");
+    diagnostics.forget(local);
+    await waitFor(() => count() === ofExtension, "the forgotten problems");
+    console.log("ok - a deleted definition leaves no problem, even while its document is open");
+  } finally {
+    diagnostics.dispose();
+    translations.dispose();
+  }
+}
+
 /** From a definition: the `workflows.xml` to open. */
 async function checkWorkflowsLocator(directory: string): Promise<void> {
   const { root, uri, local, elsewhere } = await profile(directory, "retour");
@@ -563,7 +724,7 @@ async function checkShow(directory: string): Promise<void> {
     webviewReady: new vscode.EventEmitter(),
     rendered: new vscode.EventEmitter(),
   };
-  const provider = new WorkflowsEditorProvider(host, async () => []);
+  const provider = new WorkflowsEditorProvider(host, async () => undefined, async () => []);
   const shown = () => sent.filter((message) => message.type === "showWorkflow");
   const ready = async () => {
     const from = sent.length;
