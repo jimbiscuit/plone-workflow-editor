@@ -1,5 +1,5 @@
-// Vue matrice : les états en colonnes, les permissions en lignes. La sélection
-// rectangulaire se manie comme dans un tableur.
+// Matrix view: states as columns, permissions as rows. The rectangular selection
+// works like in a spreadsheet.
 
 import { type KeyboardEvent, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { describeMap, formerValue, interleave, removedRoles } from "../src/core/diff/display";
@@ -27,7 +27,7 @@ import { isMarking, toggleMark } from "./marks";
 import { type Alert, alertOf, problemsByCell, problemsOf } from "./problems";
 import { ShowRolesContext } from "./showRoles";
 
-/** La case de départ de la sélection et celle qui a le curseur. */
+/** The start cell of the selection and the one holding the cursor. */
 export interface MatrixCursor {
   anchor: CellRef;
   focus: CellRef;
@@ -36,17 +36,17 @@ export interface MatrixCursor {
 export interface MatrixProps {
   view: WorkflowView;
   filter: MatrixFilter;
-  /** Les lignes et les colonnes que le filtre laisse voir. */
+  /** The rows and columns the filter lets through. */
   axes: MatrixAxes;
   problems: ProblemView[];
   cursor: MatrixCursor | null;
   onCursor: (cursor: MatrixCursor | null) => void;
   selection: EntityRef;
   onSelect: (ref: EntityRef) => void;
-  /** Sélection multiple d'états, commune avec le graphe. */
+  /** Multiple selection of states, shared with the graph. */
   marked: string[];
   onMark: (keys: string[]) => void;
-  /** Faux quand le XML est invalide. */
+  /** False when the XML is invalid. */
   editable: boolean;
 }
 
@@ -57,10 +57,10 @@ const STEPS: Record<string, [row: number, column: number]> = {
   ArrowRight: [0, 1],
 };
 
-/** Vrai si Ctrl+C et Ctrl+V doivent rester ceux du navigateur. */
+/** True if Ctrl+C and Ctrl+V must remain those of the browser. */
 const isTextTarget = (target: EventTarget | null): boolean =>
   target instanceof HTMLTextAreaElement ||
-  // « search » : les filtres. Y coller du texte ne doit pas coller des cases.
+  // “search”: the filters. Pasting text there must not paste cells.
   (target instanceof HTMLInputElement && (target.type === "text" || target.type === "search"));
 
 export function Matrix({
@@ -81,9 +81,9 @@ export function Matrix({
   const { rows, stateKeys } = axes;
   const allRows = useMemo(() => permissionRows(view), [view]);
   const changes = useContext(ChangesContext);
-  // Les lignes et colonnes supprimées ne sont qu'affichées : le clavier, la
-  // sélection et les collages ne connaissent que les axes. Elles sont placées
-  // parmi toutes les autres, puis filtrées comme elles.
+  // Deleted rows and columns are only displayed: the keyboard, the selection and
+  // pastes only know the axes. They are placed among all the others, then
+  // filtered like them.
   const permissionMatches = textFilter(filter.permissions);
   const stateMatches = textFilter(filter.states);
   const visibleRows = new Set(rows.map(({ permission }) => permission));
@@ -103,8 +103,8 @@ export function Matrix({
       : visibleStates.has(column.key),
   );
   const range = cursor && rangeBetween(axes, cursor.anchor, cursor.focus);
-  /** « 3 sur 31 » quand le filtre en masque. */
-  const counted = (shown: number, total: number) => (shown === total ? `${total}` : `${shown} sur ${total}`);
+  /** “3 of 31” when the filter hides some. */
+  const counted = (shown: number, total: number) => (shown === total ? `${total}` : `${shown} of ${total}`);
   const byCell = useMemo(() => problemsByCell(problems), [problems]);
   const [message, setMessage] = useState("");
   const [menu, setMenu] = useState<MenuState>();
@@ -112,9 +112,9 @@ export function Matrix({
   const grid = useRef<HTMLTableElement>(null);
   const dragging = useRef(false);
 
-  // Les actions d'un menu ouvert désignent des éléments qui ont pu changer.
+  // The actions of an open menu designate elements that may have changed.
   useEffect(closeMenu, [view, editable, closeMenu]);
-  // Un refus ne vaut que pour la sélection et le presse-papiers du moment.
+  // A refusal only applies to the current selection and clipboard.
   useEffect(() => setMessage(""), [JSON.stringify(cursor), clipboard]);
 
   useEffect(() => {
@@ -125,14 +125,14 @@ export function Matrix({
     return () => window.removeEventListener("mouseup", release);
   }, []);
 
-  // Ctrl+C et Ctrl+V valent aussi quand le focus est dans le panneau de droite.
+  // Ctrl+C and Ctrl+V also work when the focus is in the right panel.
   const shortcut = useRef<(event: globalThis.KeyboardEvent) => void>(() => {});
   shortcut.current = (event) => {
     const key = event.key.toLowerCase();
     if (!range || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
       return;
     }
-    // Un texte sélectionné à la souris garde la copie du navigateur.
+    // Text selected with the mouse keeps the browser copy.
     if ((key !== "c" && key !== "v") || isTextTarget(event.target) || window.getSelection()?.toString()) {
       return;
     }
@@ -142,11 +142,11 @@ export function Matrix({
       return;
     }
     if (!editable) {
-      setMessage("Le XML est invalide : corrigez-le avant de coller.");
+      setMessage("The XML is invalid: fix it before pasting.");
       return;
     }
     if (!clipboard) {
-      setMessage("Le presse-papiers des permissions est vide.");
+      setMessage("The permission clipboard is empty.");
       return;
     }
     const paste = pasteOnRange(clipboard, range);
@@ -188,7 +188,7 @@ export function Matrix({
     onCursor({ anchor: event.shiftKey ? cursor.anchor : focus, focus });
   };
 
-  // La case du curseur reste visible.
+  // The cursor cell stays visible.
   useEffect(() => {
     grid.current?.querySelector(".cursor")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [cursor?.focus.permission, cursor?.focus.stateKey]);
@@ -206,7 +206,7 @@ export function Matrix({
       )}
       {((permissionMatches && shownRows.length === 0) || (stateMatches && columns.length === 0)) && (
         <p className="matrix-message" role="status">
-          {columns.length === 0 ? "Aucun état" : "Aucune permission"} ne correspond au filtre.
+          {columns.length === 0 ? "No state" : "No permission"} matches the filter.
         </p>
       )}
       <div className="matrix-scroll">
@@ -214,7 +214,7 @@ export function Matrix({
           <thead>
             <tr>
               <th className="corner">
-                {counted(rows.length, allRows.length)} permissions × {counted(stateKeys.length, view.states.length)} états
+                {counted(rows.length, allRows.length)} permissions × {counted(stateKeys.length, view.states.length)} states
               </th>
               {columns.map((column) => {
                 if (column.deleted) {
@@ -289,7 +289,7 @@ export function Matrix({
                 );
               }
               const { permission, declared } = rows.find((candidate) => candidate.permission === row.key)!;
-              // Une permission qui n'est plus gérée garde sa ligne si des états la mappent.
+              // A permission that is no longer managed keeps its row if states map it.
               const managed = changes?.permissions.added.includes(permission)
                 ? "added"
                 : changes?.permissions.deleted.some(({ item }) => item === permission)
@@ -309,7 +309,7 @@ export function Matrix({
                   <th scope="row" className={header.filter(Boolean).join(" ")}>
                     {permission}
                     {managed && <ChangeMark kind={managed} />}
-                    {!declared && <span className="badge duplicate-badge">non déclarée</span>}
+                    {!declared && <span className="badge duplicate-badge">undeclared</span>}
                     {icon(grouped)}
                   </th>
                   {columns.map((column) => {
@@ -348,10 +348,10 @@ export function Matrix({
                           if (event.button !== 0) {
                             return;
                           }
-                          // Sans quoi le glisser sélectionnerait du texte.
+                          // Otherwise dragging would select text.
                           event.preventDefault();
                           window.getSelection()?.removeAllRanges();
-                          // Une saisie en cours dans le panneau est validée.
+                          // An input in progress in the panel is committed.
                           (document.activeElement as HTMLElement | null)?.blur();
                           grid.current?.focus({ preventScroll: true });
                           dragging.current = true;
@@ -364,7 +364,7 @@ export function Matrix({
                         }}
                       >
                         {value === null ? (
-                          <span className="no-map" title="Pas de permission-map">
+                          <span className="no-map" title="No permission-map">
                             —
                           </span>
                         ) : (

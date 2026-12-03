@@ -1,5 +1,5 @@
-// La recherche du graphe : les états et les transitions qui répondent à un texte,
-// et les nœuds à cadrer pour les montrer. Pur : la webview s'en sert.
+// Graph search: the states and transitions matching a text, and the nodes to
+// frame in order to show them. Pure: the webview uses it.
 
 import type { TranslationsView } from "../i18n/translations";
 import { fold } from "./text";
@@ -9,14 +9,14 @@ export interface GraphMatch {
   ref: Exclude<EntityRef, { kind: "workflow" }>;
   id: string;
   title: string;
-  /** La traduction dans la langue affichée, si elle est trouvée. */
+  /** The translation in the displayed language, if found. */
   translation?: string;
 }
 
 /**
- * Les états puis les transitions dont l'identifiant, le titre ou la traduction
- * contient `text`, sans casse ni accents. D'abord les identifiants qui commencent
- * par lui, puis ceux qui le contiennent, puis les autres.
+ * The states then the transitions whose id, title or translation contains `text`,
+ * ignoring case and accents. First the ids starting with it, then those
+ * containing it, then the others.
  */
 export function searchGraph(view: WorkflowView, translations: TranslationsView | null, text: string): GraphMatch[] {
   const wanted = fold(text.trim());
@@ -41,15 +41,15 @@ export function searchGraph(view: WorkflowView, translations: TranslationsView |
   };
   return (
     [...matches("state", view.states), ...matches("transition", view.transitions)]
-      // Le tri est stable : à rang égal, les états d'abord, dans l'ordre du XML.
+      // The sort is stable: at equal rank, states first, in XML order.
       .sort((a, b) => a.rank - b.rank)
       .map(({ match }) => match)
   );
 }
 
 /**
- * Les nœuds à cadrer pour montrer une entité : celui d'un état, ou ceux que
- * relient les flèches d'une transition. Aucun pour une transition sans flèche.
+ * The nodes to frame in order to show an entity: that of a state, or those linked
+ * by the arrows of a transition. None for a transition without arrows.
  */
 export function graphTargets(view: WorkflowView, ref: EntityRef): string[] {
   switch (ref.kind) {

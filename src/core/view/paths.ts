@@ -1,40 +1,40 @@
 import type { WorkflowView } from "./workflowView";
 
-// Les chemins entre deux états, d'après les seules flèches du graphe : les gardes ne sont pas évalués.
-// Un chemin est une suite d'états sans répétition.
+// The paths between two states, based on the arrows of the graph only: guards are not evaluated.
+// A path is a sequence of states without repetition.
 
-/** Au-delà, seuls les chemins les plus courts sont listés. */
+/** Beyond this, only the shortest paths are listed. */
 export const PATH_LIMIT = 250;
 
 export interface PathHop {
   source: string;
   target: string;
-  /** Toutes les flèches parallèles de cette étape. */
+  /** All the parallel arrows of this step. */
   edgeKeys: string[];
 }
 
 export interface StatePath {
-  /** Identifie la suite d'états : stable tant qu'elle existe. */
+  /** Identifies the sequence of states: stable as long as it exists. */
   key: string;
-  /** Clés d'état, de la source à la destination. */
+  /** State keys, from source to destination. */
   states: string[];
   hops: PathHop[];
 }
 
 export interface PathSearch {
-  /** Nombre d'étapes du plus court chemin ; `null` s'il n'y en a aucun. */
+  /** Number of steps of the shortest path; `null` if there is none. */
   distance: number | null;
-  /** Les flèches et les états de tous les plus courts chemins, même ceux que la limite écarte. */
+  /** The arrows and states of all shortest paths, even those the limit leaves out. */
   shortestEdgeKeys: string[];
   shortestStates: string[];
-  /** Par longueur croissante, puis dans l'ordre des états du fichier. */
+  /** By increasing length, then in the order of the states in the file. */
   paths: StatePath[];
   truncated: boolean;
 }
 
 type PathView = Pick<WorkflowView, "states" | "edges">;
 
-/** Les successeurs de chaque état, désigné par son rang, avec les flèches qui y mènent. */
+/** The successors of each state, designated by its rank, with the arrows leading there. */
 type Graph = Map<number, string[]>[];
 
 const NOTHING: PathSearch = {
@@ -55,14 +55,14 @@ export function findPaths(view: PathView, from: string, to: string, limit = PATH
   }
   const graph = graphOf(view, ranks);
 
-  // Un de plus que la limite, pour savoir si la liste est complète.
+  // One more than the limit, to know whether the list is complete.
   const found = shortestPaths(graph, start, goal, limit + 1);
   if (found.length === 0) {
     return NOTHING;
   }
   const distance = found[0]!.length - 1;
 
-  // Une flèche est sur un plus court chemin si les distances des deux côtés s'additionnent.
+  // An arrow is on a shortest path if the distances from both sides add up.
   const fromStart = distances(graph, start);
   const toGoal = distances(reversed(graph), goal);
   const shortestEdgeKeys: string[] = [];
@@ -96,13 +96,13 @@ export function findPaths(view: PathView, from: string, to: string, limit = PATH
   };
 }
 
-/** Les successeurs sont rangés par rang : le parcours en largeur en devient déterministe. */
+/** Successors are sorted by rank: this makes the breadth-first traversal deterministic. */
 function graphOf(view: PathView, ranks: Map<string, number>): Graph {
   const found: Graph = view.states.map(() => new Map<number, string[]>());
   for (const { key, source, target } of view.edges) {
     const a = ranks.get(source);
     const b = ranks.get(target);
-    // Sont écartées les boucles et les flèches vers un nœud fantôme.
+    // Loops and arrows towards a ghost node are left out.
     if (a !== undefined && b !== undefined && a !== b) {
       const edgeKeys = found[a]!.get(b);
       if (edgeKeys) {
@@ -125,7 +125,7 @@ function reversed(graph: Graph): Graph {
   return found;
 }
 
-/** Nombre d'étapes depuis `start` ; `undefined` pour un état hors d'atteinte. */
+/** Number of steps from `start`; `undefined` for an unreachable state. */
 function distances(graph: Graph, start: number): (number | undefined)[] {
   const found: (number | undefined)[] = graph.map(() => undefined);
   found[start] = 0;
@@ -143,8 +143,8 @@ function distances(graph: Graph, start: number): (number | undefined)[] {
 }
 
 /**
- * Le plus court chemin qui évite les états de `avoided` et ne commence par aucune
- * étape de `skipped`. Entre ex æquo, le premier dans l'ordre des rangs.
+ * The shortest path that avoids the `avoided` states and does not start with any
+ * of the `skipped` steps. Among ties, the first one in rank order.
  */
 function shortestPath(
   graph: Graph,
@@ -184,9 +184,9 @@ const compare = (a: number[], b: number[]): number => {
 };
 
 /**
- * Les `count` premiers chemins sans répétition, par l'algorithme de Yen. Contrairement
- * à un parcours en profondeur limité, il ne s'égare pas dans les impasses d'un graphe
- * dense et les chemins écartés par la limite sont toujours les plus longs.
+ * The first `count` paths without repetition, using Yen's algorithm. Unlike a
+ * limited depth-first traversal, it does not get lost in the dead ends of a dense
+ * graph, and the paths left out by the limit are always the longest ones.
  */
 function shortestPaths(graph: Graph, start: number, goal: number, count: number): number[][] {
   const first = shortestPath(graph, start, goal, new Set(), new Set());
@@ -198,7 +198,7 @@ function shortestPaths(graph: Graph, start: number, goal: number, count: number)
   const seen = new Set([first.join()]);
   while (found.length < count) {
     const previous = found[found.length - 1]!;
-    // Chaque nouveau chemin quitte le précédent à l'un de ses états.
+    // Each new path leaves the previous one at one of its states.
     for (let at = 0; at < previous.length - 1; at++) {
       const root = previous.slice(0, at);
       const spur = previous[at]!;
@@ -230,15 +230,15 @@ function shortestPaths(graph: Graph, start: number, goal: number, count: number)
 }
 
 export interface PathEmphasis {
-  /** Flèches renforcées : le chemin choisi, ou à défaut tous les plus courts. */
+  /** Highlighted arrows: the chosen path, or failing that all the shortest ones. */
   strong: Set<string>;
-  /** Flèches des autres chemins. */
+  /** Arrows of the other paths. */
   normal: Set<string>;
-  /** Les états à ne pas estomper. */
+  /** The states not to be dimmed. */
   states: Set<string>;
 }
 
-/** Une clé de chemin inconnue vaut une absence de choix. */
+/** An unknown path key counts as no choice. */
 export function pathEmphasis(search: PathSearch, selected: string | null): PathEmphasis {
   const chosen = search.paths.find(({ key }) => key === selected);
   const strong = new Set(chosen ? chosen.hops.flatMap((hop) => hop.edgeKeys) : search.shortestEdgeKeys);

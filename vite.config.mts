@@ -1,7 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-// Les noms de sortie sont fixes : src/extension/webviewHtml.ts les référence.
+// Output names are fixed: src/extension/webviewHtml.ts references them.
 export default defineConfig({
   root: "webview",
   base: "./",

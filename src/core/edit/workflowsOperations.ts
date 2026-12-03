@@ -1,6 +1,6 @@
-// Les éditions de `workflows.xml` : le workflow d'un type ou de `<default>`, les
-// `<type>` eux-mêmes et les déclarations. Un `portal_type` n'a qu'un workflow.
-// Rien n'est réécrit ni déplacé : seules les plages visées changent.
+// Edits of `workflows.xml`: the workflow of a type or of `<default>`, the `<type>`
+// elements themselves and the declarations. A `portal_type` has only one workflow.
+// Nothing is rewritten or moved: only the targeted ranges change.
 
 import { buildWorkflowTool, type Chain, type TypeBinding, type WorkflowTool } from "../model/workflows";
 import { extraAttributes, typeKeys } from "../view/workflowsView";
@@ -10,56 +10,56 @@ import { applyEdits, coalesce, diffEdit, insertChild, removeElement, setAttr, ty
 import { fail, gone, keepComments, list } from "./shared";
 
 /**
- * `from` est le workflow attendu (`null` : aucun). Si le XML a changé
- * entre-temps, l'opération est refusée au lieu de défaire l'autre changement.
+ * `from` is the expected workflow (`null`: none). If the XML changed in the
+ * meantime, the operation is refused instead of undoing the other change.
  */
 export type WorkflowsOperation =
-  /** `to: null` : le type reste, sans workflow. */
+  /** `to: null`: the type stays, without a workflow. */
   | { type: "assignType"; key: string; from: string | null; to: string | null }
-  /** `to: null` : retire `<default>`. */
+  /** `to: null`: removes `<default>`. */
   | { type: "setDefault"; from: string | null; to: string | null }
   | { type: "addType"; typeId: string; workflowId: string | null }
   | { type: "removeType"; key: string }
   | { type: "declareWorkflow"; workflowId: string };
 
 /**
- * La forme des `<type>` avant un ajout ou un retrait de `<bound-workflow>` :
- * texte obtenu → texte d'origine. Au changement inverse, on repart de celui-ci,
- * et un aller-retour ne laisse aucun diff (`/>` ou ` />`, `<type/>`…).
+ * The shape of `<type>` elements before a `<bound-workflow>` is added or removed:
+ * resulting text → original text. On the reverse change, we start again from it,
+ * and a round trip leaves no diff (`/>` or ` />`, `<type/>`…).
  */
 export type Shapes = ReadonlyMap<string, string>;
 
 export interface WorkflowsPlan {
   edits: TextEdit[];
-  /** À mémoriser dans les `Shapes` une fois les modifications appliquées. */
+  /** To be recorded in the `Shapes` once the edits are applied. */
   shape?: { before: string; after: string };
 }
 
 export function typeIdError(tool: WorkflowTool, typeId: string): string | undefined {
   if (typeId === "" || typeId !== typeId.trim()) {
-    return "Type de contenu : ni vide, ni entouré d'espaces.";
+    return "Content type: neither empty nor surrounded by spaces.";
   }
   if (/[\t\r\n]/.test(typeId) || FORBIDDEN_CHARACTER.test(typeId)) {
-    return "Type de contenu : caractère interdit.";
+    return "Content type: forbidden character.";
   }
-  return tool.types.some((type) => type.typeId === typeId) ? `Le type « ${typeId} » existe déjà.` : undefined;
+  return tool.types.some((type) => type.typeId === typeId) ? `Type “${typeId}” already exists.` : undefined;
 }
 
-/** Un identifiant saisi. Il nomme aussi un dossier. */
+/** A typed id. It also names a folder. */
 export function workflowIdError(id: string): string | undefined {
   return /^[\w.\-]+$/.test(id) && id !== "." && id !== ".."
     ? undefined
-    : "Identifiant : lettres sans accent, chiffres, « _ », « . » et « - » seulement.";
+    : "Id: only unaccented letters, digits, “_”, “.” and “-”.";
 }
 
 export function declarationError(tool: WorkflowTool, id: string): string | undefined {
   return (
     workflowIdError(id) ??
-    (tool.declarations.some(({ name }) => name === id) ? `« ${id} » est déjà déclaré.` : undefined)
+    (tool.declarations.some(({ name }) => name === id) ? `“${id}” is already declared.` : undefined)
   );
 }
 
-/** Un workflow que le fichier cite déjà est accepté tel qu'il y est écrit. */
+/** A workflow the file already references is accepted as written there. */
 function targetError(tool: WorkflowTool, id: string): string | undefined {
   const cited = [...(tool.defaultChain ? [tool.defaultChain] : []), ...tool.types].some((chain) =>
     boundIds(chain).includes(id),
@@ -75,9 +75,9 @@ export function typeAt(tool: WorkflowTool, key: string): TypeBinding {
 }
 
 const written = (chain: Chain) =>
-  chain.workflows.length > 0 ? `Workflow : ${list(boundIds(chain))}.` : "Aucun workflow lié.";
+  chain.workflows.length > 0 ? `Workflow: ${list(boundIds(chain))}.` : "No bound workflow.";
 
-/** Texte de la confirmation à demander, ou `null` s'il n'en faut pas. */
+/** Text of the confirmation to ask for, or `null` if none is needed. */
 export function workflowsImpact(tool: WorkflowTool, operation: WorkflowsOperation): string | null {
   return operation.type === "removeType" ? written(typeAt(tool, operation.key)) : null;
 }
@@ -91,7 +91,7 @@ export function planWorkflowsOperation(
   const plan = build(document, tool, operation, shapes);
   const edits = coalesce(plan.edits);
   if (edits.length > 0) {
-    // Filet de sécurité : un résultat illisible ne doit jamais atteindre le document.
+    // Safety net: an unreadable result must never reach the document.
     buildWorkflowTool(parseXml(applyEdits(document.text, edits)));
   }
   return { ...plan, edits };
@@ -127,17 +127,17 @@ function check(error: string | undefined): void {
 }
 
 /**
- * Le seul `<bound-workflow>` d'une chaîne modifiable, s'il est bien celui
- * attendu. L'effet des autres attributs n'est pas connu : on n'y touche pas.
+ * The only `<bound-workflow>` of an editable chain, if it is indeed the expected
+ * one. The effect of other attributes is unknown: they are left untouched.
  */
 function single(document: XmlDocument, chain: Chain, from: string | null): Element | undefined {
   const name = `<${chain.source.name}>`;
   const attributes = extraAttributes(document, chain);
   if (attributes.length > 0) {
-    fail(`${name} porte ${list(attributes)} : son workflow se modifie dans le XML.`);
+    fail(`${name} has ${list(attributes)}: edit its workflow in the XML.`);
   }
   if (chain.workflows.length > 1) {
-    fail(`${name} a plusieurs workflows : corrigez-le dans le XML.`);
+    fail(`${name} has several workflows: fix it in the XML.`);
   }
   const [bound] = chain.workflows;
   return (bound?.workflowId ?? null) === from ? bound?.source : gone();
@@ -161,7 +161,7 @@ function assignType(
     return { edits: setAttr(bound, "workflow_id", to) };
   }
 
-  // Un `<bound-workflow>` apparaît ou disparaît : la forme du `<type>` change.
+  // A `<bound-workflow>` appears or disappears: the shape of the `<type>` changes.
   const { start, end } = type.source;
   const current = document.text.slice(start, end);
   const known = shapes.get(current);
@@ -175,7 +175,7 @@ function assignType(
   } else {
     edits = insertChild(document, type.source, boundXml(document, to!));
   }
-  // Toutes les modifications portent sur l'intérieur du `<type>`.
+  // All edits apply to the inside of the `<type>`.
   const after = applyEdits(
     current,
     edits.map((edit) => ({ ...edit, start: edit.start - start, end: edit.end - start })),
@@ -183,7 +183,7 @@ function assignType(
   return { edits, shape: { before: current, after } };
 }
 
-/** Le texte mémorisé d'un `<type>`, avec le workflow voulu ; `undefined` s'il ne convient pas. */
+/** The stored text of a `<type>`, with the wanted workflow; `undefined` if it does not fit. */
 function reshape(text: string, to: string | null): string | undefined {
   const bound = parseXml(text).root.children.filter(({ name }) => name === "bound-workflow");
   if (bound.length !== (to === null ? 0 : 1)) {
@@ -215,8 +215,8 @@ function setDefault(document: XmlDocument, tool: WorkflowTool, from: string | nu
 }
 
 /**
- * Un élément vide, écrit comme le sont le plus souvent ceux de même nom dans le
- * fichier : guillemets, et fermeture `/>` ou ` />`.
+ * An empty element, written the way elements of the same name most often are in
+ * the file: quotes, and `/>` or ` />` closing.
  */
 function emptyElement(document: XmlDocument, name: string, attributes: [string, string][]): string {
   const closings = new Map<string, number>();
@@ -231,7 +231,7 @@ function emptyElement(document: XmlDocument, name: string, attributes: [string, 
       count(closings, /[ \t\r\n]\/>$/.test(document.text.slice(element.start, element.end)) ? " />" : "/>");
     }
   }
-  /** En cas d'égalité, ou sans exemple : la forme habituelle. */
+  /** In case of a tie, or without an example: the usual form. */
   const preferred = <T extends string>(counts: Map<string, number>, usual: T, other: T): T => {
     const best = mostFrequent(counts);
     return best.length === 1 && best[0] === other ? other : usual;
@@ -247,13 +247,13 @@ function emptyElement(document: XmlDocument, name: string, attributes: [string, 
 const boundXml = (document: XmlDocument, workflowId: string) =>
   emptyElement(document, "bound-workflow", [["workflow_id", workflowId]]);
 
-/** `openTag`, le fragment indenté du pas habituel du fichier, puis `</name>`. */
+/** `openTag`, the fragment indented by the usual step of the file, then `</name>`. */
 function wrap(document: XmlDocument, name: string, openTag: string, child: string, childName: string): string {
   const step = usualIndent(document, name, childName);
   return `${openTag}\n${child.replace(/^/gm, step)}\n</${name}>`;
 }
 
-/** Insère dans `<bindings>`, en le créant s'il manque. */
+/** Inserts into `<bindings>`, creating it if missing. */
 function insertBinding(
   document: XmlDocument,
   tool: WorkflowTool,
@@ -282,7 +282,7 @@ function addType(document: XmlDocument, tool: WorkflowTool, typeId: string, work
   return insertBinding(document, tool, xml, "type");
 }
 
-/** Après la dernière déclaration, donc dans la même section de code qu'elle. */
+/** After the last declaration, hence in the same code section as it. */
 function declareWorkflow(document: XmlDocument, tool: WorkflowTool, workflowId: string): TextEdit[] {
   check(declarationError(tool, workflowId));
   const xml = emptyElement(document, "object", [

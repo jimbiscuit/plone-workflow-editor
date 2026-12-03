@@ -21,24 +21,24 @@ import {
 
 type Message<T extends ExtensionToWebview["type"]> = Extract<ExtensionToWebview, { type: T }>;
 
-/** En glissant à cette distance d'un bord, la liste défile. */
+/** When dragging this close to an edge, the list scrolls. */
 const EDGE = 60;
 const SCROLL_STEP = 14;
 const HIGHLIGHT_MS = 3000;
 
-/** L'éditeur de `workflows.xml` : les types de contenu, classés par workflow. */
+/** The `workflows.xml` editor: content types, sorted by workflow. */
 export function WorkflowsApp() {
   const [fileName, setFileName] = useState<string>();
   const [view, setView] = useState<WorkflowsView>();
   const [changes, setChanges] = useState<WorkflowsDiff | null>(null);
   const [error, setError] = useState<Message<"parseError">>();
   const [statuses, setStatuses] = useState<Record<string, DefinitionStatus>>({});
-  // Ouvrir un workflow masque la webview, qui est recréée au retour : filtre et défilement sont gardés.
+  // Opening a workflow hides the webview, which is recreated on return: filter and scroll are kept.
   const [filter, setFilter] = useState(() => persistedState().filter ?? "");
   const [menu, setMenu] = useState<MenuState | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   const [dragged, setDragged] = useState<Dragged | null>(null);
-  /** Le workflow à amener à l'écran : créé à l'instant, ou celui d'où l'on vient. */
+  /** The workflow to bring on screen: just created, or the one we come from. */
   const [highlighted, setHighlighted] = useState<{ id: string } | null>(null);
   const openMenu = useMemo(() => menuAt(setMenu), []);
 
@@ -56,7 +56,7 @@ export function WorkflowsApp() {
         case "workflowsModel":
           setView(message.view);
           setError(undefined);
-          // Le menu ouvert et le glissement désignent peut-être ce qui a changé.
+          // The open menu and the drag may designate what has changed.
           setMenu(null);
           setDragged(null);
           postMessage({
@@ -72,12 +72,12 @@ export function WorkflowsApp() {
           setStatuses(message.statuses);
           break;
         case "showWorkflow":
-          // Le filtre pourrait le masquer.
+          // The filter could hide it.
           search("");
           setHighlighted({ id: message.workflowId });
           break;
         case "parseError":
-          // La dernière vue valide reste affichée.
+          // The last valid view stays displayed.
           setError(message);
           setMenu(null);
           setDragged(null);
@@ -113,10 +113,10 @@ export function WorkflowsApp() {
     ({ workflowId, types, removed }) =>
       !wanted || matches(workflowId) || [...types, ...removed].some(({ typeId }) => matches(typeId)),
   );
-  // Les blocs supprimés ne comptent pas.
+  // Deleted blocks do not count.
   const present = (list: ShownGroup[]) => list.filter(({ deleted }) => !deleted).length;
 
-  /** Pendant un glissement, `dragover` se répète même si le pointeur ne bouge pas. */
+  /** During a drag, `dragover` repeats even if the pointer does not move. */
   const autoScroll = (event: DragEvent<HTMLDivElement>) => {
     if (!dragged) {
       return;
@@ -133,7 +133,7 @@ export function WorkflowsApp() {
     <TypeChip
       key={type.key}
       type={type}
-      // Plusieurs workflows ou des attributs : le XML seul permet de corriger.
+      // Several workflows or attributes: only the XML allows fixing them.
       movable={editable && type.attributes.length === 0 && type.workflows.length <= 1}
       editable={editable}
       match={matches(type.typeId)}
@@ -154,14 +154,14 @@ export function WorkflowsApp() {
       kind={fallbackChange.kind}
       detail={
         fallbackChange.before
-          ? beforeText(fallbackChange.before.workflows.join(", ") || "aucun workflow")
+          ? beforeText(fallbackChange.before.workflows.join(", ") || "no workflow")
           : undefined
       }
     />
   );
 
   const fallback = view?.defaultChain;
-  /** `<default>` ne se change pas d'ici s'il a des attributs ou plusieurs workflows. */
+  /** `<default>` cannot be changed from here if it has attributes or several workflows. */
   const fallbackLocked = !!fallback && (fallback.attributes.length > 0 || fallback.workflows.length > 1);
   const revealDefault = () => postMessage({ type: "revealChain", target: { kind: "default" } });
 
@@ -178,7 +178,7 @@ export function WorkflowsApp() {
             <div className="block-title">
               <ChangeMark kind="deleted" />
               <h2 className="removed-text">{workflowId}</h2>
-              {groups!.formerDefault === workflowId && <span className="mark removed-text">par défaut</span>}
+              {groups!.formerDefault === workflowId && <span className="mark removed-text">default</span>}
             </div>
           }
         >
@@ -193,19 +193,19 @@ export function WorkflowsApp() {
     const isDefault = groups!.defaultWorkflow === workflowId;
     const from = fallback?.workflows[0] ?? null;
     const items: MenuItem[] = [
-      { label: "Ouvrir dans l'éditeur nodal", disabled: workflowId === "", action: () => openWorkflow(workflowId) },
+      { label: "Open in the node editor", disabled: workflowId === "", action: () => openWorkflow(workflowId) },
       {
-        label: "Nouveau type dans ce workflow…",
+        label: "New type in this workflow…",
         disabled: !editable || workflowId === "",
         action: () => sendRequest({ type: "addType", workflowId }),
       },
       {
-        label: isDefault ? "Ne plus utiliser par défaut" : "Définir comme workflow par défaut",
+        label: isDefault ? "Stop using as default" : "Set as default workflow",
         disabled: !editable || fallbackLocked || workflowId === "",
         action: () => sendRequest({ type: "setDefault", from, to: isDefault ? null : workflowId }),
       },
       {
-        label: "Voir la déclaration dans le XML",
+        label: "Show the declaration in the XML",
         disabled: !declared,
         action: () => postMessage({ type: "revealChain", target: { kind: "declaration", name: workflowId } }),
       },
@@ -218,7 +218,7 @@ export function WorkflowsApp() {
         highlighted={highlighted?.id === workflowId}
         dragged={dragged}
         onDrop={drop}
-        empty="Aucun type de contenu : glissez-en un ici."
+        empty="No content type: drag one here."
         header={
           <div className="block-title" onContextMenu={(event) => openMenu(event, items)}>
             <h2>
@@ -228,32 +228,32 @@ export function WorkflowsApp() {
                 <button
                   type="button"
                   className="link"
-                  title={`Ouvrir « ${workflowId} » dans l'éditeur nodal`}
+                  title={`Open “${workflowId}” in the node editor`}
                   onClick={() => openWorkflow(workflowId)}
                 >
                   {workflowId}
                 </button>
               )}
             </h2>
-            {declaration && <ChangeMark kind={declaration} detail="Sa déclaration" />}
-            {undeclared && <ChangeMark kind="deleted" detail="Sa déclaration" />}
+            {declaration && <ChangeMark kind={declaration} detail="Its declaration" />}
+            {undeclared && <ChangeMark kind="deleted" detail="Its declaration" />}
             {isDefault && (
-              <span className="mark default" title="Le workflow de <default>.">
-                par défaut
+              <span className="mark default" title="The workflow of <default>.">
+                default
               </span>
             )}
             {isDefault && fallbackMark}
             {groups!.formerDefault === workflowId && (
               <>
-                <ChangeMark kind="deleted" detail="N'est plus le workflow par défaut" />
-                <span className="mark removed-text">par défaut</span>
+                <ChangeMark kind="deleted" detail="No longer the default workflow" />
+                <span className="mark removed-text">default</span>
               </>
             )}
             <WorkflowMarks
               declared={declared}
               status={Object.hasOwn(statuses, workflowId) ? statuses[workflowId] : undefined}
             />
-            <span className="count">{types.length > 1 ? `${types.length} types` : `${types.length} type`}</span>
+            <span className="count">{types.length === 1 ? `${types.length} type` : `${types.length} types`}</span>
             <ActionsButton owner={workflowId} items={items} onMenu={openMenu} />
           </div>
         }
@@ -266,18 +266,18 @@ export function WorkflowsApp() {
   return (
     <div className="app">
       <header>
-        <h1>{fileName ?? "Chargement…"}</h1>
+        <h1>{fileName ?? "Loading…"}</h1>
         <button type="button" onClick={() => postMessage({ type: "openAsXml" })}>
-          Ouvrir le XML
+          Open the XML
         </button>
       </header>
-      {error && <InvalidBanner line={error.line} message={error.message} shown="classement" stale={loaded} />}
+      {error && <InvalidBanner line={error.line} message={error.message} shown="list" stale={loaded} />}
       {view && groups && shown && (
         <>
           <div className="workflows-toolbar">
             <div className="actions">
               <button type="button" disabled={!editable} onClick={() => sendRequest({ type: "createWorkflow" })}>
-                Nouveau workflow
+                New workflow
               </button>
               <button
                 type="button"
@@ -285,14 +285,14 @@ export function WorkflowsApp() {
                 disabled={!editable}
                 onClick={() => sendRequest({ type: "addType" })}
               >
-                Nouveau type
+                New type
               </button>
             </div>
             <input
               type="search"
               value={filter}
-              placeholder="Filtrer par type ou workflow"
-              aria-label="Filtrer par type ou workflow"
+              placeholder="Filter by type or workflow"
+              aria-label="Filter by type or workflow"
               spellCheck={false}
               onChange={(event) => search(event.target.value)}
             />
@@ -310,17 +310,17 @@ export function WorkflowsApp() {
             {fallback && (fallback.workflows.length !== 1 || fallback.attributes.length > 0) && (
               <p className="default-notice">
                 <code>&lt;default&gt;</code> :{" "}
-                {fallback.workflows.length > 0 ? fallback.workflows.join(", ") : "aucun workflow"}
+                {fallback.workflows.length > 0 ? fallback.workflows.join(", ") : "no workflow"}
                 {fallback.attributes.length > 0 && ` (${fallback.attributes.join(" ")})`}. {fallbackMark}{" "}
                 <button type="button" className="link" onClick={revealDefault}>
-                  Voir dans le XML
+                  Show in the XML
                 </button>
               </p>
             )}
-            {/* Sans bloc ni autre ligne pour le dire. */}
+            {/* With no block or other row to say it. */}
             {!fallback && fallbackChange?.kind === "deleted" && !groups.formerDefault && (
               <p className="default-notice">
-                <code>&lt;default&gt;</code> supprimé. {fallbackMark}
+                <code>&lt;default&gt;</code> deleted. {fallbackMark}
               </p>
             )}
             {groups.several.types.length + groups.several.removed.length > 0 && (
@@ -330,7 +330,7 @@ export function WorkflowsApp() {
                 empty=""
                 header={
                   <div className="block-title warning">
-                    <h2>Plusieurs workflows, à corriger dans le XML</h2>
+                    <h2>Several workflows, to be fixed in the XML</h2>
                   </div>
                 }
               >
@@ -338,16 +338,16 @@ export function WorkflowsApp() {
               </Block>
             )}
             {shown.map(workflowBlock)}
-            {wanted && shown.length === 0 && <p className="empty">Aucun workflow ne correspond.</p>}
-            {/* Toujours là : c'est une cible. */}
+            {wanted && shown.length === 0 && <p className="empty">No matching workflow.</p>}
+            {/* Always there: it is a target. */}
             <Block
               target={editable ? null : undefined}
               dragged={dragged}
               onDrop={drop}
-              empty="Glissez un type ici pour lui retirer son workflow."
+              empty="Drag a type here to remove its workflow."
               header={
                 <div className="block-title">
-                  <h2>Sans workflow</h2>
+                  <h2>No workflow</h2>
                   <span className="count">
                     {groups.unbound.types.length > 1
                       ? `${groups.unbound.types.length} types`

@@ -5,9 +5,9 @@ export type LayoutMode = "auto" | "file" | "workspaceState";
 
 export const LAYOUT_SETTING = "ploneWorkflow.layout.mode";
 
-/** Positions des nœuds d'un `definition.xml`, selon `ploneWorkflow.layout.mode`. */
+/** Node positions of a `definition.xml`, according to `ploneWorkflow.layout.mode`. */
 export class LayoutStore {
-  /** Écritures en série : deux déplacements rapprochés ne se marchent pas dessus. */
+  /** Writes in series: two moves close together do not step on each other. */
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -22,7 +22,7 @@ export class LayoutStore {
   }
 
   async load(uri: vscode.Uri): Promise<Positions> {
-    // Attend les écritures en cours.
+    // Waits for pending writes.
     await this.queue;
     switch (this.mode(uri)) {
       case "auto":
@@ -34,7 +34,7 @@ export class LayoutStore {
     }
   }
 
-  /** Ajoute ou remplace ces positions. Les entrées des autres nœuds sont gardées. */
+  /** Adds or replaces these positions. The entries of other nodes are kept. */
   save(uri: vscode.Uri, positions: Positions): Promise<void> {
     const mode = this.mode(uri);
     const result = this.queue.then(async () => {
@@ -49,8 +49,8 @@ export class LayoutStore {
   }
 
   /**
-   * Oublie les positions et les décalages des flèches, dans le mode en cours.
-   * Faux s'il n'a pas été possible de les effacer.
+   * Forgets the positions and arrow offsets, in the current mode.
+   * False if they could not be erased.
    */
   reset(uri: vscode.Uri): Promise<boolean> {
     const mode = this.mode(uri);
@@ -66,10 +66,9 @@ export class LayoutStore {
   }
 
   /**
-   * Après une édition : copie des positions vers les nouvelles clés (nouvelle →
-   * ancienne) et ajoute `positions`. Les anciennes entrées restent, pour
-   * l'annulation. N'écrit que si des positions sont déjà mémorisées : une édition
-   * ne crée pas `definition.layout.json`.
+   * After an edit: copies positions to the new keys (new → old) and adds
+   * `positions`. The old entries stay, for undo. Only writes if positions are
+   * already stored: an edit does not create `definition.layout.json`.
    */
   async carryOver(uri: vscode.Uri, copies: Record<string, string>, positions: Positions): Promise<void> {
     if (Object.keys(copies).length === 0 && Object.keys(positions).length === 0) {
@@ -79,7 +78,7 @@ export class LayoutStore {
     if (Object.keys(stored).length === 0) {
       return;
     }
-    // Toutes les copies partent des positions d'avant l'édition.
+    // All copies start from the positions before the edit.
     const copied = Object.entries(copies).flatMap(([key, from]) => {
       const position = Object.hasOwn(stored, from) ? stored[from] : undefined;
       return position ? [[key, position] as const] : [];
@@ -95,7 +94,7 @@ export class LayoutStore {
     return isPositions(value) ? value : {};
   }
 
-  /** `undefined` si le fichier existe mais ne peut pas être lu : il ne faut alors pas l'écraser. */
+  /** `undefined` if the file exists but cannot be read: it must then not be overwritten. */
   private async readLayoutFile(file: vscode.Uri): Promise<{ positions: Positions; text?: string } | undefined> {
     let text: string;
     try {
@@ -104,13 +103,13 @@ export class LayoutStore {
       if (error instanceof vscode.FileSystemError && error.code === "FileNotFound") {
         return { positions: {} };
       }
-      this.warn(`Lecture impossible de ${vscode.workspace.asRelativePath(file)} : ${String(error)}`);
+      this.warn(`Cannot read ${vscode.workspace.asRelativePath(file)}: ${String(error)}`);
       return undefined;
     }
     const positions = parseLayoutFile(text);
     if (!positions) {
       this.warn(
-        `${vscode.workspace.asRelativePath(file)} est illisible : il ne sera pas modifié. Corrigez-le ou supprimez-le.`,
+        `${vscode.workspace.asRelativePath(file)} is unreadable: it will not be modified. Fix it or delete it.`,
       );
       return undefined;
     }
@@ -118,7 +117,7 @@ export class LayoutStore {
   }
 
   private async writeLayoutFile(file: vscode.Uri, positions: Positions): Promise<void> {
-    // Pas d'écriture à côté d'une version en lecture seule (diff git, par exemple).
+    // No writing next to a read-only version (git diff, for example).
     if (!vscode.workspace.fs.isWritableFileSystem(file.scheme)) {
       return;
     }
@@ -133,17 +132,17 @@ export class LayoutStore {
     try {
       await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(text));
     } catch (error) {
-      this.warn(`Écriture impossible de ${vscode.workspace.asRelativePath(file)} : ${String(error)}`);
+      this.warn(`Cannot write ${vscode.workspace.asRelativePath(file)}: ${String(error)}`);
     }
   }
 
   private async deleteLayoutFile(file: vscode.Uri): Promise<boolean> {
-    // À côté d'une version en lecture seule, il n'y a rien à effacer.
+    // Next to a read-only version, there is nothing to erase.
     if (!vscode.workspace.fs.isWritableFileSystem(file.scheme)) {
       return true;
     }
     const current = await this.readLayoutFile(file);
-    // Illisible : comme à l'écriture, il n'est pas touché.
+    // Unreadable: as when writing, it is not touched.
     if (!current) {
       return false;
     }
@@ -154,13 +153,13 @@ export class LayoutStore {
       await vscode.workspace.fs.delete(file);
       return true;
     } catch (error) {
-      this.warn(`Suppression impossible de ${vscode.workspace.asRelativePath(file)} : ${String(error)}`);
+      this.warn(`Cannot delete ${vscode.workspace.asRelativePath(file)}: ${String(error)}`);
       return false;
     }
   }
 }
 
-/** `definition.layout.json`, à côté de `definition.xml`. */
+/** `definition.layout.json`, next to `definition.xml`. */
 export function layoutFileUri(uri: vscode.Uri): vscode.Uri {
   return uri.with({ path: `${uri.path.replace(/\.xml$/i, "")}.layout.json` });
 }

@@ -24,37 +24,37 @@ const others = [
 ];
 
 describe("viewTypeForPath", () => {
-  it.each(definitions)("reconnaît le definition.xml %s", (path) => {
+  it.each(definitions)("recognizes the definition.xml %s", (path) => {
     expect(viewTypeForPath(path)).toBe(DEFINITION_VIEW_TYPE);
   });
 
-  it.each(bindings)("reconnaît le workflows.xml %s", (path) => {
+  it.each(bindings)("recognizes the workflows.xml %s", (path) => {
     expect(viewTypeForPath(path)).toBe(WORKFLOWS_VIEW_TYPE);
   });
 
-  it.each(others)("ignore %s", (path) => {
+  it.each(others)("ignores %s", (path) => {
     expect(viewTypeForPath(path)).toBeUndefined();
   });
 });
 
-describe("clause `when` du bouton de titre", () => {
+describe("`when` clause of the title button", () => {
   const { when } = manifest.contributes.menus["editor/title"][0]!;
   const [, source, flags] = /resourcePath =~ \/(.*)\/([a-z]*)$/.exec(when)!;
   const pattern = new RegExp(source!, flags);
 
-  it.each([...definitions, ...bindings])("affiche le bouton pour %s", (path) => {
+  it.each([...definitions, ...bindings])("shows the button for %s", (path) => {
     expect(pattern.test(path)).toBe(true);
   });
 
-  it.each(others)("masque le bouton pour %s", (path) => {
+  it.each(others)("hides the button for %s", (path) => {
     expect(pattern.test(path)).toBe(false);
   });
 
-  it("masque le bouton quand un éditeur personnalisé est actif", () => {
+  it("hides the button when a custom editor is active", () => {
     expect(when).toContain("!activeCustomEditorId");
   });
 
-  it("déclare les viewTypes utilisés par le code", () => {
+  it("declares the viewTypes used by the code", () => {
     expect(manifest.contributes.customEditors.map((editor) => editor.viewType)).toEqual([
       DEFINITION_VIEW_TYPE,
       WORKFLOWS_VIEW_TYPE,

@@ -11,7 +11,7 @@ import { StatePanel } from "./StatePanel";
 import { TransitionPanel } from "./TransitionPanel";
 import { WorkflowPanel } from "./WorkflowPanel";
 
-/** La sélection multiple d'états, avec ce qu'on peut y coller. */
+/** The multiple selection of states, with what can be pasted onto it. */
 function Marked({
   view,
   marked,
@@ -28,14 +28,14 @@ function Marked({
   return (
     <div className="marked-states">
       <p>
-        <strong>{marked.length} états sélectionnés</strong> : {marked.join(", ")}
+        <strong>{marked.length} states selected</strong>: {marked.join(", ")}
       </p>
-      {actions.length === 0 && <p className="empty">Copiez des permissions pour les coller sur ces états.</p>}
+      {actions.length === 0 && <p className="empty">Copy permissions to paste them onto these states.</p>}
       <div className="actions">
-        {/* Ne modifie rien : proposé même sur un XML invalide. Du premier état choisi vers le second. */}
+        {/* Modifies nothing: offered even on invalid XML. From the first chosen state to the second. */}
         {marked.length === 2 && (
           <button type="button" onClick={() => onPaths(marked[0]!, marked[1]!)}>
-            Chemins {marked[0]} → {marked[1]}
+            Paths {marked[0]} → {marked[1]}
           </button>
         )}
         {actions.map(({ label, operation }) => (
@@ -44,14 +44,14 @@ function Marked({
           </ActionButton>
         ))}
         <button type="button" className="secondary" onClick={onUnmark}>
-          Effacer la sélection
+          Clear selection
         </button>
       </div>
     </div>
   );
 }
 
-/** Panneau de l'entité sélectionnée ; celui du workflow si elle a disparu du XML. */
+/** Panel of the selected entity; that of the workflow if it is gone from the XML. */
 export function Details({
   selection,
   problems,
@@ -83,7 +83,7 @@ export function Details({
       shown = selection;
     }
   }
-  // La clé remet le défilement en haut quand la sélection change.
+  // The key brings the scroll back to the top when the selection changes.
   return (
     <aside className="details" key={selection.kind === "workflow" ? "workflow" : `${selection.kind}:${selection.key}`}>
       {marked.length > 1 && <Marked view={props.view} marked={marked} onUnmark={onUnmark} onPaths={onPaths} />}

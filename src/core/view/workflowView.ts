@@ -10,15 +10,15 @@ import {
 import { attributeValue, type Element, lineStartOf, type XmlDocument } from "../xml/tree";
 import { uniqueKeys } from "./keys";
 
-// Ce que la webview affiche. Sérialisable en JSON et sans `Element` : les `source`
-// du modèle enverraient plusieurs fois l'arbre XML.
+// What the webview displays. JSON-serializable and without `Element`: the model's
+// `source` fields would send the XML tree several times.
 
 export interface GuardView {
   permissions: string[];
   roles: string[];
   groups: string[];
   expression: string | null;
-  /** Extraits du texte source, comme tous les champs `raw`. */
+  /** Excerpts of the source text, like all `raw` fields. */
   raw: string[];
 }
 
@@ -30,7 +30,7 @@ export interface PermissionMapView {
 }
 
 export interface StateView {
-  /** Unique, contrairement à `id`. */
+  /** Unique, unlike `id`. */
   key: string;
   id: string;
   title: string;
@@ -68,30 +68,30 @@ export interface VariableView {
   forStatus: boolean;
   updateAlways: boolean;
   default: { kind: "value" | "expression"; type: string; text: string } | null;
-  /** Faux si le `<default>` a un contenu inconnu : il reste alors en lecture seule. */
+  /** False if the `<default>` has unknown content: it then stays read-only. */
   defaultEditable: boolean;
   guard: GuardView | null;
   raw: string[];
 }
 
-/** Cible d'une flèche dont la transition ou le `new_state` n'existe pas. */
+/** Target of an arrow whose transition or `new_state` does not exist. */
 export interface GhostView {
   key: string;
   missing: "state" | "transition";
   name: string;
 }
 
-/** Une flèche par `<exit-transition>`. */
+/** One arrow per `<exit-transition>`. */
 export interface EdgeView {
   key: string;
-  /** Clé d'état. */
+  /** State key. */
   source: string;
-  /** Clé d'état ou de nœud fantôme. Égale à `source` si `new_state` est vide. */
+  /** State or ghost node key. Equal to `source` if `new_state` is empty. */
   target: string;
   transitionId: string;
-  /** `null` si la transition n'existe pas. */
+  /** `null` if the transition does not exist. */
   transitionKey: string | null;
-  /** `guard-expression` non vide de la transition. */
+  /** Non-empty `guard-expression` of the transition. */
   expression: string | null;
 }
 
@@ -108,13 +108,13 @@ export interface WorkflowView {
   ghosts: GhostView[];
   edges: EdgeView[];
   transitions: TransitionView[];
-  /** Transitions qu'aucune flèche ne montre. */
+  /** Transitions that no arrow shows. */
   orphanTransitionKeys: string[];
   variables: VariableView[];
   raw: string[];
 }
 
-/** Désigne une entité sans offset, qui pourrait être périmé. */
+/** Designates an entity without an offset, which could be stale. */
 export type EntityRef = { kind: "workflow" } | { kind: "state" | "transition"; key: string };
 
 export const stateKeys = (workflow: Workflow) => uniqueKeys(workflow.states.map(({ id }) => id));
@@ -128,7 +128,7 @@ export const findTransition = (workflow: Workflow, key: string): Transition | un
 export const findVariable = (workflow: Workflow, key: string): Variable | undefined =>
   workflow.variables[variableKeys(workflow).indexOf(key)];
 
-/** Tous les `<exit-transition>`, avec la clé de la flèche qui les montre. */
+/** All `<exit-transition>` elements, with the key of the arrow showing them. */
 export function listExits(workflow: Workflow): { key: string; stateKey: string; state: State; exit: ExitTransition }[] {
   const keys = stateKeys(workflow);
   const exits = workflow.states.flatMap((state, index) =>
@@ -138,7 +138,7 @@ export function listExits(workflow: Workflow): { key: string; stateKey: string; 
   return exits.map((entry, index) => ({ key: edgeKeys[index]!, ...entry }));
 }
 
-/** Élément désigné par `ref`, ou `undefined` s'il n'existe plus. */
+/** Element designated by `ref`, or `undefined` if it no longer exists. */
 export function locate(workflow: Workflow, ref: EntityRef): Element | undefined {
   if (ref.kind === "workflow") {
     return workflow.source;
@@ -146,7 +146,7 @@ export function locate(workflow: Workflow, ref: EntityRef): Element | undefined 
   return (ref.kind === "state" ? findState : findTransition)(workflow, ref.key)?.source;
 }
 
-/** Vrai sans `<default>`, avec une valeur lue, ou avec un `<default>` vide. */
+/** True without `<default>`, with a read value, or with an empty `<default>`. */
 export function isDefaultEditable(document: XmlDocument, variable: Variable): boolean {
   const container = variable.source.children.find(({ name }) => name === "default");
   return (
@@ -154,7 +154,7 @@ export function isDefaultEditable(document: XmlDocument, variable: Variable): bo
   );
 }
 
-/** Index de la première occurrence de chaque identifiant. */
+/** Index of the first occurrence of each id. */
 function firstByID<T extends { id: string }>(entities: readonly T[]): Map<string, number> {
   const found = new Map<string, number>();
   entities.forEach(({ id }, index) => {
@@ -211,7 +211,7 @@ export function buildView(document: XmlDocument, workflow: Workflow): WorkflowVi
     return {
       key,
       source,
-      // Sans `new_state`, DCWorkflow reste dans le même état.
+      // Without `new_state`, DCWorkflow stays in the same state.
       target: newState === "" ? source : (stateKeyFor(newState) ?? ghostKey("state", newState)),
       transitionId,
       transitionKey: keysOfTransitions[at]!,
@@ -283,7 +283,7 @@ export function buildView(document: XmlDocument, workflow: Workflow): WorkflowVi
   };
 }
 
-/** Texte source d'un élément, sans l'indentation de sa première ligne. */
+/** Source text of an element, without the indentation of its first line. */
 function excerpt(document: XmlDocument, element: Element): string {
   const indent = element.lineIndent;
   const atLineStart = lineStartOf(document.text, element.start) + indent.length === element.start;

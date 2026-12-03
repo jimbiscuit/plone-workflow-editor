@@ -1,5 +1,5 @@
-// Les éléments supprimés, replacés pour l'affichage seulement. Pendant un instant, une
-// différence peut accompagner une vue plus récente : ce qui y existe est écarté.
+// Deleted elements, put back for display only. For a moment, a diff may come
+// with a newer view: whatever exists in that view is left out.
 
 import type { MapValue } from "../edit/permissions";
 import { cellValue } from "../view/permissions";
@@ -10,8 +10,8 @@ import { type CellDiff, cellKey, type Deleted, type NodeRef, type WorkflowDiff, 
 export type Shown<T> = { deleted: false; key: string } | { deleted: true; key: string; item: T };
 
 /**
- * Les clés présentes, avec chaque élément supprimé après le voisin qu'il suivait.
- * Sans voisin connu, il vient en tête.
+ * The present keys, with each deleted element after the neighbor it followed.
+ * Without a known neighbor, it comes first.
  */
 export function interleave<T>(
   present: readonly string[],
@@ -28,7 +28,7 @@ export function interleave<T>(
     const at = after !== null && here.has(after) ? after : null;
     following.set(at, [...(following.get(at) ?? []), { deleted: true, key, item }]);
   }
-  // Après la première occurrence seulement d'une clé répétée.
+  // Only after the first occurrence of a repeated key.
   const take = (key: string | null): Shown<T>[] => {
     const found = following.get(key) ?? [];
     following.delete(key);
@@ -37,11 +37,11 @@ export function interleave<T>(
   return [...take(null), ...present.flatMap((key): Shown<T>[] => [{ deleted: false, key }, ...take(key)])];
 }
 
-/** Une permission en une ligne. */
+/** A permission on one line. */
 export const describeMap = (value: MapValue | null): string =>
   value === null
-    ? "sans map"
-    : [value.acquired && "acquired", value.roles.join(", ")].filter(Boolean).join(" · ") || "aucun rôle";
+    ? "no map"
+    : [value.acquired && "acquired", value.roles.join(", ")].filter(Boolean).join(" · ") || "no role";
 
 export const removedRoles = (before: MapValue | null, now: MapValue | null): string[] =>
   (before?.roles ?? []).filter((role) => !now?.roles.includes(role));
@@ -59,13 +59,13 @@ export function roleChange(
   return had === has ? undefined : has ? "added" : "deleted";
 }
 
-/** Sans map, la permission est acquise. */
+/** Without a map, the permission is acquired. */
 export const acquiredChanged = (cell: CellDiff | undefined, now: MapValue | null): boolean =>
   cell !== undefined && (cell.before?.acquired ?? true) !== (now?.acquired ?? true);
 
 /**
- * Les lignes d'un état, avec celles qui ont disparu : une permission qui n'est plus
- * gérée, ou que cet état était seul à mapper.
+ * The rows of a state, along with those that disappeared: a permission that is
+ * no longer managed, or that only this state mapped.
  */
 export function shownStateRows(
   rows: readonly string[],
@@ -79,7 +79,7 @@ export function shownStateRows(
   return interleave(rows, deleted, (permission) => permission);
 }
 
-/** La map au commit d'une case dont la ligne a disparu, y compris d'un état supprimé. */
+/** The committed map of a cell whose row disappeared, including that of a deleted state. */
 export function formerValue(
   diff: WorkflowDiff,
   column: Shown<StateView>,
@@ -91,9 +91,9 @@ export function formerValue(
 }
 
 export interface OverlayNode {
-  /** Distinct de toutes les clés de la vue. */
+  /** Distinct from every key of the view. */
   id: string;
-  /** Clé qu'avait le nœud : sa position a pu être mémorisée. */
+  /** Key the node had: its position may have been stored. */
   key: string;
   kind: "state" | "ghost";
   name: string;
@@ -101,18 +101,18 @@ export interface OverlayNode {
 
 export interface OverlayEdge {
   id: string;
-  /** Clé qu'avait la flèche : son décalage a pu être mémorisé. */
+  /** Key the arrow had: its offset may have been stored. */
   key: string;
   source: string;
   target: string;
   transitionId: string;
-  /** Faux si la transition existe encore : seule la flèche est supprimée. */
+  /** False if the transition still exists: only the arrow is deleted. */
   transitionDeleted: boolean;
 }
 
-/** Ce que le graphe ajoute à la vue pour montrer les suppressions. */
+/** What the graph adds to the view to show deletions. */
 export interface GraphOverlay {
-  /** Fantômes de la vue dont l'état ou la transition vient d'être supprimé. */
+  /** Ghosts of the view whose state or transition has just been deleted. */
   deletedGhosts: Set<string>;
   nodes: OverlayNode[];
   edges: OverlayEdge[];
@@ -136,7 +136,7 @@ export function graphOverlay(view: WorkflowView, diff: WorkflowDiff | null): Gra
   const ghostOf = (missing: "state" | "transition", name: string) =>
     view.ghosts.find((ghost) => ghost.missing === missing && ghost.name === name);
 
-  /** Clé au commit d'un état supprimé → nœud qui le montre. */
+  /** Committed key of a deleted state → node that shows it. */
   const shown = new Map<string, string>();
   for (const { key, item } of diff.deleted.states) {
     if (states.has(key)) {
@@ -162,7 +162,7 @@ export function graphOverlay(view: WorkflowView, diff: WorkflowDiff | null): Gra
     }
   }
 
-  /** Les cibles manquantes au commit qui ne le sont plus dans la vue. */
+  /** Targets missing at the commit that are no longer missing in the view. */
   const formerGhosts = new Map<string, string>();
   const resolve = (ref: NodeRef): string | undefined => {
     if (ref.kind === "state") {
@@ -188,7 +188,7 @@ export function graphOverlay(view: WorkflowView, diff: WorkflowDiff | null): Gra
     if (edges.has(edge.key)) {
       continue;
     }
-    // La source d'abord : une flèche sans source ne crée pas de cible.
+    // Source first: an arrow without a source does not create a target.
     const source = resolve(edge.source);
     const target = source === undefined ? undefined : resolve(edge.target);
     if (source === undefined || target === undefined) {
@@ -207,7 +207,7 @@ export function graphOverlay(view: WorkflowView, diff: WorkflowDiff | null): Gra
 }
 
 export interface ShownGroup extends WorkflowGroup {
-  /** Le workflow n'est plus cité par le fichier. */
+  /** The file no longer references the workflow. */
   deleted: boolean;
   removed: TypeView[];
 }
@@ -217,11 +217,11 @@ export interface ShownGroups {
   unbound: { types: TypeView[]; removed: TypeView[] };
   several: { types: TypeView[]; removed: TypeView[] };
   defaultWorkflow: string | null;
-  /** Le workflow qui était celui par défaut, s'il ne l'est plus. */
+  /** The workflow that was the default one, if it no longer is. */
   formerDefault: string | null;
 }
 
-/** Les groupes de la vue, avec les types et les blocs supprimés à leur ancienne place. */
+/** The groups of the view, with deleted types and blocks at their former place. */
 export function mergeWorkflowGroups(view: WorkflowsView, diff: WorkflowsDiff | null): ShownGroups {
   const groups = groupByWorkflow(view);
   const present = new Set(view.types.map(({ key }) => key));

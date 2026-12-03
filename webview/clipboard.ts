@@ -1,5 +1,5 @@
-// Le presse-papiers des permissions, vu de la webview. L'extension le garde et le
-// partage entre les éditeurs : copier lui envoie la valeur, qui revient.
+// The permission clipboard, as seen by the webview. The extension keeps it and
+// shares it between editors: copying sends it the value, which comes back.
 
 import { createContext } from "react";
 import { copyState, pasteActions, type PermissionClipboard } from "../src/core/view/permissions";
@@ -19,21 +19,21 @@ export function copy(clipboard: PermissionClipboard | null): void {
 export function describeClipboard(clipboard: PermissionClipboard): string {
   switch (clipboard.kind) {
     case "state":
-      return `permissions de « ${clipboard.sourceId} »`;
+      return `permissions of “${clipboard.sourceId}”`;
     case "permission":
-      return `« ${clipboard.permission} » de « ${clipboard.sourceId} »`;
+      return `“${clipboard.permission}” of “${clipboard.sourceId}”`;
     case "role":
-      return `rôle « ${clipboard.role} » de « ${clipboard.sourceId} »`;
+      return `role “${clipboard.role}” of “${clipboard.sourceId}”`;
     case "cells":
-      return `plage de ${clipboard.values.length} × ${clipboard.values[0]!.length} cases`;
+      return `range of ${clipboard.values.length} × ${clipboard.values[0]!.length} cells`;
   }
 }
 
-/** Les états visés par une action sur `key` : toute la sélection multiple, s'il en fait partie. */
+/** The states targeted by an action on `key`: the whole multiple selection, if it is part of it. */
 export const targetsOf = (marked: readonly string[], key: string): string[] =>
   marked.includes(key) ? [...marked] : [key];
 
-/** Les permissions, dans le menu d'un état ou d'un en-tête de la matrice. */
+/** The permissions, in the menu of a state or of a matrix header. */
 export function permissionItems(
   view: WorkflowView,
   clipboard: PermissionClipboard | null,
@@ -42,9 +42,9 @@ export function permissionItems(
   showRoles: (stateKey: string) => void,
 ): MenuItem[] {
   return [
-    // Voir et copier ne modifient rien : ils restent possibles sur un XML invalide.
-    { label: "Voir les permissions par rôle", always: true, action: () => showRoles(source) },
-    { label: "Copier les permissions", always: true, action: () => copy(copyState(view, source)) },
+    // Viewing and copying modify nothing: they remain possible on invalid XML.
+    { label: "Show permissions by role", always: true, action: () => showRoles(source) },
+    { label: "Copy the permissions", always: true, action: () => copy(copyState(view, source)) },
     ...pasteActions(view, clipboard, targets).map(({ label, operation }) => ({
       label,
       action: () => sendOperation(operation),

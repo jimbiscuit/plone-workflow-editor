@@ -2,20 +2,20 @@ import { decodeAttribute, decodeText, normalizeLineEndings } from "./entities";
 import { XmlError, lineAt } from "./errors";
 import { type Attribute, type Range, type Token, tokenize } from "./tokenizer";
 
-/** Élément de l'arbre. Sans pointeur vers le parent : l'arbre reste sérialisable en JSON. */
+/** Tree element. No pointer to the parent: the tree stays JSON-serializable. */
 export interface Element {
   name: string;
   attrs: Attribute[];
   start: number;
   end: number;
   openTag: Range;
-  /** `null` pour une balise auto-fermante. */
+  /** `null` for a self-closing tag. */
   closeTag: Range | null;
   selfClosing: boolean;
-  /** Blancs en début de la ligne qui porte la balise ouvrante. */
+  /** Whitespace at the start of the line holding the opening tag. */
   lineIndent: string;
   children: Element[];
-  /** Textes et blocs CDATA directement contenus, délimiteurs CDATA compris. */
+  /** Texts and CDATA blocks directly contained, CDATA delimiters included. */
   textRanges: Range[];
 }
 
@@ -23,7 +23,7 @@ export interface XmlDocument {
   text: string;
   tokens: Token[];
   root: Element;
-  /** Fin de ligne de la première ligne, utilisée pour les insertions. */
+  /** Line ending of the first line, used for insertions. */
   eol: "\n" | "\r\n";
 }
 
@@ -57,7 +57,7 @@ export function parseXml(text: string): XmlDocument {
         if (parent) {
           parent.children.push(element);
         } else if (root) {
-          fail(token.start, `<${token.name}> : un document XML n'a qu'un seul élément racine.`);
+          fail(token.start, `<${token.name}>: an XML document has only one root element.`);
         } else {
           root = element;
         }
@@ -68,11 +68,11 @@ export function parseXml(text: string): XmlDocument {
       }
       case "endTag": {
         if (!parent) {
-          fail(token.start, `</${token.name}> ne ferme aucune balise.`);
+          fail(token.start, `</${token.name}> closes no tag.`);
         } else if (parent.name !== token.name) {
           fail(
             token.start,
-            `</${token.name}> inattendu : <${parent.name}> (ligne ${lineAt(text, parent.start)}) n'est pas fermé.`,
+            `Unexpected </${token.name}>: <${parent.name}> (line ${lineAt(text, parent.start)}) is not closed.`,
           );
         } else {
           parent.closeTag = { start: token.start, end: token.end };
@@ -87,20 +87,20 @@ export function parseXml(text: string): XmlDocument {
         if (parent) {
           parent.textRanges.push(range);
         } else if (token.type === "cdata" || /[^ \t\r\n]/.test(text.slice(token.start, token.end))) {
-          fail(token.start, "Texte en dehors de l'élément racine.");
+          fail(token.start, "Text outside the root element.");
         }
         break;
       }
       case "doctype":
         if (root) {
-          fail(token.start, "DOCTYPE après le début de l'élément racine.");
+          fail(token.start, "DOCTYPE after the start of the root element.");
         }
         break;
       case "pi":
         if (/^<\?xml[ \t\r\n?]/i.test(text.slice(token.start, token.start + 6))) {
           const first = tokens[0]!.type === "bom" ? 1 : 0;
           if (token.start !== first) {
-            fail(token.start, "La déclaration <?xml?> doit être au tout début du fichier.");
+            fail(token.start, "The <?xml?> declaration must be at the very start of the file.");
           }
         }
         break;
@@ -109,17 +109,17 @@ export function parseXml(text: string): XmlDocument {
 
   const unclosed = stack.at(-1);
   if (unclosed) {
-    fail(unclosed.start, `<${unclosed.name}> n'est pas fermé.`);
+    fail(unclosed.start, `<${unclosed.name}> is not closed.`);
   }
   if (!root) {
-    return fail(text.length, "Aucun élément racine.");
+    return fail(text.length, "No root element.");
   }
 
   const newline = text.indexOf("\n");
   return { text, tokens, root, eol: text[newline - 1] === "\r" ? "\r\n" : "\n" };
 }
 
-/** Début de la ligne qui contient `offset`, après l'éventuel BOM. */
+/** Start of the line containing `offset`, after the possible BOM. */
 export function lineStartOf(text: string, offset: number): number {
   const start = offset === 0 ? 0 : text.lastIndexOf("\n", offset - 1) + 1;
   return start === 0 && offset > 0 && text.charCodeAt(0) === 0xfeff ? 1 : start;
@@ -131,12 +131,12 @@ function indentOfLine(text: string, offset: number): string {
   return pattern.exec(text)![0];
 }
 
-/** Vrai si seuls des blancs précèdent `offset` sur sa ligne. */
+/** True if only whitespace precedes `offset` on its line. */
 export function startsItsLine(text: string, offset: number): boolean {
   return /^[ \t]*$/.test(text.slice(lineStartOf(text, offset), offset));
 }
 
-/** Tous les éléments, dans l'ordre du document. */
+/** All elements, in document order. */
 export function* walk(element: Element): Generator<Element> {
   yield element;
   for (const child of element.children) {
@@ -148,13 +148,13 @@ export function findAttribute(element: Element, name: string): Attribute | undef
   return element.attrs.find((attribute) => attribute.name === name);
 }
 
-/** Valeur décodée d'un attribut, ou `undefined` s'il est absent. */
+/** Decoded value of an attribute, or `undefined` if it is missing. */
 export function attributeValue(element: Element, name: string): string | undefined {
   const attribute = findAttribute(element, name);
   return attribute && decodeAttribute(attribute.rawValue);
 }
 
-/** Texte décodé directement contenu dans l'élément, blancs compris. */
+/** Decoded text directly contained in the element, whitespace included. */
 export function textContent(document: XmlDocument, element: Element): string {
   return element.textRanges
     .map(({ start, end }) => {
@@ -173,9 +173,9 @@ interface IndentStatistics {
 const statisticsCache = new WeakMap<XmlDocument, IndentStatistics>();
 
 /**
- * Écart d'indentation habituel entre `parentName` et un enfant `childName` dans
- * ce fichier. À défaut, celui des enfants de `parentName`, puis de tout le
- * fichier. Les vrais fichiers n'ont pas un pas unique.
+ * Usual indentation step between `parentName` and a `childName` child in this
+ * file. Failing that, that of the children of `parentName`, then of the whole
+ * file. Real files do not have a single step.
  */
 export function usualIndent(document: XmlDocument, parentName: string, childName: string): string {
   let statistics = statisticsCache.get(document);
@@ -214,7 +214,7 @@ function collectIndents(document: XmlDocument): IndentStatistics {
   return statistics;
 }
 
-/** Clés les plus fréquentes (plusieurs en cas d'égalité). */
+/** Most frequent keys (several in case of a tie). */
 export function mostFrequent(counts: Map<string, number>): string[] {
   const best = Math.max(0, ...counts.values());
   return [...counts].filter(([, total]) => total === best).map(([key]) => key);

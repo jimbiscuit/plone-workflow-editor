@@ -1,30 +1,30 @@
-// La recherche d'un état ou d'une transition, par-dessus le graphe.
+// Search for a state or a transition, on top of the graph.
 
 import { useContext, useEffect, useRef, useState } from "react";
 import { searchGraph } from "../src/core/view/graphSearch";
 import type { EntityRef, WorkflowView } from "../src/core/view/workflowView";
 import { TranslationsContext } from "./translations";
 
-const KIND_LABELS = { state: "État", transition: "Transition" } as const;
+const KIND_LABELS = { state: "State", transition: "Transition" } as const;
 
 interface Props {
   view: WorkflowView;
   onChoose: (ref: EntityRef) => void;
 }
 
-/** Ctrl+F y mène, les flèches parcourent les résultats, Entrée en montre un. */
+/** Ctrl+F leads there, the arrows browse the results, Enter shows one. */
 export function GraphSearch({ view, onChoose }: Props) {
-  // Chargées, elles sont cherchées même quand le graphe écrit les identifiants.
+  // When loaded, they are searched even when the graph writes ids.
   const translations = useContext(TranslationsContext);
   const [text, setText] = useState("");
-  /** Faux après un choix ou quand le champ perd le focus : le graphe se dégage. */
+  /** False after a choice or when the field loses focus: the graph is cleared. */
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
 
   const matches = searchGraph(view, translations, text);
-  // La liste a pu raccourcir depuis le dernier déplacement.
+  // The list may have become shorter since the last move.
   const current = Math.min(active, matches.length - 1);
   const shown = open && text.trim() !== "";
 
@@ -35,7 +35,7 @@ export function GraphSearch({ view, onChoose }: Props) {
         (event.ctrlKey || event.metaKey) &&
         !event.altKey &&
         !event.shiftKey &&
-        // Le graphe masqué reste monté : le raccourci ne vaut que sur son onglet.
+        // The hidden graph stays mounted: the shortcut only applies on its tab.
         !input.current?.closest("[inert]")
       ) {
         event.preventDefault();
@@ -63,11 +63,11 @@ export function GraphSearch({ view, onChoose }: Props) {
         ref={input}
         type="search"
         role="combobox"
-        aria-label="Rechercher un état ou une transition"
+        aria-label="Search for a state or a transition"
         aria-expanded={shown}
         aria-controls="graph-search-results"
         aria-activedescendant={shown && current >= 0 ? `graph-search-${current}` : undefined}
-        placeholder="Rechercher (Ctrl+F)"
+        placeholder="Search (Ctrl+F)"
         spellCheck={false}
         value={text}
         onChange={(event) => {
@@ -82,7 +82,7 @@ export function GraphSearch({ view, onChoose }: Props) {
             return;
           }
           if (event.key === "Escape") {
-            // Vide d'abord le champ, puis le quitte.
+            // First clears the field, then leaves it.
             event.preventDefault();
             if (text) {
               setText("");
@@ -106,17 +106,17 @@ export function GraphSearch({ view, onChoose }: Props) {
       {shown &&
         (matches.length === 0 ? (
           <p className="graph-search-empty" role="status">
-            Aucun résultat.
+            No results.
           </p>
         ) : (
-          <ul ref={list} id="graph-search-results" role="listbox" aria-label="Résultats">
+          <ul ref={list} id="graph-search-results" role="listbox" aria-label="Results">
             {matches.map(({ ref, id, title, translation }, index) => (
               <li
                 key={`${ref.kind}:${ref.key}`}
                 id={`graph-search-${index}`}
                 role="option"
                 aria-selected={index === current}
-                // Le champ garde le focus, sinon la liste se fermerait avant le clic.
+                // The field keeps the focus, otherwise the list would close before the click.
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
                   setActive(index);

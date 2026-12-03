@@ -9,33 +9,33 @@ const viewOf = (text: string) => {
   return buildWorkflowsView(document, buildWorkflowTool(document));
 };
 
-describe("fichier réel : workflows.xml", () => {
+describe("real file: workflows.xml", () => {
   const document = load("real/workflows.xml");
   const tool = buildWorkflowTool(document);
   const view = buildWorkflowsView(document, tool);
   const chainOf = (typeId: string) => view.types.find((type) => type.typeId === typeId)?.workflows;
 
-  it("lit tous les types et toutes les déclarations, dans l'ordre", () => {
+  it("reads all types and all declarations, in order", () => {
     expect(view.types).toHaveLength(findAll(document.root, "type").length);
     expect(view.declared).toHaveLength(findAll(document.root, "object").length - 1);
     expect(view.types.slice(0, 2).map(({ typeId }) => typeId)).toEqual(["BuildLicence", "CODT_BuildLicence"]);
-    // Les déclarations des sections `##code-section` comptent comme les autres.
+    // Declarations in `##code-section` sections count like the others.
     expect(view.declared).toContain("cu2_workflow");
   });
 
-  it("ne perd aucun <bound-workflow>", () => {
+  it("loses no <bound-workflow>", () => {
     const written = [...walk(document.root)].filter(({ name }) => name === "bound-workflow");
     expect(view.types.flatMap(({ workflows }) => workflows)).toHaveLength(written.length);
     expect(tool.raw).toEqual([]);
   });
 
-  it("lit les chaînes, sans <default> ni doublon", () => {
+  it("reads the chains, without <default> or duplicates", () => {
     expect(chainOf("CODT_Article127")).toEqual(["article127_workflow"]);
     expect(view.defaultChain).toBeNull();
     expect(view.types.every(({ duplicate, attributes }) => !duplicate && attributes.length === 0)).toBe(true);
   });
 
-  it("cite un workflow lié sans être déclaré", () => {
+  it("mentions a workflow bound without being declared", () => {
     expect(view.declared).not.toContain("activation_workflow");
     const cited = citedWorkflows(view);
     expect(cited).toContain("activation_workflow");
@@ -43,7 +43,7 @@ describe("fichier réel : workflows.xml", () => {
   });
 });
 
-describe("cas écrits à la main", () => {
+describe("handwritten cases", () => {
   const view = viewOf(`<object name="portal_workflow">
  <object name="a" meta_type="Workflow"/>
  <bindings>
@@ -61,11 +61,11 @@ describe("cas écrits à la main", () => {
  <bindings><type type_id="Ignoré"/></bindings>
 </object>`);
 
-  it("lit <default> et garde les attributs inconnus tels qu'écrits", () => {
+  it("reads <default> and keeps unknown attributes as written", () => {
     expect(view.defaultChain).toEqual({ workflows: ["a"], attributes: ["default_chain='x'"] });
   });
 
-  it("lit une chaîne multiple, vide, et marque tous les doublons", () => {
+  it("reads a multiple or empty chain, and marks all duplicates", () => {
     expect(view.types).toEqual([
       { key: "News Item", typeId: "News Item", duplicate: false, workflows: ["a", "b&c"], attributes: [] },
       { key: "Vide", typeId: "Vide", duplicate: true, workflows: [], attributes: [] },
@@ -73,31 +73,31 @@ describe("cas écrits à la main", () => {
     ]);
   });
 
-  it("garde les éléments non gérés, dont un second <bindings>", () => {
+  it("keeps unmanaged elements, including a second <bindings>", () => {
     const tool = buildWorkflowTool(parseXml('<object><bindings><x/><type type_id="t"/></bindings><bindings/></object>'));
     expect(tool.raw.map(({ name }) => name)).toEqual(["bindings", "x"]);
     expect(tool.types).toHaveLength(1);
   });
 
-  it("accepte un fichier sans <bindings>", () => {
+  it("accepts a file without <bindings>", () => {
     expect(viewOf('<object name="portal_workflow"/>')).toEqual({ declared: [], defaultChain: null, types: [] });
   });
 
-  it("refuse un autre élément racine", () => {
+  it("refuses another root element", () => {
     expect(() => viewOf("<?xml version='1.0'?>\n<workflows/>")).toThrowError(
-      expect.objectContaining({ line: 2, message: "L'élément racine est <workflows>, <object> attendu." }),
+      expect.objectContaining({ line: 2, message: "The root element is <workflows>, expected <object>." }),
     );
   });
 });
 
-describe("classement par workflow", () => {
+describe("sorting by workflow", () => {
   const document = load("real/workflows.xml");
   const view = buildWorkflowsView(document, buildWorkflowTool(document));
   const groups = groupByWorkflow(view);
   const typesOf = (id: string) =>
     groups.workflows.find(({ workflowId }) => workflowId === id)?.types.map(({ typeId }) => typeId);
 
-  it("place chacun des types une seule fois, dans l'ordre du fichier", () => {
+  it("places each of the types only once, in file order", () => {
     const placed = groups.workflows.flatMap(({ types }) => types.map(({ key }) => key));
     expect([...placed].sort()).toEqual(view.types.map(({ key }) => key).sort());
     expect(groups.unbound).toEqual([]);
@@ -109,14 +109,14 @@ describe("classement par workflow", () => {
     ]);
   });
 
-  it("donne un bloc à chaque workflow, déclaré ou lié, par ordre alphabétique", () => {
+  it("gives a block to each workflow, declared or bound, in alphabetical order", () => {
     const ids = groups.workflows.map(({ workflowId }) => workflowId);
     expect(ids).toEqual([...ids].sort((a, b) => a.localeCompare(b)));
     expect(new Set(ids)).toEqual(new Set(citedWorkflows(view)));
     expect(groups.workflows.find(({ workflowId }) => workflowId === "activation_workflow")?.declared).toBe(false);
   });
 
-  it("met à part les types sans workflow ou à plusieurs, et garde un bloc vide", () => {
+  it("sets apart the types without a workflow or with several, and keeps an empty block", () => {
     const special = groupByWorkflow(
       viewOf(`<object>
  <object name="vide" meta_type="Workflow"/>
@@ -139,7 +139,7 @@ describe("classement par workflow", () => {
     expect(special.defaultWorkflow).toBe("d");
   });
 
-  it("n'a pas de workflow par défaut si <default> en a plusieurs ou aucun", () => {
+  it("has no default workflow if <default> has several or none", () => {
     expect(groups.defaultWorkflow).toBeNull();
     expect(groupByWorkflow(viewOf("<object><bindings><default/></bindings></object>")).defaultWorkflow).toBeNull();
   });

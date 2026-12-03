@@ -7,11 +7,11 @@ import type { ExtensionApi } from "../../src/extension/extension";
 import { revealInXml } from "../../src/extension/revealInXml";
 import type { RenderedEvent } from "../../src/extension/webviewHtml";
 
-/** Compilé dans dist/test/. */
+/** Compiled into dist/test/. */
 const FIXTURE = resolve(__dirname, "..", "..", "test/fixtures/real/article127_workflow/definition.xml");
 const TIMEOUT_MS = 30_000;
 
-/** Le graphe d'un vrai workflow s'affiche et suit les changements du XML. */
+/** The graph of a real workflow is displayed and follows XML changes. */
 export async function checkGraph(api: ExtensionApi, directory: string): Promise<void> {
   const original = await readFile(FIXTURE);
   const file = join(directory, "profiles/default/workflows/article127_workflow/definition.xml");
@@ -19,20 +19,20 @@ export async function checkGraph(api: ExtensionApi, directory: string): Promise<
   await writeFile(file, original);
   const uri = vscode.Uri.file(file);
 
-  // 13 états et 2 nœuds fantômes. Cela prouve qu'ELK tourne sous la CSP de la webview.
+  // 13 states and 2 ghost nodes. This proves ELK runs under the webview CSP.
   await expectRender(api, uri, 15, 34, () =>
     vscode.commands.executeCommand("vscode.openWith", uri, DEFINITION_VIEW_TYPE),
   );
   const document = await vscode.workspace.openTextDocument(uri);
-  assert.equal(document.isDirty, false, "document marqué comme modifié");
+  assert.equal(document.isDirty, false, "document marked as modified");
   assert.deepEqual(await readFile(file), original);
-  console.log("ok - le graphe d'article127 s'affiche (15 nœuds, 34 flèches) sans modifier le fichier");
+  console.log("ok - the article127 graph is displayed (15 nodes, 34 arrows) without modifying the file");
 
   const exit = '<exit-transition transition_id="resume"/>';
   const at = () => document.positionAt(document.getText().indexOf(exit));
   const removed = new vscode.Range(at(), at().translate(0, exit.length));
   await expectRender(api, uri, 15, 33, () => replace(uri, removed, ""));
-  console.log("ok - le graphe suit une modification du XML");
+  console.log("ok - the graph follows an XML modification");
 
   const end = () => document.positionAt(document.getText().lastIndexOf("</dc-workflow>"));
   const renders: RenderedEvent[] = [];
@@ -40,22 +40,22 @@ export async function checkGraph(api: ExtensionApi, directory: string): Promise<
   await replace(uri, new vscode.Range(end(), end()), '<state state_id="incomplet">\n');
   await new Promise((done) => setTimeout(done, 1500));
   subscription.dispose();
-  assert.deepEqual(renders, [], "un XML invalide ne doit pas remplacer le graphe");
+  assert.deepEqual(renders, [], "invalid XML must not replace the graph");
 
   await expectRender(api, uri, 16, 33, () => {
     const position = end();
     return replace(uri, new vscode.Range(position, position), "</state>\n");
   });
-  console.log("ok - après un XML invalide, le graphe se resynchronise");
+  console.log("ok - after invalid XML, the graph resynchronizes");
 
-  // Masquée puis réaffichée, la webview est recréée : elle doit retrouver le dernier graphe valide.
+  // Hidden then shown again, the webview is recreated: it must get the last valid graph back.
   await replace(uri, new vscode.Range(end(), end()), "<cassé>");
   await new Promise((done) => setTimeout(done, 600));
   await vscode.commands.executeCommand("vscode.open", vscode.Uri.file(FIXTURE), { preview: false });
   await expectRender(api, uri, 16, 33, () =>
     vscode.commands.executeCommand("vscode.openWith", uri, DEFINITION_VIEW_TYPE),
   );
-  console.log("ok - une webview recréée sur un XML invalide garde le dernier graphe valide");
+  console.log("ok - a webview recreated on invalid XML keeps the last valid graph");
 
   await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
   await vscode.commands.executeCommand("workbench.action.closeAllEditors");
@@ -64,21 +64,21 @@ export async function checkGraph(api: ExtensionApi, directory: string): Promise<
   const reverted = await vscode.workspace.openTextDocument(uri);
   await revealInXml(reverted, { kind: "state", key: "accepted" });
   const editor = vscode.window.activeTextEditor;
-  assert.ok(editor && editor.document === reverted, "éditeur de texte attendu");
+  assert.ok(editor && editor.document === reverted, "text editor expected");
   const selected = reverted.getText(editor.selection);
   assert.match(selected, /^<state state_id="accepted"[\s\S]*<\/state>$/);
   assert.equal(selected.match(/<state /g)!.length, 1);
-  console.log("ok - « Voir dans le XML » sélectionne l'élément");
+  console.log("ok - “Show in the XML” selects the element");
 
   const broken = reverted.positionAt(reverted.getText().indexOf('<state state_id="accepted"'));
   await replace(uri, new vscode.Range(broken, broken), "<cassé>");
   await revealInXml(reverted, { kind: "workflow" });
   const { selection } = vscode.window.activeTextEditor!;
-  assert.ok(!selection.isEmpty, "la ligne en erreur doit être sélectionnée");
+  assert.ok(!selection.isEmpty, "the line in error must be selected");
   assert.equal(selection.start.character, 0);
   assert.equal(selection.start.line, selection.end.line);
   await vscode.commands.executeCommand("workbench.action.files.revert");
-  console.log("ok - sur un XML invalide, la ligne en erreur est sélectionnée");
+  console.log("ok - on invalid XML, the line in error is selected");
   await vscode.commands.executeCommand("workbench.action.closeAllEditors");
 }
 
@@ -88,7 +88,7 @@ async function replace(uri: vscode.Uri, range: vscode.Range, text: string): Prom
   assert.ok(await vscode.workspace.applyEdit(edit));
 }
 
-/** Attend que la webview annonce un graphe de cette taille. */
+/** Waits for the webview to announce a graph of this size. */
 async function expectRender(
   api: ExtensionApi,
   uri: vscode.Uri,
@@ -101,7 +101,7 @@ async function expectRender(
   const seen: string[] = [];
   const rendered = new Promise<void>((done, fail) => {
     timer = setTimeout(
-      () => fail(new Error(`graphe ${nodes}/${edges} attendu, reçu : ${seen.join(", ") || "rien"}`)),
+      () => fail(new Error(`graph ${nodes}/${edges} expected, received: ${seen.join(", ") || "nothing"}`)),
       TIMEOUT_MS,
     );
     subscription = api.onDidRender((event) => {

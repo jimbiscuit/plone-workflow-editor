@@ -5,39 +5,39 @@ import { uniqueKeys } from "./keys";
 export interface ChainView {
   workflows: string[];
   /**
-   * Attributs qui ne sont pas interprétés (`remove`, `default_chain`…), tels
-   * qu'écrits. Le workflow ne se change alors que dans le XML.
+   * Attributes that are not interpreted (`remove`, `default_chain`…), as written.
+   * The workflow can then only be changed in the XML.
    */
   attributes: string[];
 }
 
 export interface TypeView extends ChainView {
-  /** `type_id`, puis `type_id#2`… pour les suivants. */
+  /** `type_id`, then `type_id#2`… for the following ones. */
   key: string;
   typeId: string;
-  /** Un autre `<type>` a le même `type_id` : tous sont marqués. */
+  /** Another `<type>` has the same `type_id`: all of them are marked. */
   duplicate: boolean;
 }
 
 export interface WorkflowsView {
-  /** Les `<object>` déclarés en tête du fichier, dans leur ordre. */
+  /** The `<object>` elements declared at the top of the file, in their order. */
   declared: string[];
-  /** `null` sans `<default>`. */
+  /** `null` without `<default>`. */
   defaultChain: ChainView | null;
   types: TypeView[];
 }
 
-/** Clés des types, dans l'ordre du fichier. */
+/** Type keys, in file order. */
 export const typeKeys = (tool: WorkflowTool): string[] => uniqueKeys(tool.types.map(({ typeId }) => typeId));
 
-/** Les attributs d'un `<type>` ou d'un `<default>` dont l'effet n'est pas connu. */
+/** The attributes of a `<type>` or of a `<default>` whose effect is unknown. */
 export function extraAttributes(document: XmlDocument, chain: Chain): string[] {
   return chain.source.attrs
     .filter(({ name }) => !(chain.source.name === "type" && name === "type_id"))
     .map(({ range }) => document.text.slice(range.start, range.end));
 }
 
-/** Ce que la webview affiche, sans les `source` du modèle. */
+/** What the webview displays, without the model's `source` fields. */
 export function buildWorkflowsView(document: XmlDocument, tool: WorkflowTool): WorkflowsView {
   const chainView = (chain: Chain): ChainView => ({
     workflows: chain.workflows.map(({ workflowId }) => workflowId),
@@ -60,7 +60,7 @@ export function buildWorkflowsView(document: XmlDocument, tool: WorkflowTool): W
   };
 }
 
-/** Les identifiants de workflow que le fichier cite, déclarés puis liés, chacun une fois. */
+/** The workflow ids the file refers to, declared then bound, each one once. */
 export function citedWorkflows(view: WorkflowsView): string[] {
   const chains = [...(view.defaultChain ? [view.defaultChain] : []), ...view.types];
   return [...new Set([...view.declared, ...chains.flatMap(({ workflows }) => workflows)])].filter(Boolean);
@@ -69,26 +69,26 @@ export function citedWorkflows(view: WorkflowsView): string[] {
 export interface WorkflowGroup {
   workflowId: string;
   declared: boolean;
-  /** Dans l'ordre du fichier. */
+  /** In file order. */
   types: TypeView[];
 }
 
-/** Les types classés par workflow. Le fichier, lui, garde son ordre. */
+/** The types sorted by workflow. The file itself keeps its order. */
 export interface WorkflowGroups {
-  /** Un par workflow cité, même sans type, par ordre alphabétique. */
+  /** One per referenced workflow, even without a type, in alphabetical order. */
   workflows: WorkflowGroup[];
-  /** Les types sans `<bound-workflow>`. */
+  /** The types without `<bound-workflow>`. */
   unbound: TypeView[];
-  /** Les types qui en ont plusieurs, alors qu'un `portal_type` n'a qu'un workflow. */
+  /** The types that have several, whereas a `portal_type` has only one workflow. */
   several: TypeView[];
-  /** Le workflow de `<default>`, quand il en désigne un seul. */
+  /** The workflow of `<default>`, when it designates exactly one. */
   defaultWorkflow: string | null;
 }
 
 export function groupByWorkflow(view: WorkflowsView): WorkflowGroups {
   const single = view.types.filter(({ workflows }) => workflows.length === 1);
   const ids = new Set([...citedWorkflows(view), ...single.map(({ workflows }) => workflows[0]!)]);
-  // Un workflow cité par les seuls types à plusieurs workflows a aussi son bloc.
+  // A workflow referenced only by types with several workflows also has its block.
   return {
     workflows: [...ids]
       .sort((a, b) => a.localeCompare(b))

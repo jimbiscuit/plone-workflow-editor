@@ -25,19 +25,19 @@ import { type EditorHost, setupWebview } from "./webviewHtml";
 
 const DEBOUNCE_MS = 150;
 
-/** Lève une `XmlError` si le texte est invalide. */
+/** Throws an `XmlError` if the text is invalid. */
 function read(text: string): ToolSide {
   const document = parseXml(text);
   const tool = buildWorkflowTool(document);
   return { document, tool, view: buildWorkflowsView(document, tool) };
 }
 
-/** Éditeur de `workflows.xml` (types de contenu ↔ workflows). */
+/** Editor of `workflows.xml` (content types ↔ workflows). */
 export class WorkflowsEditorProvider implements vscode.CustomTextEditorProvider {
   private readonly acceptedLineEndings = new Set<string>();
-  /** Les éditeurs ouverts, par URI. */
+  /** The open editors, by URI. */
   private readonly sessions = new Map<string, { session: Session; panel: vscode.WebviewPanel }>();
-  /** Les workflows à montrer dans un fichier dont l'éditeur n'est pas encore ouvert. */
+  /** The workflows to show in a file whose editor is not open yet. */
   private readonly requests = new Map<string, string>();
 
   constructor(
@@ -69,40 +69,40 @@ export class WorkflowsEditorProvider implements vscode.CustomTextEditorProvider 
     });
   }
 
-  /** Ouvre `workflows.xml` et amène à l'écran le bloc du workflow dont `folder` est le dossier. */
+  /** Opens `workflows.xml` and brings on screen the block of the workflow whose folder is `folder`. */
   async show(uri: vscode.Uri, folder: string): Promise<void> {
     const key = uri.toString();
     const open = this.sessions.get(key);
-    // Avant l'ouverture : une webview recréée peut envoyer `ready` pendant celle-ci.
+    // Before opening: a recreated webview may send `ready` during it.
     if (open) {
       open.session.want(folder);
     } else {
       this.requests.set(key, folder);
     }
-    // Un éditeur déjà visible reste dans sa colonne.
+    // An already visible editor stays in its column.
     const column = open?.panel.visible ? open.panel.viewColumn : undefined;
     await vscode.commands.executeCommand("vscode.openWith", uri, WORKFLOWS_VIEW_TYPE, column);
     await open?.session.showWanted();
   }
 }
 
-/** Tient une webview à jour avec son document. */
+/** Keeps a webview up to date with its document. */
 class Session {
-  /** Dernier XML valide : sa vue est renvoyée à une webview recréée. */
+  /** Last valid XML: its view is sent back to a recreated webview. */
   private lastModel: ToolSide | undefined;
   private readonly changes = new ChangeFeed<ToolSide, WorkflowsDiff>(read, diffWorkflowsTool);
   private timer: NodeJS.Timeout | undefined;
   private definitionsTimer: NodeJS.Timeout | undefined;
-  /** La recherche des `definition.xml` peut être longue : elle n'est pas refaite à chaque frappe. */
+  /** Searching for `definition.xml` files can be long: it is not redone at each keystroke. */
   private definitions: Promise<Definitions> | undefined;
-  /** Les éditions passent une à une : chacune part du texte laissé par la précédente. */
+  /** Edits go one at a time: each one starts from the text left by the previous one. */
   private operations: Promise<unknown> = Promise.resolve();
-  /** La forme des `<type>` modifiés, pour qu'un aller-retour ne laisse aucun diff. */
+  /** The shape of modified `<type>` elements, so that a round trip leaves no diff. */
   private readonly shapes = new Map<string, string>();
   private readonly subscriptions: vscode.Disposable[];
-  /** La webview a sa vue et n'a pas été masquée depuis : un message l'atteint. */
+  /** The webview has its view and has not been hidden since: a message reaches it. */
   private live = false;
-  /** Le dossier du workflow à montrer dès que possible. */
+  /** The folder of the workflow to show as soon as possible. */
   private wanted: string | undefined;
 
   constructor(
@@ -122,7 +122,7 @@ class Session {
           this.timer = setTimeout(() => void this.update(), DEBOUNCE_MS);
         }
       }),
-      // Le profil est surveillé même hors du dossier ouvert.
+      // The profile is watched even outside the open folder.
       ...this.watch(new vscode.RelativePattern(vscode.Uri.joinPath(document.uri, ".."), "workflows/*/definition.xml")),
       ...this.watch("**/workflows/*/definition.xml"),
     ];
@@ -131,7 +131,7 @@ class Session {
   async handle(message: WebviewToExtension): Promise<void> {
     switch (message.type) {
       case "ready":
-        // Une webview masquée puis recréée : la surveillance a pu manquer un changement.
+        // A hidden then recreated webview: the watching may have missed a change.
         this.definitions = undefined;
         this.changes.reset();
         await this.update({ resend: true });
@@ -151,7 +151,7 @@ class Session {
         await this.reveal(message.target);
         break;
       case "revealInXml":
-        // Le bandeau « XML invalide » : la ligne en erreur.
+        // The “Invalid XML” banner: the line in error.
         await this.reveal();
         break;
       case "rendered":
@@ -164,7 +164,7 @@ class Session {
     if (visible) {
       void this.baseline.refresh();
     } else {
-      // La webview est détruite : elle renverra `ready`.
+      // The webview is destroyed: it will send `ready` again.
       this.live = false;
     }
   }
@@ -173,21 +173,21 @@ class Session {
     this.wanted = folder;
   }
 
-  /** Sans effet tant que la webview ne peut pas recevoir : `ready` y reviendra. */
+  /** No effect while the webview cannot receive: `ready` will come back to it. */
   async showWanted(): Promise<void> {
     const folder = this.wanted;
     if (!this.live || folder === undefined) {
       return;
     }
     this.wanted = undefined;
-    // Sans aucune vue, le XML n'a jamais été lisible : le bandeau le dit déjà.
+    // Without any view, the XML has never been readable: the banner already says so.
     if (!this.lastModel) {
       return;
     }
     const cited = citedWorkflows(this.lastModel.view);
     const workflowId = cited.find((id) => id === folder) ?? cited.find((id) => folderName(id) === folder);
     if (workflowId === undefined) {
-      vscodePrompts.info(`« ${folder} » n'est cité nulle part dans workflows.xml.`);
+      vscodePrompts.info(`“${folder}” is not referenced anywhere in workflows.xml.`);
       return;
     }
     await this.post({ type: "showWorkflow", workflowId });
@@ -236,7 +236,7 @@ class Session {
       definitions: () => this.findDefinitions(),
     });
     if (created !== undefined) {
-      // Sans attendre la surveillance : le nouveau fichier doit être connu.
+      // Without waiting for the watcher: the new file must be known.
       this.definitions = undefined;
     }
     clearTimeout(this.timer);
@@ -246,7 +246,7 @@ class Session {
     }
   }
 
-  /** `resend` : la webview vient d'être (re)créée et n'a plus de vue. */
+  /** `resend`: the webview has just been (re)created and no longer has a view. */
   private async update({ resend = false } = {}): Promise<void> {
     let model: ToolSide;
     try {
@@ -268,7 +268,7 @@ class Session {
   private async sendModel({ view }: ToolSide): Promise<void> {
     await this.post({ type: "workflowsModel", view });
     await this.sendChanges();
-    // Sans attendre : la vue s'affiche avant la fin de la recherche.
+    // Without waiting: the view is displayed before the search ends.
     void this.sendDefinitions();
   }
 
@@ -283,7 +283,7 @@ class Session {
     if (!this.definitions) {
       const search = findDefinitions(this.document.uri, this.search);
       this.definitions = search;
-      // Une recherche en échec ne doit pas rester en mémoire.
+      // A failed search must not stay in memory.
       search.catch(() => {
         if (this.definitions === search) {
           this.definitions = undefined;
@@ -302,7 +302,7 @@ class Session {
       console.error(error);
       return;
     }
-    // Une recherche plus récente est en cours : elle enverra son propre résultat.
+    // A more recent search is in progress: it will send its own result.
     if (this.definitions !== search || !this.lastModel) {
       return;
     }

@@ -1,18 +1,18 @@
 # Plone Workflow Editor
 
-Extension VS Code qui affiche un workflow Plone (DCWorkflow) sous forme de graphe éditable. Chaque modification ne change que les lignes concernées du XML : le fichier n'est jamais re-sérialisé.
+VS Code extension that displays a Plone workflow (DCWorkflow) as an editable graph. Each change only touches the relevant lines of the XML: the file is never re-serialized.
 
-## Ce qu'elle fait
+## What it does
 
-- **`workflows/<id>/definition.xml`** : graphe des états et des transitions, avec recherche et réorganisation, édition dans des panneaux, matrice filtrable états × permissions avec copier-coller, grille des rôles d'un état, tableau des erreurs, chemins entre deux états, traductions PO et marques des différences avec le dernier commit.
-- **`workflows.xml`** : quel workflow est lié à quel type de contenu, et création d'un workflow.
-- **Validation** : onglet Problèmes de VS Code, soulignement dans le XML, corrections rapides et alertes sur le graphe, pour chaque `definition.xml` ouvert.
+- **`workflows/<id>/definition.xml`**: graph of states and transitions, with search and rearrangement, editing in panels, a filterable states × permissions matrix with copy-paste, a role grid for a state, a problems table, paths between two states, PO translations and marks showing the differences with the last commit.
+- **`workflows.xml`**: which workflow is bound to which content type, and creation of a workflow.
+- **Validation**: VS Code Problems tab, underlining in the XML, quick fixes and alerts on the graph, for each open `definition.xml`.
 
-L'éditeur de texte reste l'éditeur par défaut. Pour ouvrir le graphe, utiliser « Ouvrir dans l'éditeur de workflow » dans le titre de l'éditeur XML.
+The text editor remains the default editor. To open the graph, use “Open in Workflow Editor” in the title bar of the XML editor.
 
-L'extension ne sauvegarde jamais un fichier ouvert, et chaque action s'annule d'un seul coup. Seule la création d'un workflow écrit directement un nouveau `definition.xml` sur le disque.
+The extension never saves an open file, and each action is undone in one go. Only the creation of a workflow writes a new `definition.xml` directly to disk.
 
-Il lui faut VS Code 1.100 ou plus récent, et un dossier approuvé (elle lance `git`).
+It requires VS Code 1.100 or later, and a trusted folder (it runs `git`).
 
 ## Installation
 
@@ -22,28 +22,28 @@ pnpm run package
 code --install-extension plone-workflow-editor-0.0.1.vsix
 ```
 
-## Développement
+## Development
 
-| Commande | Rôle |
+| Command | Purpose |
 | --- | --- |
-| `pnpm run build` | construit l'extension (esbuild) et la webview (Vite) |
-| `pnpm run watch` | reconstruit à chaque modification |
-| `pnpm run typecheck` | vérifie les types (esbuild ne le fait pas) |
-| `pnpm test` | tests unitaires (vitest) |
-| `pnpm run test:integration` | tests dans un vrai VS Code ; `VSCODE_TEST_VERSION` choisit la version |
+| `pnpm run build` | builds the extension (esbuild) and the webview (Vite) |
+| `pnpm run watch` | rebuilds on each change |
+| `pnpm run typecheck` | checks types (esbuild does not) |
+| `pnpm test` | unit tests (vitest) |
+| `pnpm run test:integration` | tests in a real VS Code; `VSCODE_TEST_VERSION` chooses the version |
 
-Dans VS Code, F5 lance « Lancer l'extension ».
+In VS Code, F5 runs “Run Extension”.
 
-- `src/core/` : TypeScript pur, sans dépendance à `vscode` (parseur sans perte, modèle, éditions, validation).
-- `src/extension/` : les éditeurs personnalisés et les échanges avec VS Code.
-- `webview/` : l'interface en React.
-- `test/fixtures/real/` : de vrais fichiers, comparés octet par octet. `.gitattributes` interdit à git de convertir leurs fins de ligne.
+- `src/core/`: pure TypeScript, with no dependency on `vscode` (lossless parser, model, edits, validation).
+- `src/extension/`: the custom editors and the exchanges with VS Code.
+- `webview/`: the React interface.
+- `test/fixtures/real/`: real files, compared byte by byte. `.gitattributes` forbids git from converting their line endings.
 
-## Réglages
+## Settings
 
-- `ploneWorkflow.layout.mode` : où sont mémorisées les positions des états. `workspaceState` (défaut), `auto` (disposition recalculée à chaque ouverture) ou `file` (`definition.layout.json` à côté du XML).
-- `ploneWorkflow.validation.rules` : sévérité de chaque règle (`error`, `warning`, `info` ou `off`). La liste des règles est proposée par VS Code.
+- `ploneWorkflow.layout.mode`: where state positions are stored. `workspaceState` (default), `auto` (layout recomputed at each opening) or `file` (`definition.layout.json` next to the XML).
+- `ploneWorkflow.validation.rules`: severity of each rule (`error`, `warning`, `info` or `off`). VS Code suggests the list of rules.
 
 ## Documentation
 
-[`docs/plan.md`](docs/plan.md) décrit l'architecture, les choix de comportement et les **limites connues**.
+[`docs/plan.md`](docs/plan.md) describes the architecture, the behavior choices and the **known limitations**.

@@ -2,9 +2,8 @@ import * as vscode from "vscode";
 import type { PermissionClipboard } from "../core/view/permissions";
 
 /**
- * Le presse-papiers des permissions, commun aux éditeurs de workflow ouverts :
- * on copie dans un fichier et on colle dans un autre. Il disparaît avec la
- * fenêtre de VS Code.
+ * The permission clipboard, common to the open workflow editors: you copy in one
+ * file and paste into another. It disappears with the VS Code window.
  */
 export class PermissionClipboardStore {
   private value: PermissionClipboard | null = null;

@@ -1,4 +1,4 @@
-// Version « bundled » : sans web worker, que la CSP de la webview interdirait.
+// “Bundled” version: without a web worker, which the webview CSP would forbid.
 import ELK from "elkjs/lib/elk.bundled.js";
 import type { Positions } from "../src/core/layout/positions";
 import type { WorkflowView } from "../src/core/view/workflowView";
@@ -9,15 +9,15 @@ const elk = new ELK();
 const OPTIONS = {
   "elk.algorithm": "layered",
   "elk.direction": "DOWN",
-  // L'écart laisse leur place aux étiquettes des flèches.
+  // The spacing leaves room for the arrow labels.
   "elk.spacing.nodeNode": "140",
   "elk.layered.spacing.nodeNodeBetweenLayers": "150",
-  // Les workflows sont pleins de cycles : un parcours en profondeur depuis le
-  // premier nœud (l'état initial) garde un sens de lecture de haut en bas.
+  // Workflows are full of cycles: a depth-first traversal from the first node (the
+  // initial state) keeps a top-to-bottom reading direction.
   "elk.layered.cycleBreaking.strategy": "DEPTH_FIRST",
 };
 
-/** Disposition automatique de tous les nœuds du graphe. */
+/** Automatic layout of all the nodes of the graph. */
 export async function layoutWithElk(view: WorkflowView): Promise<Positions> {
   const keys = [...view.states, ...view.ghosts].map(({ key }) => key);
   const initial = view.initialStateKey;

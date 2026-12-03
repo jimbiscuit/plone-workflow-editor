@@ -1,7 +1,7 @@
 {
   "name": "plone-workflow-editor",
   "displayName": "Plone Workflow Editor",
-  "description": "Éditeur nodal des workflows Plone (DCWorkflow) qui préserve le format du XML.",
+  "description": "Node editor for Plone workflows (DCWorkflow) that preserves the XML format.",
   "version": "0.0.1",
   "publisher": "plone-tools",
   "private": true,
@@ -16,7 +16,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false,
-      "description": "L'extension lance git pour comparer les fichiers au dernier commit."
+      "description": "The extension runs git to compare files with the last commit."
     }
   },
   "activationEvents": [
@@ -34,20 +34,20 @@
             "file"
           ],
           "enumDescriptions": [
-            "Les positions sont mémorisées dans le stockage local de VS Code.",
-            "Disposition automatique à chaque ouverture. Les déplacements ne sont pas mémorisés.",
-            "Les positions sont écrites dans un definition.layout.json à côté du XML, au premier déplacement."
+            "Positions are stored in VS Code local storage.",
+            "Automatic layout at each opening. Moves are not stored.",
+            "Positions are written to a definition.layout.json next to the XML, at the first move."
           ],
           "default": "workspaceState",
           "scope": "resource",
-          "description": "Position des nœuds dans l'éditeur de workflow."
+          "description": "Node positions in the workflow editor."
         },
         "ploneWorkflow.validation.rules": {
           "type": "object",
           "scope": "resource",
           "default": {},
           "additionalProperties": false,
-          "markdownDescription": "Sévérité de chaque règle de validation des `definition.xml`. `off` désactive la règle ; une règle absente garde sa sévérité par défaut.",
+          "markdownDescription": "Severity of each `definition.xml` validation rule. `off` disables the rule; a missing rule keeps its default severity.",
           "properties": {
             "unknown-transition": {
               "type": "string",
@@ -58,7 +58,7 @@
                 "off"
               ],
               "default": "error",
-              "description": "Un <exit-transition> référence une transition inexistante."
+              "description": "An <exit-transition> references a missing transition."
             },
             "unknown-state": {
               "type": "string",
@@ -69,7 +69,7 @@
                 "off"
               ],
               "default": "error",
-              "description": "new_state ou initial_state désigne un état inexistant."
+              "description": "new_state or initial_state designates a missing state."
             },
             "undeclared-permission": {
               "type": "string",
@@ -80,7 +80,7 @@
                 "off"
               ],
               "default": "error",
-              "description": "Une permission-map porte sur une permission non déclarée."
+              "description": "A permission-map applies to an undeclared permission."
             },
             "missing-permission-map": {
               "type": "string",
@@ -91,7 +91,7 @@
                 "off"
               ],
               "default": "warning",
-              "description": "Une permission gérée n'a pas de permission-map dans un état."
+              "description": "A managed permission has no permission-map in a state."
             },
             "isolated-state": {
               "type": "string",
@@ -102,7 +102,7 @@
                 "off"
               ],
               "default": "warning",
-              "description": "Un état n'a ni transition entrante ni transition sortante."
+              "description": "A state has neither an incoming nor an outgoing transition."
             },
             "orphan-transition": {
               "type": "string",
@@ -113,7 +113,7 @@
                 "off"
               ],
               "default": "warning",
-              "description": "Une transition n'est proposée par aucun état."
+              "description": "A transition is not offered by any state."
             },
             "duplicate-role": {
               "type": "string",
@@ -124,7 +124,7 @@
                 "off"
               ],
               "default": "warning",
-              "description": "Un rôle figure deux fois dans une permission-map."
+              "description": "A role appears twice in a permission-map."
             },
             "duplicate-permission-map": {
               "type": "string",
@@ -135,7 +135,7 @@
                 "off"
               ],
               "default": "error",
-              "description": "Un état a deux permission-maps pour la même permission."
+              "description": "A state has two permission-maps for the same permission."
             },
             "duplicate-id": {
               "type": "string",
@@ -146,7 +146,7 @@
                 "off"
               ],
               "default": "error",
-              "description": "Deux états ou deux transitions ont le même identifiant."
+              "description": "Two states or two transitions have the same id."
             },
             "missing-translation": {
               "type": "string",
@@ -157,7 +157,7 @@
                 "off"
               ],
               "default": "error",
-              "description": "Le title d'un état ou d'une transition est introuvable dans les fichiers PO de la langue affichée."
+              "description": "The title of a state or transition is not found in the PO files of the displayed language."
             }
           }
         }
@@ -166,7 +166,7 @@
     "customEditors": [
       {
         "viewType": "ploneWorkflow.definition",
-        "displayName": "Éditeur de workflow Plone",
+        "displayName": "Plone Workflow Editor",
         "selector": [
           {
             "filenamePattern": "**/workflows/*/definition.xml"
@@ -176,7 +176,7 @@
       },
       {
         "viewType": "ploneWorkflow.workflows",
-        "displayName": "Éditeur de workflows.xml (Plone)",
+        "displayName": "Plone workflows.xml Editor",
         "selector": [
           {
             "filenamePattern": "**/workflows.xml"
@@ -188,7 +188,7 @@
     "commands": [
       {
         "command": "ploneWorkflow.openInEditor",
-        "title": "Ouvrir dans l'éditeur de workflow",
+        "title": "Open in Workflow Editor",
         "icon": "$(type-hierarchy)"
       }
     ],

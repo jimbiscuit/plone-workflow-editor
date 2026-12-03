@@ -4,16 +4,16 @@ import { type EntityRef, locate } from "../core/view/workflowView";
 import { XmlError } from "../core/xml/errors";
 import { type Element, parseXml, type XmlDocument } from "../core/xml/tree";
 
-/** Ouvre le XML à côté du graphe, avec l'élément désigné sélectionné. */
+/** Opens the XML next to the graph, with the designated element selected. */
 export const revealInXml = (document: vscode.TextDocument, ref: EntityRef): Promise<void> =>
   revealElement(document, (parsed) => locate(buildWorkflow(parsed), ref));
 
-/** Sur un XML invalide, montre la ligne en erreur. `find` peut lever une `XmlError`. */
+/** On invalid XML, shows the line in error. `find` may throw an `XmlError`. */
 export async function revealElement(
   document: vscode.TextDocument,
   find: (parsed: XmlDocument) => Element | undefined,
 ): Promise<void> {
-  // Le texte courant est relu : des offsets venus de la webview pourraient être périmés.
+  // The current text is re-read: offsets coming from the webview could be stale.
   let element;
   try {
     element = find(parseXml(document.getText()));
@@ -25,7 +25,7 @@ export async function revealElement(
     return;
   }
   if (!element) {
-    void vscode.window.showWarningMessage("Cet élément n'existe plus dans le XML.");
+    void vscode.window.showWarningMessage("This element no longer exists in the XML.");
     return;
   }
   await showXml(
@@ -40,6 +40,6 @@ async function showXml(document: vscode.TextDocument, range: vscode.Range): Prom
     viewColumn: visible?.viewColumn ?? vscode.ViewColumn.Beside,
   });
   editor.selection = new vscode.Selection(range.start, range.end);
-  // Le début de l'élément en haut : un état occupe souvent plus d'un écran.
+  // The start of the element at the top: a state often takes more than one screen.
   editor.revealRange(range, vscode.TextEditorRevealType.AtTop);
 }

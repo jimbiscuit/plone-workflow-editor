@@ -3,14 +3,14 @@ import { PATH_LIMIT, type PathSearch, type StatePath } from "../src/core/view/pa
 import type { WorkflowView } from "../src/core/view/workflowView";
 import { graphLabel } from "./translations";
 
-/** Les chemins affichés : de `from` vers `to`, avec celui choisi dans la liste. */
+/** The displayed paths: from `from` to `to`, with the one chosen in the list. */
 export interface PathQuery {
   from: string;
   to: string;
   selected: string | null;
 }
 
-const count = (value: number, noun: string) => `${value} ${noun}${value > 1 ? "s" : ""}`;
+const count = (value: number, noun: string) => `${value} ${noun}${value === 1 ? "" : "s"}`;
 
 type StateName = (key: string) => string;
 
@@ -25,7 +25,7 @@ function Chain({
   stateName: StateName;
   path: StatePath;
 }) {
-  // Les mêmes libellés que sur les flèches du graphe.
+  // The same labels as on the arrows of the graph.
   const names = new Map(
     view.edges.map(({ key, transitionId, transitionKey }) => [
       key,
@@ -48,7 +48,7 @@ function Chain({
   );
 }
 
-/** La liste des chemins, superposée au graphe. */
+/** The list of paths, overlaid on the graph. */
 export function PathsPanel({
   view,
   translated,
@@ -69,39 +69,39 @@ export function PathsPanel({
   const selected = search.paths.some(({ key }) => key === query.selected) ? query.selected : null;
   const choose = (key: string | null) => onChange({ from, to, selected: key });
   return (
-    <section className="paths-panel" aria-label="Chemins entre deux états">
+    <section className="paths-panel" aria-label="Paths between two states">
       <header>
         <h2>
-          Chemins {stateName(from)} → {stateName(to)}
+          Paths {stateName(from)} → {stateName(to)}
         </h2>
         <div className="actions">
           <button type="button" onClick={() => onChange({ from: to, to: from, selected: null })}>
-            Inverser
+            Swap
           </button>
-          <button type="button" className="secondary" onClick={onClose} title="Échap">
-            Quitter
+          <button type="button" className="secondary" onClick={onClose} title="Escape">
+            Exit
           </button>
         </div>
       </header>
       {search.distance === null ? (
         <p className="empty">
-          Aucun chemin de {stateName(from)} vers {stateName(to)}.
+          No path from {stateName(from)} to {stateName(to)}.
         </p>
       ) : (
         <>
           <p>
-            {search.truncated ? `Plus de ${PATH_LIMIT} chemins` : count(search.paths.length, "chemin")}, le plus court
-            en {count(search.distance, "étape")}.
+            {search.truncated ? `More than ${PATH_LIMIT} paths` : count(search.paths.length, "path")}, the shortest
+            in {count(search.distance, "step")}.
           </p>
           {search.truncated && (
             <p className="paths-truncated">
-              Seuls les {PATH_LIMIT} chemins les plus courts sont listés ; la mise en évidence est partielle.
+              Only the {PATH_LIMIT} shortest paths are listed; the highlighting is partial.
             </p>
           )}
           <ul>
             <li>
               <button type="button" className="path" aria-pressed={selected === null} onClick={() => choose(null)}>
-                Vue d'ensemble
+                Overview
               </button>
             </li>
             {search.paths.map((path) => (
@@ -113,8 +113,8 @@ export function PathsPanel({
                   onClick={() => choose(selected === path.key ? null : path.key)}
                 >
                   <span className="path-length">
-                    {count(path.hops.length, "étape")}
-                    {path.hops.length === search.distance && <span className="badge shortest-badge">plus court</span>}
+                    {count(path.hops.length, "step")}
+                    {path.hops.length === search.distance && <span className="badge shortest-badge">shortest</span>}
                   </span>
                   <Chain view={view} translated={translated} stateName={stateName} path={path} />
                 </button>

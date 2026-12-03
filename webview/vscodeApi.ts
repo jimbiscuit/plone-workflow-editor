@@ -3,26 +3,26 @@ import type { MatrixFilter } from "../src/core/view/permissions";
 import type { ProblemsQuery } from "../src/core/view/problemsTable";
 import type { EntityRef } from "../src/core/view/workflowView";
 
-/** Conservé par VS Code quand la webview est masquée, puis recréée. */
+/** Kept by VS Code when the webview is hidden, then recreated. */
 export interface PersistedState {
   selection?: EntityRef;
   tab?: "graph" | "matrix" | "problems";
-  /** Filtres et regroupement du tableau des erreurs. */
+  /** Filters and grouping of the problems table. */
   problemsQuery?: ProblemsQuery;
   matrixMode?: "all" | "state";
-  /** Les permissions et les états que montre la matrice. */
+  /** The permissions and states shown by the matrix. */
   matrixFilter?: MatrixFilter;
-  /** L'état que montre la grille des rôles. */
+  /** The state shown by the role grid. */
   roleState?: string;
-  /** Le graphe écrit les traductions à la place des identifiants. */
+  /** The graph writes translations instead of ids. */
   showTranslations?: boolean;
   viewport?: { x: number; y: number; zoom: number };
-  /** Vue de `workflows.xml`. */
+  /** `workflows.xml` view. */
   filter?: string;
   scroll?: number;
 }
 
-// `acquireVsCodeApi` ne peut être appelée qu'une fois par webview.
+// `acquireVsCodeApi` can only be called once per webview.
 const api = acquireVsCodeApi<PersistedState>();
 
 export function postMessage(message: WebviewToExtension): void {

@@ -1,6 +1,6 @@
-// La version d'un fichier au dernier commit, lue avec la commande `git`. L'API de
-// l'extension Git intégrée dépend des dépôts qu'elle a détectés : avec ses réglages
-// par défaut, un dépôt parent ou imbriqué (buildout) peut lui échapper.
+// The version of a file at the last commit, read with the `git` command. The API
+// of the built-in Git extension depends on the repositories it detected: with its
+// default settings, a parent or nested repository (buildout) may escape it.
 
 import { execFile } from "node:child_process";
 import { realpath } from "node:fs/promises";
@@ -12,8 +12,8 @@ const TIMEOUT_MS = 10_000;
 const MAX_BYTES = 32 * 1024 * 1024;
 
 /**
- * `none` : rien à comparer (hors dépôt, fichier ignoré, git indisponible).
- * `new` : le fichier n'est pas dans le dernier commit.
+ * `none`: nothing to compare (outside a repository, ignored file, git unavailable).
+ * `new`: the file is not in the last commit.
  */
 export type Baseline =
   | { kind: "none" }
@@ -21,11 +21,11 @@ export type Baseline =
   | { kind: "committed"; blob: string; encoding: string; text: string };
 
 export interface BaselineSource extends vscode.Disposable {
-  /** `none` tant que la première lecture n'a pas abouti. */
+  /** `none` until the first read has succeeded. */
   readonly current: Baseline;
-  /** Après un commit, un changement de branche… seulement si `current` change. */
+  /** After a commit, a branch change… only if `current` changes. */
   readonly onDidChange: vscode.Event<void>;
-  /** Relit au cas où un changement aurait échappé à la surveillance. */
+  /** Re-reads in case a change escaped the watching. */
   refresh(): Promise<void>;
 }
 
@@ -36,12 +36,12 @@ export const gitBaseline: BaselineFactory = (document) => new GitBaseline(docume
 const NONE: Baseline = { kind: "none" };
 
 interface Result {
-  /** Code de sortie de git. */
+  /** git exit code. */
   code: number;
   stdout: Buffer;
 }
 
-/** Les exécutables à essayer : le réglage de l'extension Git, sinon celui du `PATH`. */
+/** The executables to try: the setting of the Git extension, otherwise the one in `PATH`. */
 function executables(uri: vscode.Uri): string[] {
   const setting = vscode.workspace.getConfiguration("git", uri).get<string | string[] | null>("path");
   const paths = [setting ?? []].flat().filter(Boolean);
@@ -49,7 +49,7 @@ function executables(uri: vscode.Uri): string[] {
 }
 
 function execute(executable: string, cwd: string, args: string[]): Promise<Result> {
-  // `core.fsmonitor` désigne un programme : la configuration d'un dépôt ne doit rien lancer.
+  // `core.fsmonitor` designates a program: the configuration of a repository must not launch anything.
   const options = ["-c", "core.fsmonitor=false", ...args];
   return new Promise((done, fail) => {
     execFile(
@@ -91,7 +91,7 @@ async function runner(uri: vscode.Uri, cwd: string) {
 
 interface Repository {
   gitDirectory: string;
-  /** Celui du dépôt principal, différent dans un worktree. */
+  /** That of the main repository, different in a worktree. */
   commonDirectory: string;
 }
 
@@ -103,7 +103,7 @@ class GitBaseline implements BaselineSource {
   private watched: string | undefined;
   private watchers: vscode.Disposable[] = [];
   private timer: NodeJS.Timeout | undefined;
-  /** Écarte le résultat d'une lecture dépassée par une plus récente. */
+  /** Discards the result of a read overtaken by a more recent one. */
   private generation = 0;
   private disposed = false;
 
@@ -129,7 +129,7 @@ class GitBaseline implements BaselineSource {
     try {
       baseline = await this.read();
     } catch (error) {
-      console.warn(`Version au dernier commit illisible : ${String(error)}`);
+      console.warn(`Unreadable version at the last commit: ${String(error)}`);
     }
     if (this.disposed || generation !== this.generation || same(this.current, baseline)) {
       return;
@@ -152,7 +152,7 @@ class GitBaseline implements BaselineSource {
 
   private async read(): Promise<Baseline> {
     const { uri, encoding } = this.document;
-    // Ni un document sans titre ni une version d'un diff git ne se comparent.
+    // Neither an untitled document nor a version from a git diff can be compared.
     if (uri.scheme !== "file" || vscode.workspace.getConfiguration("git", uri).get("enabled") === false) {
       return NONE;
     }
@@ -168,7 +168,7 @@ class GitBaseline implements BaselineSource {
     }
     this.watch({ gitDirectory, commonDirectory: resolve(folder, commonDirectory) });
 
-    // Un dépôt sans commit n'a pas de `HEAD`.
+    // A repository without commits has no `HEAD`.
     if ((await git("rev-parse", "--quiet", "--verify", "HEAD^{commit}")).code === 0) {
       const tree = await git("--literal-pathspecs", "ls-tree", "-z", "HEAD", "--", name);
       if (tree.code !== 0) {
@@ -183,7 +183,7 @@ class GitBaseline implements BaselineSource {
         if (this.current.kind === "committed" && this.current.blob === blob && this.current.encoding === encoding) {
           return this.current;
         }
-        // Sans `--filters`, qui lancerait les programmes configurés dans le dépôt.
+        // Without `--filters`, which would launch the programs configured in the repository.
         const content = await git("cat-file", "blob", blob);
         if (content.code !== 0) {
           return NONE;
@@ -192,11 +192,11 @@ class GitBaseline implements BaselineSource {
         return { kind: "committed", blob, encoding, text };
       }
     }
-    // Un fichier ignoré resterait « ajouté » pour toujours.
+    // An ignored file would stay “added” forever.
     return (await git("check-ignore", "--quiet", "--", name)).code === 1 ? { kind: "new" } : NONE;
   }
 
-  /** `HEAD` et son journal changent à chaque commit et à chaque changement de branche. */
+  /** `HEAD` and its log change at each commit and at each branch change. */
   private watch({ gitDirectory, commonDirectory }: Repository): void {
     const identity = JSON.stringify([gitDirectory, commonDirectory]);
     if (this.disposed || this.watched === identity) {

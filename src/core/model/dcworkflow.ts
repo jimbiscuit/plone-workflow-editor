@@ -1,9 +1,9 @@
 import { XmlError } from "../xml/errors";
 import { attributeValue, type Element, textContent, type XmlDocument } from "../xml/tree";
 
-// Les listes gardent l'ordre et les doublons du fichier ; les références cassées
-// sont conservées. La validation relève de `validate/`.
-// Une valeur absente vaut "" : `source` permet de savoir si elle est écrite.
+// Lists keep the order and duplicates of the file; broken references are kept.
+// Validation is the job of `validate/`.
+// A missing value is "": `source` tells whether it is written.
 
 export interface TextValue {
   value: string;
@@ -36,7 +36,7 @@ export interface State {
   id: string;
   title: string;
   description: string;
-  /** L'élément `<description>` lu, ou `null` si la valeur vient d'un attribut ou manque. */
+  /** The `<description>` element read, or `null` if the value comes from an attribute or is missing. */
   descriptionSource: Element | null;
   exitTransitions: ExitTransition[];
   permissionMaps: PermissionMap[];
@@ -56,7 +56,7 @@ export interface Transition {
   id: string;
   title: string;
   description: string;
-  /** L'élément `<description>` lu, ou `null` si la valeur vient d'un attribut ou manque. */
+  /** The `<description>` element read, or `null` if the value comes from an attribute or is missing. */
   descriptionSource: Element | null;
   newState: string;
   trigger: string;
@@ -77,7 +77,7 @@ export interface VariableDefault {
 export interface Variable {
   id: string;
   description: string;
-  /** L'élément `<description>` lu, ou `null` si la valeur vient d'un attribut ou manque. */
+  /** The `<description>` element read, or `null` if the value comes from an attribute or is missing. */
   descriptionSource: Element | null;
   forCatalog: boolean;
   forStatus: boolean;
@@ -92,7 +92,7 @@ export interface Workflow {
   id: string;
   title: string;
   description: string;
-  /** L'élément `<description>` lu, ou `null` si la valeur vient d'un attribut ou manque. */
+  /** The `<description>` element read, or `null` if the value comes from an attribute or is missing. */
   descriptionSource: Element | null;
   stateVariable: string;
   initialState: string;
@@ -101,7 +101,7 @@ export interface Workflow {
   states: State[];
   transitions: Transition[];
   variables: Variable[];
-  /** `<worklist>`, `<script>` et éléments inconnus, en lecture seule. */
+  /** `<worklist>`, `<script>` and unknown elements, read-only. */
   raw: Element[];
   source: Element;
 }
@@ -112,15 +112,15 @@ export function buildWorkflow(document: XmlDocument): Workflow {
     throw new XmlError(
       document.text,
       source.start,
-      `L'élément racine est <${source.name}>, <dc-workflow> attendu.`,
+      `The root element is <${source.name}>, expected <dc-workflow>.`,
     );
   }
   return new Builder(document).workflow(source);
 }
 
 /**
- * Répartit les enfants d'un élément. Ce qui n'est pas réclamé finit dans `raw`,
- * pour que rien ne disparaisse du modèle.
+ * Dispatches the children of an element. Whatever is not claimed ends up in `raw`,
+ * so that nothing disappears from the model.
  */
 export class Children {
   private readonly remaining: Set<Element>;
@@ -135,7 +135,7 @@ export class Children {
     return found;
   }
 
-  /** Le premier seulement : un éventuel doublon reste dans `raw`. */
+  /** Only the first one: a possible duplicate stays in `raw`. */
   first(name: string): Element | undefined {
     const found = this.element.children.find((child) => child.name === name);
     if (found) {
@@ -149,7 +149,7 @@ export class Children {
   }
 }
 
-/** Vrai si l'élément, supposé sans enfant, ne contient que des blancs, sans commentaire. */
+/** True if the element, assumed childless, contains only whitespace, without a comment. */
 export function isBlank(document: XmlDocument, element: Element): boolean {
   return (
     element.closeTag === null ||
@@ -159,7 +159,7 @@ export function isBlank(document: XmlDocument, element: Element): boolean {
 
 const attribute = (element: Element, name: string) => attributeValue(element, name) ?? "";
 
-/** Mêmes valeurs vraies que l'import GenericSetup. */
+/** Same truthy values as the GenericSetup import. */
 const flag = (element: Element, name: string) =>
   ["true", "yes"].includes(attribute(element, name).toLowerCase());
 
@@ -281,7 +281,7 @@ class Builder {
     };
   }
 
-  /** L'attribut l'emporte ; l'élément enfant reste alors dans `raw`. */
+  /** The attribute wins; the child element then stays in `raw`. */
   private description(source: Element, children: Children) {
     const written = attributeValue(source, "description");
     if (written !== undefined) {
@@ -294,7 +294,7 @@ class Builder {
   private identifier(element: Element, name: string): string {
     const value = attributeValue(element, name);
     if (!value) {
-      throw new XmlError(this.document.text, element.start, `<${element.name}> sans attribut « ${name} ».`);
+      throw new XmlError(this.document.text, element.start, `<${element.name}> without a “${name}” attribute.`);
     }
     return value;
   }

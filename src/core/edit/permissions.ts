@@ -1,9 +1,9 @@
-// Édition des permission-maps et des permissions gérées.
+// Editing of permission-maps and managed permissions.
 //
-// Toutes les modifications sont calculées sur le document d'origine, sans le
-// relire entre deux cases : un collage peut en toucher des centaines. Pour
-// qu'elles ne se chevauchent pas, les insertions faites au même endroit sont
-// groupées, et aucune ne s'ancre « après » un élément supprimé.
+// All edits are computed on the original document, without re-reading it between
+// two cells: a paste can touch hundreds of them. So that they do not overlap,
+// insertions made at the same place are grouped, and none is anchored “after” a
+// deleted element.
 
 import type { PermissionMap, State, Workflow } from "../model/dcworkflow";
 import { stateKeys } from "../view/workflowView";
@@ -21,12 +21,12 @@ export interface CellRef {
   permission: string;
 }
 
-/** Contenu voulu d'une case ; `null` : pas de `<permission-map>`. */
+/** Wanted content of a cell; `null`: no `<permission-map>`. */
 export interface CellValue extends CellRef {
   value: MapValue | null;
 }
 
-/** Modification relative : calculée sur le texte courant, elle n'écrase rien d'autre. */
+/** Relative change: computed on the current text, it overwrites nothing else. */
 export interface CellPatch {
   acquired?: boolean;
   addRoles?: string[];
@@ -35,19 +35,19 @@ export interface CellPatch {
 
 export interface CellPlan {
   edits: TextEdit[];
-  /** Ce qui n'a pas été écrit, à signaler à l'utilisateur. */
+  /** What was not written, to be reported to the user. */
   notice?: string;
 }
 
 /**
- * Sans map, DCWorkflow acquiert la permission sans lui donner de rôle : une map
- * créée avec cette valeur ne change rien au comportement.
+ * Without a map, DCWorkflow acquires the permission without giving it any role: a
+ * map created with this value changes nothing to the behavior.
  */
 const MISSING: MapValue = { acquired: true, roles: [] };
 
 const unique = (roles: readonly string[]) => [...new Set(roles.map((role) => role.trim()).filter(Boolean))];
 
-/** Ni l'ordre ni les doublons des rôles ne comptent. */
+/** Neither the order nor the duplicates of the roles count. */
 export function sameValue(a: MapValue | null, b: MapValue | null): boolean {
   if (a === null || b === null) {
     return a === b;
@@ -57,9 +57,9 @@ export function sameValue(a: MapValue | null, b: MapValue | null): boolean {
   return a.acquired === b.acquired && roles.size === others.size && [...roles].every((role) => others.has(role));
 }
 
-/** Les rôles d'une map après modification : ceux qui restent en place, puis les nouveaux. */
+/** The roles of a map after the change: those staying in place, then the new ones. */
 interface RoleChange {
-  /** Rangs des `<permission-role>` conservés. */
+  /** Ranks of the kept `<permission-role>` elements. */
   keep: Set<number>;
   added: string[];
 }
@@ -69,7 +69,7 @@ interface Insertion {
   xml: string;
 }
 
-/** Un seul `insertChild` par ancre : deux insertions au même point pourraient se chevaucher. */
+/** A single `insertChild` per anchor: two insertions at the same point could overlap. */
 function insertAll(document: XmlDocument, parent: Element, insertions: readonly Insertion[]): TextEdit[] {
   const groups: { position: InsertPosition; fragments: string[] }[] = [];
   const anchorOf = (position: InsertPosition) =>
@@ -103,7 +103,7 @@ function writeRoles(document: XmlDocument, map: PermissionMap, { keep, added }: 
     return removeElement(document, source);
   });
 
-  // Dans une liste triée, un rôle prend sa place ; sinon il va à la fin.
+  // In a sorted list, a role takes its place; otherwise it goes at the end.
   const sorted = isSorted(roles.map(({ value }) => value));
   const last = kept.at(-1);
   const ordered = last && sorted ? [...added].sort() : added;
@@ -113,7 +113,7 @@ function writeRoles(document: XmlDocument, map: PermissionMap, { keep, added }: 
       ? { before: next.source }
       : last
         ? { after: last.source }
-        : // Tous les rôles sont retirés : les nouveaux prennent leur place.
+        : // All roles are removed: the new ones take their place.
           removed[0]
           ? { before: removed[0].source }
           : "last";
@@ -132,8 +132,8 @@ function mapXml(document: XmlDocument, permission: string, { acquired, roles }: 
 }
 
 /**
- * Place d'une nouvelle map, d'après l'ordre des `<permission>` : après la
- * précédente, sinon avant la suivante.
+ * Place of a new map, based on the order of the `<permission>` elements: after
+ * the previous one, otherwise before the next one.
  */
 function mapPosition(
   state: State,
@@ -159,7 +159,7 @@ function mapPosition(
   if (lastMap) {
     return { after: lastMap };
   }
-  // Toutes les maps sont retirées : la nouvelle prend leur place.
+  // All maps are removed: the new one takes their place.
   const removed = state.permissionMaps[0]?.source;
   if (removed) {
     return { before: removed };
@@ -168,13 +168,13 @@ function mapPosition(
   return header ? { after: header } : "last";
 }
 
-/** Les cases à changer d'un état. `wanted` reçoit la map actuelle, ou `undefined`. */
+/** The cells of a state to change. `wanted` receives the current map, or `undefined`. */
 interface Change {
   permission: string;
   wanted: (current: PermissionMap | undefined) => { value: MapValue; roles: RoleChange | null } | null;
 }
 
-/** `order` : les permissions déclarées, dans l'ordre où placer les nouvelles maps. */
+/** `order`: the declared permissions, in the order in which to place new maps. */
 function editState(
   document: XmlDocument,
   state: State,
@@ -194,7 +194,7 @@ function editState(
       continue;
     }
     if (others.length > 0) {
-      fail(`L'état « ${state.id} » a plusieurs permission-maps pour « ${permission} » : modifiez-les dans le XML.`);
+      fail(`State “${state.id}” has several permission-maps for “${permission}”: edit them in the XML.`);
     }
     if (!current) {
       if (!order.includes(permission)) {
@@ -233,7 +233,7 @@ function editCells(
   for (const { stateKey, permission, wanted } of cells) {
     const changes = byState.get(stateKey) ?? new Map<string, Change>();
     byState.set(stateKey, changes);
-    // Pour une case répétée, la dernière valeur l'emporte.
+    // For a repeated cell, the last value wins.
     changes.set(permission, { permission, wanted });
   }
 
@@ -244,7 +244,7 @@ function editCells(
   );
   const notice =
     skipped.size > 0
-      ? `Aucune permission-map n'a été créée pour des permissions non déclarées : ${list([...skipped])}.`
+      ? `No permission-map was created for undeclared permissions: ${list([...skipped])}.`
       : undefined;
   return { edits, notice };
 }
@@ -304,7 +304,7 @@ export function changePermissionMaps(
         const fresh = added.filter((role) => !present.has(role));
         return {
           value: { acquired, roles: [...present, ...fresh] },
-          // Sans rôle ajouté ni retiré, les rôles ne sont pas touchés.
+          // With no role added or removed, the roles are not touched.
           roles: fresh.length > 0 || keep.size < current.roles.length ? { keep, added: fresh } : null,
         };
       },
@@ -312,19 +312,19 @@ export function changePermissionMaps(
   );
 }
 
-// Permissions gérées
+// Managed permissions
 
 const declarations = (workflow: Workflow, name: string) => workflow.permissions.filter(({ value }) => value === name);
 
-/** Message d'erreur pour une permission à ajouter, ou `undefined` si elle convient. */
+/** Error message for a permission to add, or `undefined` if it is valid. */
 export function permissionError(workflow: Workflow, name: string): string | undefined {
   if (name.trim() === "") {
-    return "Nom de permission vide.";
+    return "Empty permission name.";
   }
-  return declarations(workflow, name.trim()).length > 0 ? `« ${name.trim()} » est déjà déclarée.` : undefined;
+  return declarations(workflow, name.trim()).length > 0 ? `“${name.trim()}” is already declared.` : undefined;
 }
 
-/** Clés des états sans map pour cette permission. */
+/** Keys of the states without a map for this permission. */
 export function statesLacking(workflow: Workflow, permission: string): string[] {
   const keys = stateKeys(workflow);
   return keys.filter((_, at) => !workflow.states[at]!.permissionMaps.some(({ name }) => name === permission));
@@ -361,10 +361,10 @@ export function addPermission(document: XmlDocument, workflow: Workflow, name: s
   return [...declaration, ...maps];
 }
 
-/** Texte de la confirmation de suppression d'une permission. */
+/** Text of the confirmation for removing a permission. */
 export function removalImpact(workflow: Workflow, name: string): string {
   if (declarations(workflow, name).length > 1) {
-    return "Elle est déclarée plusieurs fois : seule la dernière déclaration sera retirée, et les permission-maps sont conservées.";
+    return "It is declared several times: only the last declaration will be removed, and the permission-maps are kept.";
   }
   const mapped = workflow.states
     .filter((state) => state.permissionMaps.some((map) => map.name === name))
@@ -377,13 +377,13 @@ export function removalImpact(workflow: Workflow, name: string): string {
   ].filter(([, ids]) => ids.length > 0);
   return [
     mapped.length > 0
-      ? `États qui ont une permission-map pour elle : ${list(mapped)}.`
-      : "Aucun état n'a de permission-map pour elle.",
-    ...guards.map(([kind, ids]) => `Guards qui la citent, conservés (${kind}) : ${list(ids)}.`),
+      ? `States that have a permission-map for it: ${list(mapped)}.`
+      : "No state has a permission-map for it.",
+    ...guards.map(([kind, ids]) => `Guards referring to it, kept (${kind}): ${list(ids)}.`),
   ].join("\n");
 }
 
-/** Vrai si retirer la permission pose la question de ses maps. */
+/** True if removing the permission raises the question of its maps. */
 export const hasRemovableMaps = (workflow: Workflow, name: string): boolean =>
   declarations(workflow, name).length === 1 &&
   workflow.states.some((state) => state.permissionMaps.some((map) => map.name === name));
@@ -397,11 +397,11 @@ export function removePermission(
   const found = declarations(workflow, name);
   const declaration = found.at(-1)?.source;
   if (!declaration) {
-    return fail(`La permission « ${name} » n'est plus déclarée.`);
+    return fail(`Permission “${name}” is no longer declared.`);
   }
   keepComments(document, declaration);
   const edits = removeElement(document, declaration);
-  // Une autre déclaration subsiste : les maps restent justifiées.
+  // Another declaration remains: the maps are still justified.
   if (!removeMaps || found.length > 1) {
     return edits;
   }

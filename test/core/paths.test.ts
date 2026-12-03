@@ -4,7 +4,7 @@ import { findPaths, pathEmphasis, type PathSearch } from "../../src/core/view/pa
 import { buildView, type WorkflowView } from "../../src/core/view/workflowView";
 import { fixtureFiles, load } from "./helpers";
 
-/** Un graphe écrit en flèches « a>b » ; la clé d'une flèche est ce texte, numéroté s'il se répète. */
+/** A graph written as “a>b” arrows; the key of an arrow is this text, numbered if repeated. */
 function graph(states: string, ...arrows: string[]): Pick<WorkflowView, "states" | "edges"> {
   const seen = new Map<string, number>();
   return {
@@ -23,7 +23,7 @@ const chains = (search: PathSearch) => search.paths.map(({ states }) => states.j
 const sorted = (values: Iterable<string>) => [...values].sort();
 
 describe("findPaths", () => {
-  it("suit une chaîne, dans le seul sens des flèches", () => {
+  it("follows a chain, in the direction of the arrows only", () => {
     const view = graph("a b c", "a>b", "b>c");
     const search = findPaths(view, "a", "c");
     expect(search).toMatchObject({ distance: 2, truncated: false });
@@ -35,7 +35,7 @@ describe("findPaths", () => {
     expect(findPaths(view, "c", "a")).toMatchObject({ distance: null, paths: [], truncated: false });
   });
 
-  it("classe par longueur, puis dans l'ordre des états, et réunit tous les plus courts", () => {
+  it("sorts by length, then in state order, and gathers all the shortest ones", () => {
     const view = graph("a b c d e", "a>c", "c>e", "a>b", "b>d", "d>e", "a>d", "b>e");
     const search = findPaths(view, "a", "e");
     expect(chains(search)).toEqual(["a b e", "a c e", "a d e", "a b d e"]);
@@ -44,19 +44,19 @@ describe("findPaths", () => {
     expect(search.shortestStates).toEqual(["a", "b", "c", "d", "e"]);
   });
 
-  it("groupe les flèches parallèles d'une étape en un seul chemin", () => {
+  it("groups the parallel arrows of a step into a single path", () => {
     const search = findPaths(graph("a b", "a>b", "a>b"), "a", "b");
     expect(chains(search)).toEqual(["a b"]);
     expect(search.paths[0]!.hops[0]!.edgeKeys).toEqual(["a>b", "a>b#2"]);
     expect(search.shortestEdgeKeys).toEqual(["a>b", "a>b#2"]);
   });
 
-  it("ignore les boucles, les cycles et les flèches vers un fantôme", () => {
+  it("ignores loops, cycles and arrows towards a ghost", () => {
     const view = graph("a b c", "a>a", "a>b", "b>a", "b>c", "c>b", "a>?state:x");
     expect(chains(findPaths(view, "a", "c"))).toEqual(["a b c"]);
   });
 
-  it("ne trouve rien entre un état et lui-même, ou pour une clé inconnue", () => {
+  it("finds nothing between a state and itself, or for an unknown key", () => {
     const view = graph("a b", "a>a", "a>b", "b>a");
     for (const [from, to] of [
       ["a", "a"],
@@ -67,7 +67,7 @@ describe("findPaths", () => {
     }
   });
 
-  it("à la limite, garde les plus courts et tous les plus courts restent signalés", () => {
+  it("at the limit, keeps the shortest ones and all the shortest are still reported", () => {
     const view = graph("a b c d e", "a>b", "a>c", "a>d", "b>e", "c>e", "d>e", "b>c");
     expect(findPaths(view, "a", "e", 4)).toMatchObject({ truncated: false });
     expect(findPaths(view, "a", "e", 3)).toMatchObject({ truncated: true });
@@ -78,9 +78,9 @@ describe("findPaths", () => {
     expect(search.shortestStates).toContain("d");
   });
 
-  it("reste rapide sur un graphe dense, même quand des impasses sont nombreuses", () => {
+  it("stays fast on a dense graph, even with many dead ends", () => {
     const keys = Array.from({ length: 30 }, (_, at) => `s${at}`);
-    // Tous reliés entre eux, sauf à la destination, que seul le dernier atteint.
+    // All linked to each other, except to the destination, which only the last one reaches.
     const dense = keys.slice(0, -1).flatMap((a) => keys.slice(0, -1).flatMap((b) => (a === b ? [] : [`${a}>${b}`])));
     const search = findPaths(graph(keys.join(" "), ...dense, "s28>s29"), "s0", "s29");
     expect(search.paths).toHaveLength(250);
@@ -89,7 +89,7 @@ describe("findPaths", () => {
   });
 });
 
-describe("findPaths sur les fichiers réels, comparé à un parcours exhaustif", () => {
+describe("findPaths on the real files, compared with an exhaustive traversal", () => {
   it.each(fixtureFiles.filter((path) => !path.endsWith("workflows.xml")))("%s", (path) => {
     const document = load(path);
     const view = buildView(document, buildWorkflow(document));
@@ -137,20 +137,20 @@ describe("findPaths sur les fichiers réels, comparé à un parcours exhaustif",
 describe("pathEmphasis", () => {
   const search = findPaths(graph("a b c d", "a>d", "a>b", "b>c", "c>d"), "a", "d");
 
-  it("sans choix, renforce tous les plus courts", () => {
+  it("without a choice, highlights all the shortest ones", () => {
     const { strong, normal, states } = pathEmphasis(search, null);
     expect(sorted(strong)).toEqual(["a>d"]);
     expect(sorted(normal)).toEqual(["a>b", "b>c", "c>d"]);
     expect(sorted(states)).toEqual(["a", "b", "c", "d"]);
   });
 
-  it("avec un choix, ne renforce que lui", () => {
+  it("with a choice, only highlights it", () => {
     const { strong, normal } = pathEmphasis(search, search.paths[1]!.key);
     expect(sorted(strong)).toEqual(["a>b", "b>c", "c>d"]);
     expect(sorted(normal)).toEqual(["a>d"]);
   });
 
-  it("oublie un choix qui n'existe plus", () => {
+  it("forgets a choice that no longer exists", () => {
     expect(pathEmphasis(search, "disparu")).toEqual(pathEmphasis(search, null));
   });
 });

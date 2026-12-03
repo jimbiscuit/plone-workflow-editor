@@ -10,17 +10,17 @@ import {
 } from "../core/i18n/translations";
 
 const LANGUAGE_KEY = "translations:language";
-/** Un `git checkout` change beaucoup de fichiers à la suite. */
+/** A `git checkout` changes many files in a row. */
 const RELOAD_DELAY_MS = 300;
 
 type Messages = Map<string, PoMessage>;
 
-/** Ce qui a été lu des dossiers `locales` d'un document. */
+/** What was read from the `locales` folders of a document. */
 interface Loaded {
   languages: string[];
   language: string | null;
   localesFolders: string[];
-  /** Ceux de la langue affichée seulement. */
+  /** Those of the displayed language only. */
   catalogs: Catalog[];
 }
 
@@ -31,16 +31,16 @@ interface PoFile {
 }
 
 /**
- * Les traductions des documents ouverts, et la langue choisie, commune à tous les
- * éditeurs. Un document partage ses traductions entre la validation et ses graphes.
+ * The translations of the open documents, and the chosen language, common to all
+ * editors. A document shares its translations between validation and its graphs.
  */
 export class TranslationStore implements vscode.Disposable {
   private readonly languageChanged = new vscode.EventEmitter<void>();
   readonly onDidChangeLanguage = this.languageChanged.event;
   private readonly documents = new Map<string, { translations: DocumentTranslations; users: number }>();
-  /** Fichiers déjà analysés, valables tant que leur date et leur taille ne changent pas. */
+  /** Already analyzed files, valid as long as their date and size do not change. */
   private readonly files = new Map<string, { mtime: number; size: number; messages: Messages }>();
-  /** Un fichier illisible n'est signalé qu'une fois. */
+  /** An unreadable file is only reported once. */
   private readonly unreadable = new Set<string>();
 
   constructor(
@@ -61,7 +61,7 @@ export class TranslationStore implements vscode.Disposable {
     }
   }
 
-  /** À libérer par `release` : le dernier utilisateur arrête la surveillance. */
+  /** To be released with `release`: the last user stops the watching. */
   acquire(uri: vscode.Uri): { translations: DocumentTranslations; release: () => void } {
     const id = uri.toString();
     let entry = this.documents.get(id);
@@ -87,7 +87,7 @@ export class TranslationStore implements vscode.Disposable {
     };
   }
 
-  /** `undefined` si le fichier ne peut pas être lu. */
+  /** `undefined` if the file cannot be read. */
   async read(uri: vscode.Uri): Promise<Messages | undefined> {
     const id = uri.toString();
     try {
@@ -103,7 +103,7 @@ export class TranslationStore implements vscode.Disposable {
     } catch (error) {
       if (!this.unreadable.has(id)) {
         this.unreadable.add(id);
-        this.warn(`Lecture impossible de ${vscode.workspace.asRelativePath(uri)} : ${String(error)}`);
+        this.warn(`Cannot read ${vscode.workspace.asRelativePath(uri)}: ${String(error)}`);
       }
       return undefined;
     }
@@ -116,13 +116,13 @@ export class TranslationStore implements vscode.Disposable {
   }
 }
 
-/** Les dossiers `locales` d'un `definition.xml`, surveillés tant qu'il est utilisé. */
+/** The `locales` folders of a `definition.xml`, watched as long as it is used. */
 export class DocumentTranslations {
   private readonly changed = new vscode.EventEmitter<void>();
-  /** Après chaque chargement : le premier, puis à chaque changement des `.po` ou de la langue. */
+  /** After each load: the first one, then at each change of the `.po` or of the language. */
   readonly onDidChange = this.changed.event;
   private loaded: Loaded | undefined;
-  /** Écarte le résultat d'un chargement dépassé par un plus récent. */
+  /** Discards the result of a load overtaken by a more recent one. */
   private generation = 0;
   private timer: NodeJS.Timeout | undefined;
   private readonly watchers = new Map<string, vscode.Disposable>();
@@ -137,7 +137,7 @@ export class DocumentTranslations {
     void this.reload();
   }
 
-  /** `undefined` tant que les `.po` ne sont pas chargés. */
+  /** `undefined` while the `.po` are not loaded. */
   translate(entities: TranslatableEntities): TranslationsView | undefined {
     if (!this.loaded) {
       return undefined;
@@ -163,13 +163,13 @@ export class DocumentTranslations {
   private async reload(): Promise<void> {
     const generation = ++this.generation;
     const outdated = () => this.disposed || generation !== this.generation;
-    // Ni un document sans titre ni une version d'un diff git n'ont de dossier à lire :
-    // sans chargement, aucune traduction n'y est dite introuvable.
+    // Neither an untitled document nor a version from a git diff has a folder to read:
+    // without loading, no translation is reported as missing there.
     if (this.uri.scheme === "untitled" || this.uri.scheme === "git") {
       return;
     }
     const parents = this.ancestors();
-    // Surveillés avant la lecture : un `locales` créé entre-temps ne passe pas inaperçu.
+    // Watched before reading: a `locales` created in the meantime does not go unnoticed.
     for (const parent of parents) {
       this.watch(parent, "locales");
     }
@@ -224,7 +224,7 @@ export class DocumentTranslations {
     return ancestorPaths(this.uri.path, boundary).map((path) => this.uri.with({ path, query: "", fragment: "" }));
   }
 
-  /** Surveille le contenu de ces dossiers, et seulement d'eux. */
+  /** Watches the content of these folders, and of them only. */
   private watchFolders(folders: vscode.Uri[]): void {
     const wanted = new Set(folders.map((folder) => watcherKey(folder, "**")));
     for (const [key, watcher] of this.watchers) {
@@ -238,7 +238,7 @@ export class DocumentTranslations {
     }
   }
 
-  /** Jamais de surveillance récursive d'un dossier parent : seulement d'un `locales`. */
+  /** Never a recursive watch of a parent folder: only of a `locales`. */
   private watch(base: vscode.Uri, pattern: "locales" | "**"): void {
     const key = watcherKey(base, pattern);
     if (this.disposed || this.watchers.has(key)) {
@@ -255,11 +255,11 @@ export class DocumentTranslations {
 
 const watcherKey = (base: vscode.Uri, pattern: string) => `${pattern} ${base.toString()}`;
 
-/** Les noms de ce type dans un dossier, triés ; `undefined` s'il ne peut pas être listé. */
+/** The names of this type in a folder, sorted; `undefined` if it cannot be listed. */
 async function list(folder: vscode.Uri, type: vscode.FileType): Promise<string[] | undefined> {
   try {
     const entries = await vscode.workspace.fs.readDirectory(folder);
-    // Un champ de bits : un lien symbolique a aussi le type de sa cible.
+    // A bit field: a symbolic link also has the type of its target.
     return entries
       .filter(([, found]) => (found & type) !== 0)
       .map(([name]) => name)

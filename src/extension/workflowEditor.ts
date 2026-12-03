@@ -23,14 +23,14 @@ import type { WorkflowsEditorProvider } from "./workflowsEditor";
 const DEBOUNCE_MS = 150;
 
 /**
- * Ce que la webview affiche d'un XML. `workflow` sert aux traductions, qui arrivent
- * et changent à leur rythme ; avec `document`, aux différences avec le dernier commit.
+ * What the webview displays of an XML. `workflow` is used for translations, which
+ * arrive and change at their own pace; along with `document`, for the differences with the last commit.
  */
 interface Model extends DiffSide {
   problems: ProblemView[];
 }
 
-/** Éditeur de `workflows/<id>/definition.xml`. */
+/** Editor of `workflows/<id>/definition.xml`. */
 export class WorkflowEditorProvider implements vscode.CustomTextEditorProvider {
   private readonly acceptedLineEndings = new Set<string>();
   private readonly clipboard = new PermissionClipboardStore();
@@ -65,12 +65,12 @@ export class WorkflowEditorProvider implements vscode.CustomTextEditorProvider {
   }
 }
 
-/** Tient une webview à jour avec son document. */
+/** Keeps a webview up to date with its document. */
 class Session {
-  /** Dernier modèle d'un XML valide, renvoyé à une webview recréée. */
+  /** Last model of a valid XML, sent back to a recreated webview. */
   private lastModel: Model | undefined;
   private timer: NodeJS.Timeout | undefined;
-  /** Les éditions passent une à une : chacune part du texte laissé par la précédente. */
+  /** Edits go one at a time: each one starts from the text left by the previous one. */
   private operations: Promise<unknown> = Promise.resolve();
   private readonly subscriptions: vscode.Disposable[];
   private readonly translations: DocumentTranslations;
@@ -165,12 +165,12 @@ class Session {
   private async resetLayout(): Promise<void> {
     const file =
       this.layouts.mode(this.document.uri) === "file"
-        ? " definition.layout.json sera supprimé, puis recréé au prochain déplacement."
+        ? " definition.layout.json will be deleted, then recreated at the next move."
         : "";
     const confirmed = await vscodePrompts.confirm(
-      "Réorganiser le graphe ?",
-      `Les états reprennent la disposition automatique et les flèches déviées sont redressées. Les positions actuelles seront perdues, sans annulation possible.${file} Le XML n'est pas modifié.`,
-      "Réorganiser",
+      "Rearrange the graph?",
+      `The states go back to the automatic layout and bent arrows are straightened. The current positions will be lost, with no undo.${file} The XML is not modified.`,
+      "Rearrange",
     );
     if (confirmed && (await this.layouts.reset(this.document.uri))) {
       await this.post({ type: "layout", positions: {}, reset: true });
@@ -180,7 +180,7 @@ class Session {
   private async openWorkflows(): Promise<void> {
     const target = await findWorkflowsXml(this.document.uri, vscodePrompts);
     if (target) {
-      // `workflows.xml` désigne un workflow par son dossier, pas par son `workflow_id`.
+      // `workflows.xml` designates a workflow by its folder, not by its `workflow_id`.
       await this.workflows.show(target, this.document.uri.path.split("/").at(-2)!);
     }
   }
@@ -205,7 +205,7 @@ class Session {
     if (outcome) {
       await this.layouts.carryOver(this.document.uri, outcome.copies, outcome.positions);
     }
-    // Même sans changement : après un refus, les champs reprennent la valeur du XML.
+    // Even without a change: after a refusal, the fields get the XML value back.
     clearTimeout(this.timer);
     await this.update();
     if (outcome?.select) {
@@ -221,7 +221,7 @@ class Session {
     this.timer = setTimeout(() => void this.update(), DEBOUNCE_MS);
   }
 
-  /** `resend` : la webview vient d'être (re)créée et n'a plus de graphe. */
+  /** `resend`: the webview has just been (re)created and no longer has a graph. */
   private async update({ resend = false } = {}): Promise<void> {
     let model: Model;
     try {
@@ -240,7 +240,7 @@ class Session {
     await this.sendModel(model);
   }
 
-  /** Après un changement de réglage ou de traductions. Le modèle n'est pas renvoyé : les champs en cours de saisie restent. */
+  /** After a change of settings or translations. The model is not sent again: fields being typed in remain. */
   private async sendProblems(): Promise<void> {
     let model: Model;
     try {
@@ -249,17 +249,17 @@ class Session {
       if (!(error instanceof XmlError)) {
         throw error;
       }
-      // Le réglage s'appliquera au prochain XML valide.
+      // The setting will apply at the next valid XML.
       return;
     }
-    // La vue ne change pas : si le texte a changé, la mise à jour en attente suivra.
+    // The view does not change: if the text changed, the pending update will follow.
     if (this.lastModel) {
       this.lastModel = { ...this.lastModel, problems: model.problems };
       await this.post({ type: "diagnostics", problems: model.problems });
     }
   }
 
-  /** Lève une `XmlError` si le texte est invalide. */
+  /** Throws an `XmlError` if the text is invalid. */
   private read(): Model {
     const document = parseXml(this.document.getText());
     const workflow = buildWorkflow(document);
@@ -278,7 +278,7 @@ class Session {
     await this.sendChanges();
   }
 
-  /** Du dernier modèle, sans relire le texte : les marques suivent la vue affichée. */
+  /** From the last model, without re-reading the text: the marks follow the displayed view. */
   private async sendChanges(): Promise<void> {
     const next = this.lastModel && this.changes.next(this.baseline.current, this.lastModel);
     if (next) {
@@ -286,7 +286,7 @@ class Session {
     }
   }
 
-  /** Celles du dernier modèle, sans relire les `.po`. Rien tant qu'ils ne sont pas chargés. */
+  /** Those of the last model, without re-reading the `.po`. Nothing until they are loaded. */
   private async sendTranslations(): Promise<void> {
     const translations = this.lastModel && translationsOf(this.lastModel.workflow, this.translations);
     if (translations) {

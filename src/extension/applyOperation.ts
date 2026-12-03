@@ -16,14 +16,14 @@ export interface Choice<T> {
   value: T;
 }
 
-/** Les échanges avec l'utilisateur, remplacés dans les tests d'intégration. */
+/** The exchanges with the user, replaced in integration tests. */
 export interface Prompts {
-  /** `undefined` si la saisie est abandonnée. */
+  /** `undefined` if the input is abandoned. */
   input(title: string, value: string, validate: (value: string) => string | undefined): Thenable<string | undefined>;
   pick<T>(title: string, choices: Choice<T>[]): Thenable<T | undefined>;
-  /** Fenêtre modale ; vrai si l'utilisateur choisit `action`. */
+  /** Modal window; true if the user chooses `action`. */
   confirm(message: string, detail: string, action: string): Thenable<boolean>;
-  /** Fenêtre modale à plusieurs actions ; `undefined` si l'utilisateur annule. */
+  /** Modal window with several actions; `undefined` if the user cancels. */
   choose<T extends string>(message: string, detail: string, actions: T[]): Thenable<T | undefined>;
   info(message: string): void;
   error(message: string): void;
@@ -42,34 +42,34 @@ export const vscodePrompts: Prompts = {
   error: (message) => void vscode.window.showErrorMessage(message),
 };
 
-/** Ce qu'une édition change pour l'affichage. */
+/** What an edit changes for the display. */
 export interface Outcome {
-  /** Positions à copier : nouvelle clé → ancienne, pour les nœuds et les décalages des flèches. */
+  /** Positions to copy: new key → old one, for nodes and arrow offsets. */
   copies: Record<string, string>;
-  /** Positions des nœuds créés. */
+  /** Positions of the created nodes. */
   positions: Positions;
-  /** Entité à sélectionner. */
+  /** Entity to select. */
   select?: EntityRef;
-  /** Variable dont le bloc est à ouvrir ; absent hors d'une création. */
+  /** Variable whose block is to be opened; absent except on creation. */
   showVariable?: string;
 }
 
-/** Ce qu'il faut pour écrire dans un document, quel que soit l'éditeur. */
+/** What is needed to write into a document, whatever the editor. */
 export interface EditContext {
   prompts: Prompts;
-  /** Documents (URI) dont le risque lié aux fins de ligne a été accepté. */
+  /** Documents (URI) whose line ending risk has been accepted. */
   acceptedLineEndings: Set<string>;
 }
 
 export interface OperationContext extends EditContext {
-  /** Appelé juste avant d'écrire : le message qu'il envoie précède le nouveau modèle. */
+  /** Called just before writing: the message it sends precedes the new model. */
   beforeApply?: (outcome: Outcome) => Thenable<unknown>;
 }
 
 /**
- * Exécute une édition demandée : saisies et confirmations, puis un seul
- * `WorkspaceEdit` calculé sur le texte du moment. Ne sauvegarde jamais.
- * Renvoie `undefined` si rien n'a pu ou dû être fait.
+ * Runs a requested edit: inputs and confirmations, then a single `WorkspaceEdit`
+ * computed on the current text. Never saves.
+ * Returns `undefined` if nothing could or had to be done.
  */
 export async function runOperation(
   document: vscode.TextDocument,
@@ -87,11 +87,11 @@ export async function runOperation(
       return undefined;
     }
 
-    // Le XML a pu changer pendant les saisies : tout est recalculé sur le texte courant.
+    // The XML may have changed during the inputs: everything is recomputed on the current text.
     const parsed = parseXml(document.getText());
     const workflow = buildWorkflow(parsed);
     if (impact(workflow, operation) !== impact(model, operation)) {
-      throw new OperationError("Le XML a changé pendant la confirmation. Recommencez.");
+      throw new OperationError("The XML changed during the confirmation. Try again.");
     }
     const plan = planOperation(parsed, workflow, operation);
     const position = "position" in request ? request.position : undefined;
@@ -111,22 +111,22 @@ export async function runOperation(
     }
     return outcome;
   } catch (error) {
-    reportFailure(error, prompts, "le graphe");
+    reportFailure(error, prompts, "the graph");
     return undefined;
   }
 }
 
-/** Pourquoi une édition n'a pas eu lieu. `surface` : ce que montre l'éditeur. */
+/** Why an edit did not happen. `surface`: what the editor shows. */
 export function reportFailure(error: unknown, prompts: Prompts, surface: string): void {
   if (error instanceof XmlError) {
-    prompts.error(`XML invalide ligne ${error.line} : corrigez-le avant de modifier ${surface}. ${error.message}`);
+    prompts.error(`Invalid XML at line ${error.line}: fix it before editing ${surface}. ${error.message}`);
     return;
   }
-  // Les refus des primitives (commentaire qui serait perdu…) ont un message lisible.
+  // Refusals from the primitives (comment that would be lost…) have a readable message.
   if (!(error instanceof OperationError)) {
     console.error(error);
   }
-  prompts.error(`Modification impossible : ${error instanceof Error ? error.message : String(error)}`);
+  prompts.error(`Cannot apply the change: ${error instanceof Error ? error.message : String(error)}`);
 }
 
 const bendCopies = (edgeKeys: Record<string, string>): Record<string, string> =>
@@ -134,21 +134,21 @@ const bendCopies = (edgeKeys: Record<string, string>): Record<string, string> =>
 
 const read = (document: vscode.TextDocument): Workflow => buildWorkflow(parseXml(document.getText()));
 
-/** Un seul `WorkspaceEdit` : une action s'annule d'un coup. */
+/** A single `WorkspaceEdit`: an action is undone in one go. */
 export async function applyToDocument(document: vscode.TextDocument, edits: TextEdit[]): Promise<void> {
   const edit = new vscode.WorkspaceEdit();
   for (const { start, end, newText } of edits) {
     edit.replace(document.uri, new vscode.Range(document.positionAt(start), document.positionAt(end)), newText);
   }
   if (!(await vscode.workspace.applyEdit(edit))) {
-    throw new OperationError("VS Code a refusé la modification (fichier en lecture seule ?).");
+    throw new OperationError("VS Code refused the change (read-only file?).");
   }
 }
 
 /**
- * VS Code uniformise les fins de ligne mélangées dès l'ouverture : toute
- * sauvegarde changerait alors d'autres lignes. On le compare au fichier du
- * disque et on avertit avant la première édition.
+ * VS Code makes mixed line endings uniform as soon as the file is opened: any
+ * save would then change other lines. We compare with the file on disk and warn
+ * before the first edit.
  */
 export async function acceptLineEndings(document: vscode.TextDocument, context: EditContext): Promise<boolean> {
   const id = document.uri.toString();
@@ -159,16 +159,16 @@ export async function acceptLineEndings(document: vscode.TextDocument, context: 
   try {
     text = new TextDecoder().decode(await vscode.workspace.fs.readFile(document.uri));
   } catch {
-    // Document sans fichier à relire : rien à comparer.
+    // Document without a file to re-read: nothing to compare.
     return true;
   }
   if (!hasMixedLineEndings(text)) {
     return true;
   }
   const accepted = await context.prompts.confirm(
-    "Ce fichier mélange plusieurs fins de ligne.",
-    "VS Code les uniformise : en sauvegardant, des lignes que vous n'avez pas modifiées changeront aussi.",
-    "Modifier quand même",
+    "This file mixes several kinds of line endings.",
+    "VS Code makes them uniform: when saving, lines you did not edit will change too.",
+    "Edit anyway",
   );
   if (accepted) {
     context.acceptedLineEndings.add(id);
@@ -177,10 +177,10 @@ export async function acceptLineEndings(document: vscode.TextDocument, context: 
 }
 
 const gone = (): never => {
-  throw new OperationError("Cet élément n'existe plus dans le XML.");
+  throw new OperationError("This element no longer exists in the XML.");
 };
 
-/** Demande ce qui manque à la requête. `undefined` : l'utilisateur renonce. */
+/** Asks for what the request is missing. `undefined`: the user gives up. */
 async function complete(
   workflow: Workflow,
   request: OperationRequest,
@@ -191,22 +191,22 @@ async function complete(
 
   switch (request.type) {
     case "createState": {
-      const id = await askId("state", "Identifiant du nouvel état", "");
+      const id = await askId("state", "Id of the new state", "");
       return id === undefined ? undefined : { type: "createState", id };
     }
     case "duplicateState": {
       const state = findState(workflow, request.key) ?? gone();
-      const id = await askId("state", `Dupliquer l'état « ${state.id} » : nouvel identifiant`, `${state.id}_copy`);
+      const id = await askId("state", `Duplicate state “${state.id}”: new id`, `${state.id}_copy`);
       return id === undefined ? undefined : { type: "duplicateState", key: request.key, id };
     }
     case "renameState": {
       const state = findState(workflow, request.key) ?? gone();
-      const id = await askId("state", `Renommer l'état « ${state.id} »`, state.id, state.id);
+      const id = await askId("state", `Rename state “${state.id}”`, state.id, state.id);
       return id === undefined ? undefined : { type: "renameState", key: request.key, id };
     }
     case "renameTransition": {
       const transition = findTransition(workflow, request.key) ?? gone();
-      const id = await askId("transition", `Renommer la transition « ${transition.id} »`, transition.id, transition.id);
+      const id = await askId("transition", `Rename transition “${transition.id}”`, transition.id, transition.id);
       return id === undefined ? undefined : { type: "renameTransition", key: request.key, id };
     }
     case "deleteState":
@@ -217,17 +217,17 @@ async function complete(
       }
       const find = request.type === "deleteState" ? findState : findTransition;
       const { id } = find(workflow, request.key) ?? gone();
-      const what = request.type === "deleteState" ? "l'état" : "la transition";
-      return (await prompts.confirm(`Supprimer ${what} « ${id} » ?`, detail, "Supprimer")) ? request : undefined;
+      const what = request.type === "deleteState" ? "state" : "transition";
+      return (await prompts.confirm(`Delete ${what} “${id}”?`, detail, "Delete")) ? request : undefined;
     }
     case "createVariable": {
-      const id = await askId("variable", "Identifiant de la nouvelle variable", "");
+      const id = await askId("variable", "Id of the new variable", "");
       return id === undefined ? undefined : { type: "createVariable", id };
     }
     case "deleteVariable": {
       const { id } = findVariable(workflow, request.key) ?? gone();
-      const message = `Supprimer la variable « ${id} » ?`;
-      return (await prompts.confirm(message, impact(workflow, request)!, "Supprimer")) ? request : undefined;
+      const message = `Delete variable “${id}”?`;
+      return (await prompts.confirm(message, impact(workflow, request)!, "Delete")) ? request : undefined;
     }
     case "connect":
       return connect(workflow, request.source, request.target, prompts);
@@ -240,10 +240,10 @@ async function complete(
   }
 }
 
-/** Le nom, puis la proposition de créer les maps correspondantes. */
+/** The name, then the offer to create the matching maps. */
 async function addPermission(workflow: Workflow, prompts: Prompts): Promise<Operation | undefined> {
   const name = (
-    await prompts.input("Nouvelle permission gérée", "", (value) => permissionError(workflow, value))
+    await prompts.input("New managed permission", "", (value) => permissionError(workflow, value))
   )?.trim();
   if (name === undefined) {
     return undefined;
@@ -252,11 +252,11 @@ async function addPermission(workflow: Workflow, prompts: Prompts): Promise<Oper
   if (lacking === 0) {
     return { type: "addPermission", name, createMaps: false };
   }
-  const create = "Créer les maps";
+  const create = "Create the maps";
   const choice = await prompts.choose(
-    `Créer aussi les permission-maps de « ${name} » ?`,
-    `États sans permission-map pour elle : ${lacking}. Les maps créées (acquired="True", sans rôle) ne changent pas le comportement du workflow.`,
-    [create, "Permission seule"],
+    `Also create the permission-maps of “${name}”?`,
+    `States without a permission-map for it: ${lacking}. The created maps (acquired="True", no role) do not change the behavior of the workflow.`,
+    [create, "Permission only"],
   );
   return choice === undefined ? undefined : { type: "addPermission", name, createMaps: choice === create };
 }
@@ -267,16 +267,16 @@ async function removePermission(workflow: Workflow, name: string, prompts: Promp
   }
   const operation = { type: "removePermission", name, removeMaps: false } as const;
   const detail = impact(workflow, operation)!;
-  const message = `Supprimer la permission « ${name} » ?`;
+  const message = `Delete permission “${name}”?`;
   if (!hasRemovableMaps(workflow, name)) {
-    return (await prompts.confirm(message, detail, "Supprimer")) ? operation : undefined;
+    return (await prompts.confirm(message, detail, "Delete")) ? operation : undefined;
   }
-  const withMaps = "Supprimer aussi les maps";
-  const choice = await prompts.choose(message, detail, [withMaps, "Permission seule"]);
+  const withMaps = "Also delete the maps";
+  const choice = await prompts.choose(message, detail, [withMaps, "Permission only"]);
   return choice === undefined ? undefined : { ...operation, removeMaps: choice === withMaps };
 }
 
-/** Réutiliser une transition qui mène à la cible, ou en créer une. */
+/** Reuse a transition leading to the target, or create one. */
 async function connect(
   workflow: Workflow,
   source: string,
@@ -286,11 +286,11 @@ async function connect(
   const from = findState(workflow, source) ?? gone();
   const to = findState(workflow, target) ?? gone();
   if (workflow.states.find(({ id }) => id === to.id) !== to) {
-    throw new OperationError(`« ${to.id} » est en double : une flèche mènerait à sa première occurrence.`);
+    throw new OperationError(`“${to.id}” is duplicated: an arrow would lead to its first occurrence.`);
   }
 
   const keys = transitionKeys(workflow);
-  // Une transition sans `new_state` reste dans son état : elle convient à une boucle.
+  // A transition without `new_state` stays in its state: it suits a loop.
   const leadsThere = ({ newState }: Transition) => newState === to.id || (newState === "" && from === to);
   const reusable = workflow.transitions
     .map((transition, index) => ({ transition, key: keys[index]! }))
@@ -303,13 +303,13 @@ async function connect(
 
   let transitionKey: string | null = null;
   if (reusable.length > 0) {
-    const chosen = await prompts.pick<{ key: string | null }>(`Flèche de « ${from.id} » vers « ${to.id} »`, [
+    const chosen = await prompts.pick<{ key: string | null }>(`Arrow from “${from.id}” to “${to.id}”`, [
       ...reusable.map(({ transition, key }) => ({
         label: transition.id,
         description: transition.title === transition.id ? "" : transition.title,
         value: { key },
       })),
-      { label: "$(add) Créer une transition…", value: { key: null } },
+      { label: "$(add) Create a transition…", value: { key: null } },
     ]);
     if (!chosen) {
       return undefined;
@@ -319,7 +319,7 @@ async function connect(
   if (transitionKey !== null) {
     return { type: "addExit", source, transitionKey };
   }
-  const id = await prompts.input(`Nouvelle transition de « ${from.id} » vers « ${to.id} »`, "", (value) =>
+  const id = await prompts.input(`New transition from “${from.id}” to “${to.id}”`, "", (value) =>
     idError(workflow, "transition", value),
   );
   return id === undefined ? undefined : { type: "createTransition", source, target, id };

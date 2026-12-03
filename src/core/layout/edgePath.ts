@@ -1,18 +1,18 @@
 import type { Box, Position } from "./positions";
 
 export interface EdgePath {
-  /** Attribut `d` d'un `<path>` SVG. */
+  /** `d` attribute of an SVG `<path>`. */
   path: string;
   label: Position;
 }
 
-/** Écart entre une flèche et la droite qui joint les centres. */
+/** Distance between an arrow and the straight line joining the centers. */
 const BEND = 28;
-/** Écart supplémentaire entre deux flèches parallèles. */
+/** Additional distance between two parallel arrows. */
 const PARALLEL_STEP = 36;
 /**
- * Position de l'étiquette le long de la flèche, plus près de la source : les
- * étiquettes de deux flèches opposées ou de même cible se gênent moins.
+ * Position of the label along the arrow, closer to the source: the labels of two
+ * opposite arrows, or of arrows with the same target, get less in each other's way.
  */
 const LABEL_AT = 0.4;
 const LOOP_SIZE = 44;
@@ -20,7 +20,7 @@ const LOOP_STEP = 52;
 
 const center = (box: Box): Position => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
 
-/** Point où le segment qui va du centre de `box` vers `towards` sort du rectangle. */
+/** Point where the segment from the center of `box` towards `towards` leaves the rectangle. */
 function borderPoint(box: Box, towards: Position): Position {
   const from = center(box);
   const dx = towards.x - from.x;
@@ -29,7 +29,7 @@ function borderPoint(box: Box, towards: Position): Position {
   return Number.isFinite(scale) ? { x: from.x + dx * scale, y: from.y + dy * scale } : from;
 }
 
-/** Point à la fraction `t` du segment de `a` à `b` (De Casteljau). */
+/** Point at fraction `t` of the segment from `a` to `b` (De Casteljau). */
 const between = (a: Position, b: Position, t: number): Position => ({
   x: a.x + (b.x - a.x) * t,
   y: a.y + (b.y - a.y) * t,
@@ -42,23 +42,23 @@ const round = (value: number) => Math.round(value * 10) / 10;
 const point = ({ x, y }: Position) => `${round(x)} ${round(y)}`;
 
 /**
- * Flèche entre deux nœuds, courbée à droite de son sens de parcours : A→B et
- * B→A se séparent. `rank` écarte les flèches parallèles (0, 1, 2…).
+ * Arrow between two nodes, curved to the right of its direction of travel: A→B
+ * and B→A separate. `rank` spreads parallel arrows apart (0, 1, 2…).
  *
- * `bend` déplace l'étiquette, et la flèche passe toujours par elle : la courbe
- * est coupée à l'étiquette, puis ce point et ses deux voisins de contrôle sont
- * décalés. Les deux moitiés restent raccordées sans angle.
+ * `bend` moves the label, and the arrow always goes through it: the curve is cut
+ * at the label, then this point and its two neighboring control points are
+ * shifted. Both halves stay joined without an angle.
  */
 export function edgePath(source: Box, target: Box, rank: number, bend?: Position): EdgePath {
   const from = center(source);
   const to = center(target);
-  // Centres confondus (nœuds superposés à la main) : direction arbitraire.
+  // Coinciding centers (nodes stacked by hand): arbitrary direction.
   const length = Math.hypot(to.x - from.x, to.y - from.y);
   const direction =
     length > 0 ? { x: (to.x - from.x) / length, y: (to.y - from.y) / length } : { x: 1, y: 0 };
   const offset = BEND + rank * PARALLEL_STEP;
-  // À l'écran, y descend : la droite d'une direction (x, y) est (-y, x).
-  // Le sommet d'une courbe quadratique n'atteint que la moitié de son point de contrôle.
+  // On screen, y goes down: the right of a direction (x, y) is (-y, x).
+  // The top of a quadratic curve only reaches half of its control point.
   const control = {
     x: (from.x + to.x) / 2 - direction.y * offset * 2,
     y: (from.y + to.y) / 2 + direction.x * offset * 2,
@@ -73,14 +73,14 @@ export function edgePath(source: Box, target: Box, rank: number, bend?: Position
   }
 
   const [before, through, after] = [first, label, second].map((at) => shift(at, bend)) as [Position, Position, Position];
-  // Les extrémités glissent sur les bords, vers la nouvelle direction de départ et d'arrivée.
+  // The ends slide along the borders, towards the new departure and arrival directions.
   return {
     path: `M ${point(borderPoint(source, before))} Q ${point(before)} ${point(through)} Q ${point(after)} ${point(borderPoint(target, after))}`,
     label: through,
   };
 }
 
-/** Boucle d'un état sur lui-même, au coin supérieur droit. Ses extrémités ne bougent pas avec `bend`. */
+/** Loop of a state onto itself, at the top right corner. Its ends do not move with `bend`. */
 export function loopPath(box: Box, rank: number, bend?: Position): EdgePath {
   const size = LOOP_SIZE + rank * LOOP_STEP;
   const start = { x: box.x + box.width * 0.75, y: box.y };
@@ -88,7 +88,7 @@ export function loopPath(box: Box, rank: number, bend?: Position): EdgePath {
   const first = { x: start.x, y: start.y - size };
   const second = { x: end.x + size, y: end.y };
 
-  // Les deux moitiés de la courbe, coupée à l'étiquette.
+  // The two halves of the curve, cut at the label.
   const [a, b, c] = [between(start, first, 0.5), between(first, second, 0.5), between(second, end, 0.5)];
   const [ab, bc] = [between(a, b, 0.5), between(b, c, 0.5)];
   const label = between(ab, bc, 0.5);

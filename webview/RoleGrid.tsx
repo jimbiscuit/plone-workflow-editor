@@ -1,5 +1,5 @@
-// Les permissions d'un seul état contre les rôles : une case à cocher à chaque
-// croisement.
+// The permissions of a single state against the roles: a checkbox at each
+// intersection.
 
 import { type MouseEvent, useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
@@ -33,19 +33,19 @@ import { alertOf, problemsByCell } from "./problems";
 interface Props {
   view: WorkflowView;
   state: StateView;
-  /** Les colonnes de rôles, dans l'ordre. */
+  /** The role columns, in order. */
   roles: string[];
   onAddRole: (role: string) => void;
-  /** Le filtre des permissions, tel que saisi. */
+  /** The permission filter, as typed. */
   filter: string;
   problems: ProblemView[];
-  /** Faux quand le XML est invalide. */
+  /** False when the XML is invalid. */
   editable: boolean;
 }
 
 const PROMPT_WIDTH = 220;
 
-/** Le champ qui s'ouvre près du « + » : Entrée ajoute, Échap ou un clic ailleurs ferme. */
+/** The field that opens next to the “+”: Enter adds, Escape or a click elsewhere closes. */
 function RolePrompt({
   at,
   onSubmit,
@@ -60,8 +60,8 @@ function RolePrompt({
     <input
       type="text"
       className="role-prompt"
-      aria-label="Nom du rôle à ajouter"
-      placeholder="Nom du rôle, puis Entrée"
+      aria-label="Name of the role to add"
+      placeholder="Role name, then Enter"
       style={{ left: Math.max(4, Math.min(at.x, window.innerWidth - PROMPT_WIDTH - 4)), top: at.y, width: PROMPT_WIDTH }}
       autoFocus
       spellCheck={false}
@@ -84,17 +84,17 @@ export function RoleGrid({ view, state, roles: columns, onAddRole, filter, probl
   const clipboard = useContext(ClipboardContext);
   const allRows = stateRows(view, state.key);
   const matches = textFilter(filter);
-  /** Les lignes affichées : les actions sur une colonne ne visent qu'elles. */
+  /** The displayed rows: actions on a column only target them. */
   const rows = matches ? allRows.filter(({ permission }) => matches(permission)) : allRows;
   const visible = new Set(rows.map(({ permission }) => permission));
   const changes = useContext(ChangesContext);
-  // Les lignes supprimées sont placées parmi toutes les autres, puis filtrées comme elles.
+  // Deleted rows are placed among all the others, then filtered like them.
   const shownRows = shownStateRows(
     allRows.map(({ permission }) => permission),
     changes,
     state.key,
   ).filter((row) => (row.deleted ? !matches || matches(row.item) : visible.has(row.key)));
-  // Un rôle que l'état a perdu garde sa colonne, même une fois l'éditeur rouvert.
+  // A role the state lost keeps its column, even once the editor is reopened.
   const lost = Object.values(changes?.cells ?? {})
     .filter(({ stateKey }) => stateKey === state.key)
     .flatMap(({ permission, before }) => removedRoles(before, cellValue(state, permission)));
@@ -102,17 +102,17 @@ export function RoleGrid({ view, state, roles: columns, onAddRole, filter, probl
   const byCell = problemsByCell(problems);
   const [menu, setMenu] = useState<MenuState>();
   const closeMenu = useCallback(() => setMenu(undefined), []);
-  /** La colonne survolée, mise en évidence avec la ligne. */
+  /** The hovered column, highlighted along with the row. */
   const [hovered, setHovered] = useState<string | null>(null);
   const [prompt, setPrompt] = useState<{ x: number; y: number }>();
-  /** La colonne qu'on vient de demander, à amener dans la vue. */
+  /** The column that has just been requested, to be brought into view. */
   const [revealed, setRevealed] = useState<{ role: string }>();
   const scroller = useRef<HTMLDivElement>(null);
 
-  // Les actions d'un menu ouvert désignent des éléments qui ont pu changer.
+  // The actions of an open menu designate elements that may have changed.
   useEffect(closeMenu, [view, state.key, filter, editable, closeMenu]);
 
-  // Seul le défilement horizontal change : les en-têtes restent en haut.
+  // Only the horizontal scroll changes: the headers stay at the top.
   useEffect(() => {
     const grid = scroller.current;
     const header = revealed && grid?.querySelector<HTMLElement>(`th[data-role=${JSON.stringify(revealed.role)}]`);
@@ -120,7 +120,7 @@ export function RoleGrid({ view, state, roles: columns, onAddRole, filter, probl
       return;
     }
     const names = grid.querySelector<HTMLElement>("th.corner")!.offsetWidth;
-    // La colonne suivante aussi : après la dernière, c'est le « + ».
+    // The next column too: after the last one comes the “+”.
     const end = header.offsetLeft + header.offsetWidth + ((header.nextElementSibling as HTMLElement)?.offsetWidth ?? 0);
     if (header.offsetLeft - names < grid.scrollLeft) {
       grid.scrollLeft = header.offsetLeft - names;
@@ -134,7 +134,7 @@ export function RoleGrid({ view, state, roles: columns, onAddRole, filter, probl
     setRevealed({ role });
   };
 
-  /** Une seule édition, quel que soit le nombre de permissions. */
+  /** A single edit, whatever the number of permissions. */
   const change = (permissions: string[], patch: CellPatch) =>
     sendOperation({
       type: "changePermissionMaps",
@@ -147,12 +147,12 @@ export function RoleGrid({ view, state, roles: columns, onAddRole, filter, probl
       patch,
     );
 
-  /** Ouvre un menu d'en-tête, au clic comme au clic droit. */
+  /** Opens a header menu, on click as on right click. */
   const opens = (items: () => MenuItem[]) => (event: MouseEvent<HTMLElement>) => {
     event.preventDefault();
     event.stopPropagation();
     const offered = items().filter((item) => editable || item.always);
-    // Activé au clavier, le bouton n'a pas de position de pointeur.
+    // Activated with the keyboard, the button has no pointer position.
     const box = event.currentTarget.getBoundingClientRect();
     const keyboard = event.clientX === 0 && event.clientY === 0;
     setMenu(
@@ -163,14 +163,14 @@ export function RoleGrid({ view, state, roles: columns, onAddRole, filter, probl
   };
 
   const nothing = rows.length === 0;
-  /** Avec un filtre, le libellé dit que les lignes masquées ne sont pas touchées. */
-  const acquiredWhere = matches ? "sur les permissions affichées" : "partout";
-  const roleWhere = matches ? "pour les permissions affichées" : "pour toutes les permissions";
+  /** With a filter, the label says that hidden rows are not touched. */
+  const acquiredWhere = matches ? "on the displayed permissions" : "everywhere";
+  const roleWhere = matches ? "for the displayed permissions" : "for all permissions";
 
   const acquiredItems = (): MenuItem[] => [
-    { label: `Cocher « acquired » ${acquiredWhere}`, disabled: nothing, action: () => everywhere({ acquired: true }) },
+    { label: `Check “acquired” ${acquiredWhere}`, disabled: nothing, action: () => everywhere({ acquired: true }) },
     {
-      label: `Décocher « acquired » ${acquiredWhere}`,
+      label: `Uncheck “acquired” ${acquiredWhere}`,
       disabled: nothing,
       action: () => everywhere({ acquired: false }),
     },
@@ -180,26 +180,26 @@ export function RoleGrid({ view, state, roles: columns, onAddRole, filter, probl
     const copied = copyRole(view, state.key, role);
     return [
       {
-        label: `Copier le rôle « ${role} »`,
+        label: `Copy role “${role}”`,
         always: true,
-        // Rien à copier si l'état n'a ce rôle nulle part.
+        // Nothing to copy if the state has this role nowhere.
         disabled: copied === null,
         action: () => copy(copied),
       },
-      { label: `Cocher ${roleWhere}`, disabled: nothing, action: () => everywhere({ addRoles: [role] }) },
-      { label: `Décocher ${roleWhere}`, disabled: nothing, action: () => everywhere({ removeRoles: [role] }) },
+      { label: `Check ${roleWhere}`, disabled: nothing, action: () => everywhere({ addRoles: [role] }) },
+      { label: `Uncheck ${roleWhere}`, disabled: nothing, action: () => everywhere({ removeRoles: [role] }) },
     ];
   };
 
   const rowItems = (permission: string) => (): MenuItem[] => {
     const paste = clipboard && pasteOnRange(clipboard, { permissions: [permission], stateKeys: [state.key] });
     return [
-      { label: "Copier la permission", always: true, action: () => copy(copyPermission(view, state.key, permission)) },
-      // Seules une permission ou une case copiées se collent sur une ligne.
+      { label: "Copy the permission", always: true, action: () => copy(copyPermission(view, state.key, permission)) },
+      // Only a copied permission or cell can be pasted onto a row.
       ...(clipboard?.kind === "permission" && paste && "operation" in paste
         ? [
             {
-              label: `Coller « ${clipboard.permission} » de « ${clipboard.sourceId} » ici`,
+              label: `Paste “${clipboard.permission}” from “${clipboard.sourceId}” here`,
               action: () => sendOperation(paste.operation),
             },
           ]
@@ -211,7 +211,7 @@ export function RoleGrid({ view, state, roles: columns, onAddRole, filter, probl
     className: hovered === name ? "hovered" : undefined,
     onMouseEnter: () => setHovered(name),
   });
-  /** Aucun nom de rôle n'est vide. */
+  /** No role name is empty. */
   const ACQUIRED = "";
 
   return (
@@ -221,7 +221,7 @@ export function RoleGrid({ view, state, roles: columns, onAddRole, filter, probl
           <tr>
             <th className="corner">
               {rows.length === allRows.length ? allRows.length : `${rows.length} sur ${allRows.length}`} permissions ×{" "}
-              {roles.length} rôles
+              {roles.length} roles
             </th>
             <th
               scope="col"
@@ -244,8 +244,8 @@ export function RoleGrid({ view, state, roles: columns, onAddRole, filter, probl
               <button
                 type="button"
                 className="add-button"
-                title="Ajouter un rôle"
-                aria-label="Ajouter un rôle"
+                title="Add a role"
+                aria-label="Add a role"
                 disabled={!editable}
                 onClick={(event) => {
                   const box = event.currentTarget.getBoundingClientRect();
@@ -291,9 +291,9 @@ export function RoleGrid({ view, state, roles: columns, onAddRole, filter, probl
                   <button type="button" aria-haspopup="menu" onClick={opens(rowItems(permission))}>
                     {permission}
                   </button>
-                  {value === null && <span className="badge missing-badge">sans map</span>}
-                  {!declared && <span className="badge duplicate-badge">non déclarée</span>}
-                  {repeated && <span className="badge duplicate-badge">plusieurs maps</span>}
+                  {value === null && <span className="badge missing-badge">no map</span>}
+                  {!declared && <span className="badge duplicate-badge">undeclared</span>}
+                  {repeated && <span className="badge duplicate-badge">several maps</span>}
                   {changed && <ChangeMark kind={changed.kind} detail={beforeText(describeMap(changed.before))} />}
                   {alert && <AlertIcon alert={alert} />}
                 </th>
@@ -311,7 +311,7 @@ export function RoleGrid({ view, state, roles: columns, onAddRole, filter, probl
                     <input
                       type="checkbox"
                       aria-label={`acquired : ${permission}`}
-                      // Sans map, DCWorkflow acquiert la permission.
+                      // Without a map, DCWorkflow acquires the permission.
                       checked={value?.acquired ?? true}
                       disabled={!editable}
                       onChange={(event) => change([permission], { acquired: event.target.checked })}
@@ -348,7 +348,7 @@ export function RoleGrid({ view, state, roles: columns, onAddRole, filter, probl
               </tr>
             );
           })}
-          {/* `acquired`, les rôles et la colonne du « + ». */}
+          {/* `acquired`, the roles and the “+” column. */}
           <AddPermissionRow columns={roles.length + 2} disabled={!editable} />
         </tbody>
       </table>

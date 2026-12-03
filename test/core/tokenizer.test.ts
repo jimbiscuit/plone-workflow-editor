@@ -4,8 +4,8 @@ import { tokenize } from "../../src/core/xml/tokenizer";
 import { parseXml } from "../../src/core/xml/tree";
 import { fixtureFiles, fixtureVariants, readBytes, readFixture } from "./helpers";
 
-describe("aller-retour", () => {
-  it.each(fixtureFiles)("redonne les octets de %s", (path) => {
+describe("round trip", () => {
+  it.each(fixtureFiles)("gives back the bytes of %s", (path) => {
     const text = readFixture(path);
     const rebuilt = tokenize(text)
       .map(({ start, end }) => text.slice(start, end))
@@ -13,9 +13,9 @@ describe("aller-retour", () => {
     expect(Buffer.from(rebuilt, "utf8").equals(readBytes(path))).toBe(true);
   });
 
-  // La reconstitution réussit presque par construction : on vérifie aussi que
-  // chaque plage désigne le bon contenu.
-  it.each(fixtureVariants)("découpe correctement %s", (_, read) => {
+  // Reconstruction succeeds almost by construction: we also check that each
+  // range designates the right content.
+  it.each(fixtureVariants)("splits %s correctly", (_, read) => {
     const text = read();
     let position = 0;
     for (const token of tokenize(text)) {
@@ -64,7 +64,7 @@ describe("aller-retour", () => {
     expect(position).toBe(text.length);
   });
 
-  it("accepte un DOCTYPE, une instruction et un « > » dans un attribut", () => {
+  it("accepts a DOCTYPE, an instruction and a “>” in an attribute", () => {
     const text = '<?xml version="1.0"?>\n<!DOCTYPE a [ <!ELEMENT a ANY> ]>\n<?pi x?><a b="1>0"/>\n';
     expect(tokenize(text).map(({ type }) => type)).toEqual([
       "pi", "text", "doctype", "text", "pi", "emptyTag", "text",
@@ -72,32 +72,32 @@ describe("aller-retour", () => {
   });
 });
 
-describe("erreurs", () => {
+describe("errors", () => {
   it.each<[string, string, number, RegExp]>([
-    ["balise ouvrante non terminée", "<a>\n<b", 2, /non terminée/],
-    ["guillemet non fermé", '<a>\n<b c="1/>\n</a>', 2, /non terminée/],
-    ["guillemet oublié avant une autre balise", '<a>\n<b c="1/>\n<d e="2"/>\n</a>', 2, /sans valeur|mal formée|guillemet/],
-    ["attribut sans guillemets", "<a>\n<b c=1/></a>", 2, /sans guillemets/],
-    ["attribut sans valeur", "<a\n b/>", 2, /sans valeur/],
-    ["attributs collés", '<a b="1"c="2"/>', 1, /mal formée/],
-    ["attribut en double", '<a b="1"\n b="2"/>', 2, /en double/],
-    ["« & » isolé", "<a>\n\nA & B</a>", 3, /entité inconnue/],
-    ["entité inconnue dans un attribut", '<a b="&nbsp;"/>', 1, /entité inconnue/],
-    ["référence vers un caractère interdit", "<a>&#0;</a>", 1, /entité inconnue/],
-    ["référence hors d'Unicode", "<a>&#x110000;</a>", 1, /entité inconnue/],
-    ["caractère interdit", "<a>\n\u0001</a>", 2, /interdit/],
-    ["« < » isolé", "<a>\n1 < 2</a>", 2, /&lt;/],
-    ["commentaire non terminé", "<a>\n<!-- x </a>", 2, /Commentaire non terminé/],
-    ["« -- » dans un commentaire", "<a><!-- a -- b --></a>", 1, /interdit/],
-    ["CDATA non terminé", "<a><![CDATA[x</a>", 1, /CDATA non terminé/],
-    ["« ]]> » dans un texte", "<a>]]></a>", 1, /interdit/],
-    ["fermeture croisée", "<a>\n<b>\n</a>", 3, /<b> \(ligne 2\) n'est pas fermé/],
-    ["fermeture sans ouverture", "<a/>\n</a>", 2, /ne ferme aucune balise/],
-    ["balise non fermée", "<a>\n<b>\n", 2, /<b> n'est pas fermé/],
-    ["deux racines", "<a/>\n<b/>", 2, /un seul élément racine/],
-    ["texte après la racine", "<a/>\nx", 1, /en dehors/],
-    ["document vide", "\n", 2, /Aucun élément racine/],
-    ["déclaration XML mal placée", '\n<?xml version="1.0"?><a/>', 2, /tout début/],
+    ["unterminated opening tag", "<a>\n<b", 2, /Unterminated/],
+    ["unclosed quote", '<a>\n<b c="1/>\n</a>', 2, /Unterminated/],
+    ["forgotten quote before another tag", '<a>\n<b c="1/>\n<d e="2"/>\n</a>', 2, /without a value|malformed|quote/],
+    ["unquoted attribute", "<a>\n<b c=1/></a>", 2, /Unquoted/],
+    ["attribute without value", "<a\n b/>", 2, /without a value/],
+    ["attributes stuck together", '<a b="1"c="2"/>', 1, /malformed/],
+    ["duplicate attribute", '<a b="1"\n b="2"/>', 2, /Duplicate/],
+    ["lone “&”", "<a>\n\nA & B</a>", 3, /unknown entity/],
+    ["unknown entity in an attribute", '<a b="&nbsp;"/>', 1, /unknown entity/],
+    ["reference to a forbidden character", "<a>&#0;</a>", 1, /unknown entity/],
+    ["reference outside Unicode", "<a>&#x110000;</a>", 1, /unknown entity/],
+    ["forbidden character", "<a>\n\u0001</a>", 2, /forbidden/],
+    ["lone “<”", "<a>\n1 < 2</a>", 2, /&lt;/],
+    ["unterminated comment", "<a>\n<!-- x </a>", 2, /Unterminated comment/],
+    ["“--” in a comment", "<a><!-- a -- b --></a>", 1, /forbidden/],
+    ["unterminated CDATA", "<a><![CDATA[x</a>", 1, /Unterminated CDATA/],
+    ["“]]>” in a text", "<a>]]></a>", 1, /forbidden/],
+    ["crossed closing", "<a>\n<b>\n</a>", 3, /<b> \(line 2\) is not closed/],
+    ["closing without opening", "<a/>\n</a>", 2, /closes no tag/],
+    ["unclosed tag", "<a>\n<b>\n", 2, /<b> is not closed/],
+    ["two roots", "<a/>\n<b/>", 2, /only one root element/],
+    ["text after the root", "<a/>\nx", 1, /outside/],
+    ["empty document", "\n", 2, /No root element/],
+    ["misplaced XML declaration", '\n<?xml version="1.0"?><a/>', 2, /very start/],
   ])("%s", (_, text, line, message) => {
     let caught: unknown;
     try {
@@ -109,7 +109,7 @@ describe("erreurs", () => {
     expect(caught).toMatchObject({ line, message: expect.stringMatching(message) });
   });
 
-  it("ne lève que des XmlError sur un fichier tronqué à n'importe quelle position", () => {
+  it("only throws XmlError on a file truncated at any position", () => {
     const text = readFixture("synthetic.xml");
     let rejected = 0;
     for (let length = 0; length < text.length; length++) {
@@ -120,7 +120,7 @@ describe("erreurs", () => {
         rejected++;
       }
     }
-    // Seules les coupures après </dc-workflow> donnent un document complet.
+    // Only cuts after </dc-workflow> give a complete document.
     expect(rejected).toBe(text.lastIndexOf(">") + 1);
   });
 });

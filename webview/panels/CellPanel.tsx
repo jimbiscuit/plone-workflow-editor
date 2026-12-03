@@ -1,5 +1,5 @@
-// Éditeur de rôles d'une ou plusieurs cases. Chaque clic est une édition
-// relative : deux clics rapides ne s'écrasent pas.
+// Role editor for one or several cells. Each click is a relative edit: two quick
+// clicks do not overwrite each other.
 
 import { type KeyboardEvent, useContext, useState } from "react";
 import { acquiredChanged, describeMap, removedRoles, roleChange } from "../../src/core/diff/display";
@@ -24,7 +24,7 @@ import { problemsOfRange } from "../problems";
 import { ActionButton, Raw } from "./common";
 import { FormContext } from "./fields";
 
-/** Une case à cocher pour plusieurs cases : indéterminée si leurs valeurs diffèrent. */
+/** One checkbox for several cells: indeterminate if their values differ. */
 function TriCheckbox({
   label,
   checked,
@@ -67,19 +67,19 @@ export function CellEditor({ view, range }: { view: WorkflowView; range: CellRan
   const missing = values.filter((value) => value === null).length;
   const change = (patch: CellPatch) => sendOperation({ type: "changePermissionMaps", cells, ...patch });
 
-  // Sans map, DCWorkflow acquiert la permission.
+  // Without a map, DCWorkflow acquires the permission.
   const acquired = values.filter((value) => value?.acquired ?? true).length;
   const changes = useContext(ChangesContext);
   const diffs = cells.map(({ stateKey, permission }) => changes?.cells[cellKey(stateKey, permission)]);
-  // Un rôle retiré de partout reste proposé : on peut le remettre.
+  // A role removed from everywhere is still offered: it can be put back.
   const removed = diffs.flatMap((diff, index) => (diff ? removedRoles(diff.before, values[index]!) : []));
   const known = [...new Set([...knownRoles(view), ...removed])].sort();
-  /** `modified` si des cases de la sélection ont gagné le rôle et d'autres l'ont perdu. */
+  /** `modified` if some selected cells gained the role and others lost it. */
   const changeOf = (role: string): ChangeKind | undefined => {
     const kinds = new Set(diffs.flatMap((diff, index) => roleChange(diff, values[index]!, role) ?? []));
     return kinds.size > 1 ? "modified" : [...kinds][0];
   };
-  /** Une seule colonne : on peut copier un rôle de cet état. */
+  /** A single column: a role of this state can be copied. */
   const source = range.stateKeys.length === 1 ? stateOf(range.stateKeys[0]!) : null;
 
   const maps = cells.flatMap(({ stateKey, permission }) =>
@@ -99,11 +99,11 @@ export function CellEditor({ view, range }: { view: WorkflowView; range: CellRan
     <div className="cell-editor">
       {missing > 0 && (
         <p className="empty">
-          {cells.length === 1 ? "Pas de permission-map" : `Cases sans permission-map : ${missing}`} : la permission
-          est acquise, sans rôle.
+          {cells.length === 1 ? "No permission-map" : `Cells without a permission-map: ${missing}`}: the permission
+          is acquired, with no role.
         </p>
       )}
-      {repeated && <p className="broken-text">Plusieurs permission-maps pour une même permission : voir le XML.</p>}
+      {repeated && <p className="broken-text">Several permission-maps for the same permission: see the XML.</p>}
       {cells.length === 1 && diffs[0] && <p className="empty">{beforeText(describeMap(diffs[0].before))}</p>}
       <TriCheckbox
         label="acquired"
@@ -112,7 +112,7 @@ export function CellEditor({ view, range }: { view: WorkflowView; range: CellRan
         mixed={acquired > 0 && acquired < values.length}
         onToggle={() => change({ acquired: acquired < values.length })}
       />
-      <div className="roles" role="group" aria-label="Rôles">
+      <div className="roles" role="group" aria-label="Roles">
         {known.map((role) => {
           const count = values.filter((value) => value?.roles.includes(role)).length;
           return (
@@ -128,11 +128,11 @@ export function CellEditor({ view, range }: { view: WorkflowView; range: CellRan
                 <button
                   type="button"
                   className="link copy-role"
-                  title={`Copier le rôle « ${role} » : toutes les permissions où « ${source.id} » l'a`}
-                  aria-label={`Copier le rôle ${role}`}
+                  title={`Copy role “${role}”: all the permissions where “${source.id}” has it`}
+                  aria-label={`Copy role ${role}`}
                   onClick={() => copy(copyRole(view, source.key, role))}
                 >
-                  copier
+                  copy
                 </button>
               )}
             </div>
@@ -142,8 +142,8 @@ export function CellEditor({ view, range }: { view: WorkflowView; range: CellRan
       <input
         type="text"
         className="other-role"
-        aria-label="Autre rôle"
-        placeholder="Autre rôle, puis Entrée"
+        aria-label="Other role"
+        placeholder="Other role, then Enter"
         value={other}
         disabled={disabled}
         spellCheck={false}
@@ -153,7 +153,7 @@ export function CellEditor({ view, range }: { view: WorkflowView; range: CellRan
       <div className="actions">
         {missing > 0 && (
           <ActionButton onClick={() => change({ acquired: true })}>
-            {cells.length === 1 ? "Créer la map" : "Créer les maps"}
+            {cells.length === 1 ? "Create the map" : "Create the maps"}
           </ActionButton>
         )}
         <ActionButton
@@ -162,7 +162,7 @@ export function CellEditor({ view, range }: { view: WorkflowView; range: CellRan
             sendOperation({ type: "setPermissionMaps", cells: cells.map((cell) => ({ ...cell, value: null })) })
           }
         >
-          {cells.length === 1 ? "Retirer la map" : "Retirer les maps"}
+          {cells.length === 1 ? "Remove the map" : "Remove the maps"}
         </ActionButton>
       </div>
       <Raw excerpts={maps.flatMap((map) => map.raw)} />
@@ -170,27 +170,27 @@ export function CellEditor({ view, range }: { view: WorkflowView; range: CellRan
   );
 }
 
-/** Copier et coller des cases. */
+/** Copy and paste cells. */
 export function CellClipboard({ view, range }: { view: WorkflowView; range: CellRange }) {
   const clipboard = useContext(ClipboardContext);
   const paste = clipboard && pasteOnRange(clipboard, range);
   return (
     <div className="actions">
       <button type="button" onClick={() => copy(copyCells(view, range))}>
-        Copier
+        Copy
       </button>
       <ActionButton
         disabled={!paste || "error" in paste}
         onClick={() => paste && "operation" in paste && sendOperation(paste.operation)}
       >
-        Coller
+        Paste
       </ActionButton>
       {paste && "error" in paste && <p className="empty">{paste.error}</p>}
     </div>
   );
 }
 
-/** Panneau de droite quand des cases de la matrice sont sélectionnées. */
+/** Right panel when matrix cells are selected. */
 export function CellPanel({
   view,
   range,
@@ -214,15 +214,15 @@ export function CellPanel({
         <p className="empty">
           {state ? (
             <button type="button" className="link" onClick={() => onSelect({ kind: "state", key: state.key })}>
-              État {state.key}
+              State {state.key}
             </button>
           ) : (
-            `${stateKeys.length} états`
+            `${stateKeys.length} states`
           )}
         </p>
       </div>
       <CellClipboard view={view} range={range} />
-      {/* La clé vide le champ « Autre rôle » quand la sélection change. */}
+      {/* The key clears the “Other role” field when the selection changes. */}
       <CellEditor key={JSON.stringify(range)} view={view} range={range} />
     </>
   );

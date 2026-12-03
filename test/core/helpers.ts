@@ -6,18 +6,18 @@ import { attributeValue, type Element, parseXml, textContent, walk, type XmlDocu
 
 const FIXTURES = fileURLToPath(new URL("../fixtures/", import.meta.url));
 
-/** Tous les fichiers XML des fixtures, y compris ceux ajoutés dans `real/`. */
+/** All the XML files of the fixtures, including those added in `real/`. */
 export const fixtureFiles: string[] = readdirSync(FIXTURES, { recursive: true, encoding: "utf8" })
   .filter((path) => path.toLowerCase().endsWith(".xml"))
   .sort();
 
 export const readBytes = (path: string): Buffer => readFileSync(join(FIXTURES, path));
 
-/** Décodage strict, qui garde le BOM. */
+/** Strict decoding, which keeps the BOM. */
 export const readFixture = (path: string): string =>
   new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readBytes(path));
 
-/** Chaque fixture telle quelle, puis en CRLF et avec un BOM. */
+/** Each fixture as is, then in CRLF and with a BOM. */
 export const fixtureVariants: [string, () => string][] = fixtureFiles.flatMap((path) => {
   const lf = () => readFixture(path).replace(/^﻿/, "").replace(/\r\n/g, "\n");
   return [
@@ -31,7 +31,7 @@ export const load = (path: string): XmlDocument => parseXml(readFixture(path));
 
 export const apply = (document: XmlDocument, edits: TextEdit[]): string => applyEdits(document.text, edits);
 
-/** Tous les éléments portant ce nom, éventuellement avec cette valeur d'attribut. */
+/** All elements with this name, optionally with this attribute value. */
 export function findAll(root: Element, name: string, attribute?: [string, string]): Element[] {
   return [...walk(root)].filter(
     (element) =>
@@ -47,12 +47,12 @@ export function find(root: Element, name: string, attribute?: [string, string]):
   return found;
 }
 
-/** Numéro (à partir de 1) de la ligne qui contient `offset`. */
+/** Number (starting at 1) of the line containing `offset`. */
 export const lineNumber = (text: string, offset: number): number => text.slice(0, offset).split("\n").length;
 
 /**
- * Texte attendu : à partir de la ligne `at`, retire `remove` lignes et ajoute
- * `added`. Comparer à ce résultat vérifie le diff exact.
+ * Expected text: starting at line `at`, removes `remove` lines and adds
+ * `added`. Comparing with this result checks the exact diff.
  */
 export function withLines(text: string, at: number, remove: number, ...added: string[]): string {
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
@@ -68,7 +68,7 @@ export interface Snapshot {
   children: Snapshot[];
 }
 
-/** Contenu d'un élément, indépendant de sa mise en forme. */
+/** Content of an element, independent of its formatting. */
 export function snapshot(document: XmlDocument, element: Element = document.root): Snapshot {
   return {
     name: element.name,

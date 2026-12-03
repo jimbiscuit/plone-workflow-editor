@@ -37,20 +37,20 @@ const found = (text: string, shown: TranslationsView | null = null) =>
   searchGraph(view, shown, text).map(({ ref }) => `${ref.kind}:${ref.key}`);
 
 describe("searchGraph", () => {
-  it("ne rend rien sans texte", () => {
+  it("returns nothing without text", () => {
     expect(found("")).toEqual([]);
     expect(found("   ")).toEqual([]);
   });
 
-  it("cherche les identifiants et les titres, sans casse ni accents", () => {
+  it("searches ids and titles, ignoring case and accents", () => {
     expect(found("BROUIL")).toEqual(["state:draft"]);
     expect(found("publie")).toEqual(["state:published", "transition:publish"]);
     expect(found(" jamais ")).toEqual(["transition:orphan"]);
     expect(found("zzz")).toEqual([]);
   });
 
-  it("place d'abord les identifiants qui commencent par le texte, puis ceux qui le contiennent, puis les titres", () => {
-    // « a » : au début de trois identifiants, au milieu de « draft » et « orphan », puis dans un titre seul.
+  it("puts first the ids starting with the text, then those containing it, then the titles", () => {
+    // “a”: at the start of three ids, in the middle of “draft” and “orphan”, then in a title only.
     expect(found("a")).toEqual([
       "state:abandoned",
       "state:abandoned#2",
@@ -61,7 +61,7 @@ describe("searchGraph", () => {
     ]);
   });
 
-  it("cherche aussi la traduction chargée, et la donne", () => {
+  it("also searches the loaded translation, and gives it", () => {
     expect(found("ontw")).toEqual([]);
     expect(found("ontw", translations)).toEqual(["state:draft"]);
     expect(searchGraph(view, translations, "ontw")[0]).toMatchObject({
@@ -74,16 +74,16 @@ describe("searchGraph", () => {
 });
 
 describe("graphTargets", () => {
-  it("cadre le nœud d'un état, doublon compris", () => {
+  it("frames the node of a state, duplicates included", () => {
     expect(graphTargets(view, { kind: "state", key: "abandoned#2" })).toEqual(["abandoned#2"]);
   });
 
-  it("cadre les sources et les cibles des flèches d'une transition, chacune une fois", () => {
+  it("frames the sources and targets of the arrows of a transition, each one once", () => {
     expect(graphTargets(view, { kind: "transition", key: "abandon" })).toEqual(["draft", "abandoned", "published"]);
     expect(graphTargets(view, { kind: "transition", key: "touch" })).toEqual(["published"]);
   });
 
-  it("ne cadre rien pour une orpheline, le workflow ou un élément disparu", () => {
+  it("frames nothing for an orphan, the workflow or a disappeared element", () => {
     expect(graphTargets(view, { kind: "transition", key: "orphan" })).toEqual([]);
     expect(graphTargets(view, { kind: "workflow" })).toEqual([]);
     expect(graphTargets(view, { kind: "state", key: "disparu" })).toEqual([]);

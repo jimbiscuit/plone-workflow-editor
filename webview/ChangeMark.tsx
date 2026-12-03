@@ -1,20 +1,20 @@
-// Les marques des différences avec le dernier commit. Le signe et l'infobulle
-// doublent la couleur ; leur forme carrée les distingue des anomalies, rondes.
+// The marks of the differences with the last commit. The sign and the tooltip
+// double the color; their square shape tells them apart from the round problems.
 
 import { createContext, type ReactNode } from "react";
 import type { ChangeKind, EntityDiff, WorkflowDiff } from "../src/core/diff/types";
 
-/** Celles de la dernière vue reçue ; `null` sans différence à montrer. */
+/** Those of the last view received; `null` without differences to show. */
 export const ChangesContext = createContext<WorkflowDiff | null>(null);
 
 const SYMBOLS: Record<ChangeKind, string> = { added: "+", modified: "~", deleted: "−" };
 export const CHANGE_LABELS: Record<ChangeKind, string> = {
-  added: "Ajouté depuis le dernier commit",
-  modified: "Modifié depuis le dernier commit",
-  deleted: "Supprimé depuis le dernier commit",
+  added: "Added since the last commit",
+  modified: "Modified since the last commit",
+  deleted: "Deleted since the last commit",
 };
 
-export const beforeText = (value: string): string => `Au dernier commit : ${value === "" ? "(vide)" : value}`;
+export const beforeText = (value: string): string => `At the last commit: ${value === "" ? "(empty)" : value}`;
 
 export function ChangeMark({ kind, detail, className }: { kind: ChangeKind; detail?: string; className?: string }) {
   const text = detail ? `${CHANGE_LABELS[kind]}\n${detail}` : CHANGE_LABELS[kind];
@@ -31,13 +31,13 @@ export function ChangeMark({ kind, detail, className }: { kind: ChangeKind; deta
 }
 
 export const renameText = ({ renamedFrom }: EntityDiff): string | undefined =>
-  renamedFrom === null ? undefined : `Renommé (avant : ${renamedFrom})`;
+  renamedFrom === null ? undefined : `Renamed (previously: ${renamedFrom})`;
 
 export function EntityMark({ diff, className }: { diff: EntityDiff; className?: string }) {
   return <ChangeMark kind={diff.kind} detail={renameText(diff)} className={className} />;
 }
 
-/** Un élément supprimé : visible à son ancienne place, sans aucune action. */
+/** A deleted element: visible at its former place, without any action. */
 export function RemovedRow({ children }: { children: ReactNode }) {
   return (
     <span className="removed-row change-bar deleted">

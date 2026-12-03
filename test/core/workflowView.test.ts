@@ -12,7 +12,7 @@ const nodeKeys = (view: WorkflowView) => [...view.states, ...view.ghosts].map(({
 const definitions = fixtureFiles.filter((path) => !path.endsWith("workflows.xml"));
 
 describe("uniqueKeys", () => {
-  it("numérote les doublons sans prendre un identifiant existant", () => {
+  it("numbers duplicates without taking an existing id", () => {
     expect(uniqueKeys(["a", "a", "a"])).toEqual(["a", "a#2", "a#3"]);
     expect(uniqueKeys(["a", "a", "a#2"])).toEqual(["a", "a#3", "a#2"]);
     expect(uniqueKeys(["a#2", "a", "a"])).toEqual(["a#2", "a", "a#3"]);
@@ -20,9 +20,9 @@ describe("uniqueKeys", () => {
   });
 });
 
-describe("buildView sur toutes les fixtures", () => {
+describe("buildView on all fixtures", () => {
   it.each(fixtureVariants.filter(([name]) => !name.includes("workflows.xml")))(
-    "%s : clés uniques, flèches entre nœuds existants, vue sérialisable",
+    "%s: unique keys, arrows between existing nodes, serializable view",
     (_, read) => {
       const view = viewOf(parseXml(read()));
       const keys = nodeKeys(view);
@@ -37,7 +37,7 @@ describe("buildView sur toutes les fixtures", () => {
     },
   );
 
-  it.each(definitions)("%s : locate retrouve chaque état et chaque transition", (path) => {
+  it.each(definitions)("%s: locate finds each state and each transition", (path) => {
     const document = load(path);
     const workflow = buildWorkflow(document);
     const view = buildView(document, workflow);
@@ -52,7 +52,7 @@ describe("buildView sur toutes les fixtures", () => {
   });
 });
 
-describe("buildView sur les fichiers réels", () => {
+describe("buildView on the real files", () => {
   it.each<[string, number, number, string[], string[]]>([
     [
       "article127_workflow",
@@ -64,7 +64,7 @@ describe("buildView sur les fichiers réels", () => {
     ["codt_uniquelicence_workflow", 18, 59, [], ["check_completion"]],
     ["envclassone_workflow", 16, 40, ["state:pre_analysis", "transition:complete"], []],
     ["ticket_workflow", 9, 12, [], []],
-  ])("%s : %i états, %i flèches, fantômes et orphelines", (name, states, edges, ghosts, orphans) => {
+  ])("%s: %i states, %i arrows, ghosts and orphans", (name, states, edges, ghosts, orphans) => {
     const view = real(name);
     expect(view.states).toHaveLength(states);
     expect(view.edges).toHaveLength(edges);
@@ -73,7 +73,7 @@ describe("buildView sur les fichiers réels", () => {
     expect(view.initialStateKey).toBe(view.initialState);
   });
 
-  it("envclassone : deux nœuds « abandoned », la cible est la première occurrence", () => {
+  it("envclassone: two “abandoned” nodes, the target is the first occurrence", () => {
     const view = real("envclassone_workflow");
     expect(view.states.filter(({ id }) => id === "abandoned").map(({ key }) => key)).toEqual([
       "abandoned",
@@ -87,7 +87,7 @@ describe("buildView sur les fichiers réels", () => {
     expect(new Set(abandons.map(({ target }) => target))).toEqual(new Set(["abandoned"]));
   });
 
-  it("article127 : signale l'expression du guard et trace les références cassées", () => {
+  it("article127: reports the guard expression and draws the broken references", () => {
     const view = real("article127_workflow");
     expect(new Set(view.edges.flatMap((edge) => edge.expression ?? []))).toEqual(
       new Set(["python: 'FD' not in here.getProcedureChoice()"]),
@@ -101,7 +101,7 @@ describe("buildView sur les fichiers réels", () => {
   });
 });
 
-describe("buildView sur les cas limites", () => {
+describe("buildView on edge cases", () => {
   const view = viewOf(
     parseXml(
       [
@@ -125,21 +125,21 @@ describe("buildView sur les cas limites", () => {
     ),
   );
 
-  it("new_state vide : une boucle par exit-transition, même répétée", () => {
+  it("empty new_state: one loop per exit-transition, even repeated", () => {
     expect(view.edges.slice(0, 2)).toMatchObject([
       { key: "a>stay", source: "a", target: "a" },
       { key: "a>stay#2", source: "a", target: "a" },
     ]);
   });
 
-  it("crée un seul fantôme par nom manquant, sans collision avec un état", () => {
+  it("creates a single ghost per missing name, without colliding with a state", () => {
     expect(view.ghosts).toEqual([
       { key: "??state:nowhere", missing: "state", name: "nowhere" },
       { key: "?transition:gone", missing: "transition", name: "gone" },
     ]);
   });
 
-  it("lit la première transition en double et liste l'autre comme non montrée", () => {
+  it("reads the first duplicated transition and lists the other one as not shown", () => {
     expect(view.edges.find((edge) => edge.transitionId === "twice")).toMatchObject({
       target: "a",
       transitionKey: "twice",
@@ -148,11 +148,11 @@ describe("buildView sur les cas limites", () => {
     expect(view.orphanTransitionKeys).toEqual(["twice#2"]);
   });
 
-  it("un initial_state inexistant ne marque aucun nœud", () => {
+  it("a missing initial_state marks no node", () => {
     expect(view.initialStateKey).toBeNull();
   });
 
-  it("fournit les sections non gérées comme extraits désindentés", () => {
+  it("provides unmanaged sections as unindented excerpts", () => {
     const synthetic = viewOf(load("synthetic.xml"));
     expect(synthetic.raw).toHaveLength(3);
     expect(synthetic.raw[1]).toBe('<script script_id="after_publish" type="Script (Python)"/>');

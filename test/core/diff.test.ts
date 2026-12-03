@@ -63,19 +63,19 @@ const BASE = `<?xml version="1.0"?>
 const TOOL_FILES = fixtureFiles.filter((path) => path.endsWith("workflows.xml"));
 const DEFINITIONS = fixtureVariants.filter(([name]) => !name.includes("workflows.xml"));
 
-describe("sans changement", () => {
-  it.each(DEFINITIONS)("%s, face à sa version LF", (name, text) => {
+describe("without changes", () => {
+  it.each(DEFINITIONS)("%s, against its LF version", (name, text) => {
     const original = readFixture(name.replace(/ \(.*\)$/, ""));
     expect(diff(original, text())).toBeNull();
   });
 
-  it.each(TOOL_FILES)("%s, en CRLF avec BOM", (path) => {
+  it.each(TOOL_FILES)("%s, in CRLF with BOM", (path) => {
     const text = readFixture(path);
     const other = "﻿" + text.replace(/^﻿/, "").replace(/\r?\n/g, "\r\n");
     expect(diffWorkflowsTool(toolSide(text), toolSide(other))).toBeNull();
   });
 
-  it("ignore la mise en forme, les commentaires et les écritures équivalentes", () => {
+  it("ignores formatting, comments and equivalent writings", () => {
     const after = BASE.replace('title="W"', "title='&#87;'")
       .replace("<permission>View</permission>", "<!-- vue --><permission>\n   View\n </permission>")
       .replace('acquired="False"', "acquired='false'")
@@ -85,7 +85,7 @@ describe("sans changement", () => {
     expect(diff(BASE, after)).toBeNull();
   });
 
-  it("ignore le réordonnancement", () => {
+  it("ignores reordering", () => {
     const states = /( <state state_id="draft"[\s\S]*?<\/state>\n)( <state state_id="published"[\s\S]*?<\/state>\n)/;
     const after = BASE.replace(states, "$2$1")
       .replace(" <permission>View</permission>\n <permission>Edit</permission>", " <permission>Edit</permission>\n <permission>View</permission>")
@@ -99,7 +99,7 @@ describe("sans changement", () => {
 });
 
 describe("definition.xml", () => {
-  it("marque tout comme ajouté sans version au commit", () => {
+  it("marks everything as added without a committed version", () => {
     const result = diffWorkflow(null, side(BASE))!;
     expect(result.workflow?.kind).toBe("added");
     expect(Object.values(result.states).map(({ kind }) => kind)).toEqual(["added", "added"]);
@@ -108,14 +108,14 @@ describe("definition.xml", () => {
     expect(result.cells).toEqual({});
   });
 
-  it("donne l'ancienne valeur d'un champ modifié", () => {
+  it("gives the old value of a modified field", () => {
     const result = diff(BASE, edit(BASE, { type: "setState", key: "draft", changes: { title: "Brouillon" } }))!;
     expect(result.states).toMatchObject({ draft: { kind: "modified", fields: { title: "Draft" } } });
     expect(result.workflow).toBeNull();
     expect(result.edges).toEqual({});
   });
 
-  it("marque les flèches d'une transition modifiée, et les listes de son guard", () => {
+  it("marks the arrows of a modified transition, and the lists of its guard", () => {
     const after = edit(BASE, {
       type: "setTransition",
       key: "publish",
@@ -130,29 +130,29 @@ describe("definition.xml", () => {
     expect(result.states).toEqual({});
   });
 
-  it("sépare les éléments supprimés, avec le voisin qu'ils suivaient", () => {
+  it("separates deleted elements, with the neighbor they followed", () => {
     const result = diff(BASE, edit(BASE, { type: "deleteState", key: "published" }))!;
     expect(result.deleted.states).toMatchObject([{ key: "published", after: "draft" }]);
     expect(result.deleted.edges.map(({ key }) => key)).toEqual(["published>retract"]);
-    // `publish` mène désormais à un état manquant : sa flèche est modifiée.
+    // `publish` now leads to a missing state: its arrow is modified.
     expect(result.edges).toEqual({ "draft>publish": "modified" });
     expect(result.states).toEqual({});
   });
 
-  it("ne colore pas l'état dont seule une flèche change", () => {
+  it("does not color a state of which only an arrow changes", () => {
     const result = diff(BASE, edit(BASE, { type: "deleteExit", edge: "published>retract" }))!;
     expect(result.states).toEqual({});
     expect(result.deleted.edges).toHaveLength(1);
     expect(result.deleted.transitions).toEqual([]);
   });
 
-  it("suit une transition supprimée, orpheline ou non", () => {
+  it("follows a deleted transition, orphan or not", () => {
     const result = diff(BASE, edit(BASE, { type: "deleteTransition", key: "alone" }))!;
     expect(result.deleted.transitions).toMatchObject([{ key: "alone", after: "retract", orphan: true }]);
     expect(result.deleted.edges).toEqual([]);
   });
 
-  it("compare les permissions case par case", () => {
+  it("compares permissions cell by cell", () => {
     const after = edit(BASE, {
       type: "setPermissionMaps",
       cells: [
@@ -173,7 +173,7 @@ describe("definition.xml", () => {
     expect(removed.deleted.rows).toEqual([]);
   });
 
-  it("signale les permissions gérées et les lignes disparues", () => {
+  it("reports managed permissions and disappeared rows", () => {
     const after = edit(BASE, { type: "removePermission", name: "Edit", removeMaps: false });
     const result = diff(BASE, after)!;
     expect(result.permissions.deleted).toEqual([{ item: "Edit", after: "View" }]);
@@ -181,7 +181,7 @@ describe("definition.xml", () => {
     expect(result.workflow?.kind).toBe("modified");
   });
 
-  it("compare les variables", () => {
+  it("compares variables", () => {
     const after = edit(BASE, {
       type: "setVariable",
       key: "action",
@@ -192,7 +192,7 @@ describe("definition.xml", () => {
     expect(result.workflow?.kind).toBe("modified");
   });
 
-  it("signale un élément non géré comme retiré puis ajouté", () => {
+  it("reports an unmanaged element as removed then added", () => {
     const result = diff(BASE, BASE.replace('script_id="s"', 'script_id="t"'))!;
     expect(result.workflow?.raw).toEqual({
       added: [0],
@@ -200,7 +200,7 @@ describe("definition.xml", () => {
     });
   });
 
-  it("reconnaît le renommage d'un état, sans marquer les références mises à jour", () => {
+  it("recognizes the rename of a state, without marking the updated references", () => {
     const result = diff(BASE, edit(BASE, { type: "renameState", key: "draft", id: "private" }))!;
     expect(result.states).toMatchObject({ private: { kind: "modified", renamedFrom: "draft", fields: {} } });
     expect(result.transitions).toEqual({});
@@ -210,17 +210,17 @@ describe("definition.xml", () => {
     expect(result.deleted.edges).toEqual([]);
   });
 
-  it("reconnaît le renommage d'une transition", () => {
+  it("recognizes the rename of a transition", () => {
     const result = diff(BASE, edit(BASE, { type: "renameTransition", key: "publish", id: "submit" }))!;
     expect(result.transitions).toMatchObject({ submit: { renamedFrom: "publish", fields: {} } });
-    // La flèche est tout ce que le graphe montre de la transition.
+    // The arrow is all the graph shows of the transition.
     expect(result.edges).toEqual({ "draft>submit": "modified" });
     expect(result.states).toEqual({});
     expect(result.deleted.edges).toEqual([]);
     expect(result.deleted.transitions).toEqual([]);
   });
 
-  it("reconnaît un état et une transition renommés ensemble", () => {
+  it("recognizes a state and a transition renamed together", () => {
     const after = edit(
       BASE,
       { type: "renameState", key: "published", id: "online" },
@@ -233,7 +233,7 @@ describe("definition.xml", () => {
     expect(result.deleted.edges).toEqual([]);
   });
 
-  it("ne devine pas un renommage accompagné d'un autre changement", () => {
+  it("does not guess a rename that comes with another change", () => {
     const after = edit(
       BASE,
       { type: "renameState", key: "draft", id: "private" },
@@ -244,7 +244,7 @@ describe("definition.xml", () => {
     expect(result.deleted.states.map(({ key }) => key)).toEqual(["draft"]);
   });
 
-  it("ne choisit pas entre deux candidats", () => {
+  it("does not choose between two candidates", () => {
     const twins = BASE.replace(
       " <transition transition_id=\"publish\"",
       ' <state state_id="a" title="X"/>\n <transition transition_id="publish"',
@@ -255,7 +255,7 @@ describe("definition.xml", () => {
     expect(result.deleted.states).toHaveLength(1);
   });
 
-  it("apparie les identifiants en double par leur rang", () => {
+  it("matches duplicate ids by their rank", () => {
     const doubled = BASE.replace(
       " <transition transition_id=\"publish\"",
       ' <state state_id="draft" title="Second"/>\n <transition transition_id="publish"',
@@ -266,8 +266,8 @@ describe("definition.xml", () => {
   });
 });
 
-describe("affichage des suppressions", () => {
-  it("replace les éléments après leur voisin", () => {
+describe("display of deletions", () => {
+  it("puts elements back after their neighbor", () => {
     const shown = interleave(
       ["a", "b"],
       [
@@ -282,7 +282,7 @@ describe("affichage des suppressions", () => {
     expect(shown.map(({ key, deleted }) => (deleted ? `-${key}` : key))).toEqual(["-x", "-w", "a", "-y", "-z", "b"]);
   });
 
-  it("transforme le fantôme d'un état encore visé, sans en ajouter un", () => {
+  it("turns the ghost of a state still targeted, without adding one", () => {
     const after = edit(BASE, { type: "deleteState", key: "published" });
     const view = side(after).view;
     const overlay = graphOverlay(view, diff(BASE, after));
@@ -293,7 +293,7 @@ describe("affichage des suppressions", () => {
     ]);
   });
 
-  it("ajoute un nœud pour un état supprimé que rien ne vise", () => {
+  it("adds a node for a deleted state that nothing targets", () => {
     const after = BASE.replace(/ <state state_id="published"[\s\S]*?<\/state>\n/, "").replace(
       'new_state="published"',
       'new_state=""',
@@ -303,7 +303,7 @@ describe("affichage des suppressions", () => {
     expect(overlay.edges.map(({ source, target }) => [source, target])).toEqual([[overlay.nodes[0]!.id, "draft"]]);
   });
 
-  it("n'ajoute rien quand la différence est en retard sur la vue", () => {
+  it("adds nothing when the diff lags behind the view", () => {
     const after = edit(BASE, { type: "deleteState", key: "published" });
     expect(graphOverlay(side(BASE).view, diff(BASE, after))).toEqual({
       deletedGhosts: new Set(),
@@ -339,7 +339,7 @@ describe("workflows.xml", () => {
     .replace('<type type_id="File"/>', '<type type_id="File"><bound-workflow workflow_id="a_workflow"/></type>\n  <type type_id="Event"/>');
   const result = diffWorkflowsTool(toolSide(TOOL), toolSide(after))!;
 
-  it("compare les déclarations, les types et la chaîne par défaut", () => {
+  it("compares the declarations, the types and the default chain", () => {
     expect(result.types).toMatchObject({
       File: { kind: "modified", before: { workflows: [] } },
       Event: { kind: "added" },
@@ -349,7 +349,7 @@ describe("workflows.xml", () => {
     expect(result.defaultChain).toMatchObject({ kind: "modified", before: { workflows: ["a_workflow"] } });
   });
 
-  it("garde le bloc d'un workflow disparu", () => {
+  it("keeps the block of a disappeared workflow", () => {
     const groups = mergeWorkflowGroups(toolSide(after).view, result);
     expect(groups.workflows.find(({ workflowId }) => workflowId === "b_workflow")).toMatchObject({
       deleted: true,
@@ -358,7 +358,7 @@ describe("workflows.xml", () => {
     expect(groups.formerDefault).toBe("a_workflow");
   });
 
-  it("marque tout comme ajouté sans version au commit", () => {
+  it("marks everything as added without a committed version", () => {
     const added = diffWorkflowsTool(null, toolSide(TOOL))!;
     expect(Object.values(added.types).map(({ kind }) => kind)).toEqual(["added", "added", "added"]);
     expect(added.defaultChain?.kind).toBe("added");

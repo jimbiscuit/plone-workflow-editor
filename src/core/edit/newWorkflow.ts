@@ -1,13 +1,13 @@
-// Le contenu du `definition.xml` d'un nouveau workflow.
+// The content of the `definition.xml` of a new workflow.
 
 import { buildWorkflow } from "../model/dcworkflow";
 import { attributeValue, parseXml } from "../xml/tree";
 import { applyEdits, coalesce, setAttr } from "./primitives";
 
-/** Les variables de tout nouveau workflow : elles tiennent l'historique. */
+/** The variables of every new workflow: they hold the history. */
 export const STANDARD_VARIABLES: readonly string[] = ["action", "actor", "comments", "review_history", "time"];
 
-/** Une variable standard, telle que l'écrit un export GenericSetup. */
+/** A standard variable, as written by a GenericSetup export. */
 function variable(
   id: string,
   [forStatus, updateAlways]: [boolean, boolean],
@@ -20,7 +20,7 @@ function variable(
     ` <variable variable_id="${id}" for_catalog="False" for_status="${flag(forStatus)}" update_always="${flag(updateAlways)}">`,
     `  <description>${description}</description>`,
     "  <default>",
-    // L'export laisse une ligne de blancs avant l'expression.
+    // The export leaves a line of whitespace before the expression.
     "   ",
     `   <expression>${expression}</expression>`,
     "  </default>",
@@ -32,8 +32,8 @@ function variable(
 }
 
 /**
- * Un workflow prêt à compléter : un état initial `creation` et les variables
- * qui tiennent l'historique. `workflowId` doit avoir été vérifié.
+ * A workflow ready to be completed: an initial state `creation` and the variables
+ * that hold the history. `workflowId` must have been checked.
  */
 export function skeletonDefinition(workflowId: string, eol: "\n" | "\r\n"): string {
   return [
@@ -58,8 +58,8 @@ export function skeletonDefinition(workflowId: string, eol: "\n" | "\r\n"): stri
 }
 
 /**
- * La copie d'un `definition.xml` : seul `workflow_id` change, et `title` s'il
- * le répétait. Lève une `XmlError` si la source n'est pas un workflow lisible.
+ * A copy of a `definition.xml`: only `workflow_id` changes, and `title` if it
+ * repeated it. Throws an `XmlError` if the source is not a readable workflow.
  */
 export function copyDefinition(source: string, workflowId: string): string {
   const document = parseXml(source);

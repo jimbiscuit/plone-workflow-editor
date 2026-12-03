@@ -4,7 +4,7 @@ import { join } from "node:path";
 import * as vscode from "vscode";
 import { LAYOUT_SETTING, LayoutStore } from "../../src/extension/layoutStore";
 
-/** Les trois modes de `ploneWorkflow.layout.mode`, avec le vrai système de fichiers de VS Code. */
+/** The three modes of `ploneWorkflow.layout.mode`, with the real VS Code file system. */
 export async function checkLayoutStore(directory: string): Promise<void> {
   const folder = join(directory, "layout");
   await mkdir(folder);
@@ -33,22 +33,22 @@ export async function checkLayoutStore(directory: string): Promise<void> {
     await Promise.all([store.save(uri, a), store.save(uri, b)]);
     assert.deepEqual(await store.load(uri), { ...a, ...b });
     await noFile();
-    console.log("ok - layout workspaceState (défaut) : mémorise sans créer de fichier");
+    console.log("ok - layout workspaceState (default): stores without creating a file");
 
     assert.equal(await store.reset(uri), true);
     assert.deepEqual(await store.load(uri), {});
-    // Une réorganisation demandée pendant une écriture passe après elle.
+    // A rearrangement requested during a write goes after it.
     const [, forgotten] = await Promise.all([store.save(uri, a), store.reset(uri)]);
     assert.equal(forgotten, true);
     assert.deepEqual(await store.load(uri), {});
-    console.log("ok - layout workspaceState : réorganiser oublie les positions");
+    console.log("ok - layout workspaceState: rearranging forgets the positions");
 
     await setMode("auto");
     await store.save(uri, { a: { x: 9, y: 9 } });
     assert.deepEqual(await store.load(uri), {});
     assert.equal(await store.reset(uri), true);
     await noFile();
-    console.log("ok - layout auto : rien n'est lu ni écrit");
+    console.log("ok - layout auto: nothing is read or written");
 
     await setMode("file");
     assert.deepEqual(await store.load(uri), {});
@@ -60,17 +60,17 @@ export async function checkLayoutStore(directory: string): Promise<void> {
     const { mtimeMs } = await stat(file);
     await new Promise((done) => setTimeout(done, 50));
     await store.save(uri, a);
-    assert.equal((await stat(file)).mtimeMs, mtimeMs, "fichier réécrit sans changement");
+    assert.equal((await stat(file)).mtimeMs, mtimeMs, "file rewritten without changes");
     assert.deepEqual(warnings, []);
-    console.log("ok - layout file : crée le fichier, garde les entrées absentes, pas de réécriture inutile");
+    console.log("ok - layout file: creates the file, keeps absent entries, no useless rewrite");
 
     assert.equal(await store.reset(uri), true);
     await noFile();
-    assert.equal(await store.reset(uri), true, "sans fichier, il n'y a rien à effacer");
+    assert.equal(await store.reset(uri), true, "without a file, there is nothing to erase");
     assert.deepEqual(warnings, []);
     await store.save(uri, { ...a, ...b });
     assert.equal(await readFile(file, "utf8"), written);
-    console.log("ok - layout file : réorganiser supprime le fichier, recréé au déplacement suivant");
+    console.log("ok - layout file: rearranging deletes the file, recreated at the next move");
 
     const conflict = `<<<<<<< HEAD\n${written}>>>>>>> autre\n`;
     await writeFile(file, conflict);
@@ -81,14 +81,14 @@ export async function checkLayoutStore(directory: string): Promise<void> {
     assert.equal(await store.reset(uri), false);
     assert.equal(await readFile(file, "utf8"), conflict);
     assert.equal(warnings.length, 3);
-    console.log("ok - layout file : un fichier illisible est signalé, jamais écrasé ni supprimé");
+    console.log("ok - layout file: an unreadable file is reported, never overwritten or deleted");
 
-    // `definition.xml` est ici un fichier : rien ne peut être créé « dedans ».
+    // `definition.xml` is a file here: nothing can be created “inside” it.
     await writeFile(uri.fsPath, "");
     warnings.length = 0;
     await store.save(vscode.Uri.joinPath(uri, "definition.xml"), a);
-    assert.equal(warnings.length, 1, "échec d'accès non signalé");
-    console.log("ok - layout file : un échec d'accès au fichier est signalé");
+    assert.equal(warnings.length, 1, "access failure not reported");
+    console.log("ok - layout file: a file access failure is reported");
   } finally {
     await setMode(undefined);
   }

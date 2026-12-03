@@ -34,7 +34,7 @@ export async function run(): Promise<void> {
   const extension = vscode.extensions.getExtension<ExtensionApi>(EXTENSION_ID);
   assert.ok(extension, `extension ${EXTENSION_ID} introuvable`);
   const directory = await mkdtemp(join(tmpdir(), "pwe-files-"));
-  // Ouvrir un XML en texte doit suffire à activer l'extension, donc la validation.
+  // Opening an XML as text must be enough to activate the extension, hence validation.
   await checkActivation(extension, directory);
   const api = await extension.activate();
 
@@ -45,28 +45,28 @@ export async function run(): Promise<void> {
       await writeFile(file, content);
       const uri = vscode.Uri.file(file);
 
-      // priority "option" : l'ouverture ordinaire reste l'éditeur de texte.
+      // "option" priority: ordinary opening remains the text editor.
       await vscode.commands.executeCommand("vscode.open", uri);
-      assert.ok(activeInput() instanceof vscode.TabInputText, `${path} : éditeur de texte attendu`);
+      assert.ok(activeInput() instanceof vscode.TabInputText, `${path}: text editor expected`);
       await vscode.commands.executeCommand("workbench.action.closeAllEditors");
 
       await expectCustomEditor(api, uri, viewType, () =>
         vscode.commands.executeCommand("vscode.openWith", uri, viewType),
       );
-      console.log(`ok - ${viewType} s'ouvre avec vscode.openWith`);
+      console.log(`ok - ${viewType} opens with vscode.openWith`);
 
       await vscode.commands.executeCommand("vscode.open", uri, { preview: false });
       await vscode.commands.executeCommand("workbench.action.closeAllEditors");
       await expectCustomEditor(api, uri, viewType, () =>
         vscode.commands.executeCommand("ploneWorkflow.openInEditor", uri),
       );
-      console.log(`ok - ${viewType} s'ouvre avec la commande`);
+      console.log(`ok - ${viewType} opens with the command`);
 
       const document = await vscode.workspace.openTextDocument(uri);
-      assert.equal(document.isDirty, false, `${path} : document marqué comme modifié`);
+      assert.equal(document.isDirty, false, `${path}: document marked as modified`);
       assert.equal(document.getText(), content);
       assert.equal(await readFile(file, "utf8"), content);
-      console.log(`ok - ${viewType} ne modifie pas le fichier`);
+      console.log(`ok - ${viewType} does not modify the file`);
 
       await vscode.commands.executeCommand("workbench.action.closeAllEditors");
     }
@@ -85,24 +85,24 @@ export async function run(): Promise<void> {
 }
 
 async function checkActivation(extension: vscode.Extension<ExtensionApi>, directory: string): Promise<void> {
-  assert.ok(!extension.isActive, "l'extension est déjà active : le test ne prouverait rien");
+  assert.ok(!extension.isActive, "the extension is already active: the test would prove nothing");
   const file = join(directory, "activation.xml");
   await writeFile(file, "<racine/>\n");
   await vscode.window.showTextDocument(vscode.Uri.file(file));
   const deadline = Date.now() + TIMEOUT_MS;
   while (!extension.isActive) {
-    assert.ok(Date.now() < deadline, "l'ouverture d'un XML n'a pas activé l'extension");
+    assert.ok(Date.now() < deadline, "opening an XML did not activate the extension");
     await new Promise((done) => setTimeout(done, 50));
   }
   await vscode.commands.executeCommand("workbench.action.closeAllEditors");
-  console.log("ok - ouvrir un XML en texte active l'extension");
+  console.log("ok - opening an XML as text activates the extension");
 }
 
 function activeInput(): unknown {
   return vscode.window.tabGroups.activeTabGroup.activeTab?.input;
 }
 
-/** Ouvre un éditeur, attend le `ready` de sa webview et vérifie l'onglet actif. */
+/** Opens an editor, waits for the `ready` of its webview and checks the active tab. */
 async function expectCustomEditor(
   api: ExtensionApi,
   uri: vscode.Uri,
@@ -112,7 +112,7 @@ async function expectCustomEditor(
   let timer: NodeJS.Timeout | undefined;
   let subscription: vscode.Disposable | undefined;
   const ready = new Promise<void>((resolve, reject) => {
-    timer = setTimeout(() => reject(new Error(`pas de "ready" reçu de ${viewType}`)), TIMEOUT_MS);
+    timer = setTimeout(() => reject(new Error(`no "ready" received from ${viewType}`)), TIMEOUT_MS);
     subscription = api.onDidWebviewReady((event) => {
       if (event.viewType === viewType && event.uri.toString() === uri.toString()) {
         resolve();
@@ -128,6 +128,6 @@ async function expectCustomEditor(
   }
 
   const input = activeInput();
-  assert.ok(input instanceof vscode.TabInputCustom, `${viewType} : onglet personnalisé attendu`);
+  assert.ok(input instanceof vscode.TabInputCustom, `${viewType}: custom tab expected`);
   assert.equal(input.viewType, viewType);
 }

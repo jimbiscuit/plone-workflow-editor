@@ -1,9 +1,9 @@
-// Opérations métier de l'éditeur. Chacune est pure : elle lit le document courant
-// et renvoie des modifications ciblées, sans jamais re-sérialiser le XML.
+// Business operations of the editor. Each one is pure: it reads the current document
+// and returns targeted edits, without ever re-serializing the XML.
 //
-// Une opération désigne un élément par sa clé. Les références (`new_state`,
-// `<exit-transition>`, `initial_state`) désignent la première occurrence d'un
-// identifiant, comme dans la vue.
+// An operation designates an element by its key. References (`new_state`,
+// `<exit-transition>`, `initial_state`) designate the first occurrence of an id,
+// as in the view.
 
 import { buildWorkflow, type Guard, type State, type Transition, type Variable, type Workflow } from "../model/dcworkflow";
 import {
@@ -54,14 +54,14 @@ import {
 
 export { OperationError };
 
-// Dans les `changes`, seuls les champs présents sont écrits : une vue périmée ne
-// peut pas écraser les autres.
+// In `changes`, only the fields present are written: a stale view cannot
+// overwrite the others.
 
 export interface GuardChanges {
   permissions?: string[];
   roles?: string[];
   groups?: string[];
-  /** `""` retire `<guard-expression>`. */
+  /** `""` removes `<guard-expression>`. */
   expression?: string;
 }
 
@@ -100,7 +100,7 @@ export interface TransitionChanges {
 export interface DefaultValue {
   kind: "value" | "expression";
   text: string;
-  /** Attribut `type` de `<value>`. */
+  /** `type` attribute of `<value>`. */
   type: string;
 }
 
@@ -109,12 +109,12 @@ export interface VariableChanges {
   forCatalog?: boolean;
   forStatus?: boolean;
   updateAlways?: boolean;
-  /** `null` retire `<default>`. */
+  /** `null` removes `<default>`. */
   default?: Partial<DefaultValue> | null;
   guard?: GuardChanges;
 }
 
-/** Une opération complète : les saisies et confirmations ont déjà eu lieu. */
+/** A complete operation: inputs and confirmations have already happened. */
 export type Operation =
   | { type: "setWorkflow"; changes: WorkflowChanges }
   | { type: "setState"; key: string; changes: StateChanges }
@@ -129,30 +129,30 @@ export type Operation =
   | { type: "setInitialState"; key: string }
   | { type: "renameTransition"; key: string; id: string }
   | { type: "deleteTransition"; key: string }
-  /** Retire la flèche désignée par la clé `edge`. La transition est conservée. */
+  /** Removes the arrow designated by the `edge` key. The transition is kept. */
   | { type: "deleteExit"; edge: string }
-  /** Relie un état à la destination d'une transition existante. */
+  /** Links a state to the destination of an existing transition. */
   | { type: "addExit"; source: string; transitionKey: string }
-  /** Crée une transition de `source` vers `target` (deux clés d'état). */
+  /** Creates a transition from `source` to `target` (two state keys). */
   | { type: "createTransition"; source: string; target: string; id: string }
-  /** Donne leur contenu à des cases ; sert à tous les collages. */
+  /** Gives cells their content; used by every paste. */
   | { type: "setPermissionMaps"; cells: CellValue[] }
   | ({ type: "changePermissionMaps"; cells: CellRef[] } & CellPatch)
   | { type: "addPermission"; name: string; createMaps: boolean }
   | { type: "removePermission"; name: string; removeMaps: boolean };
 
 export interface Plan {
-  /** Disjointes et non contiguës ; vide si rien ne change. */
+  /** Disjoint and non-contiguous; empty if nothing changes. */
   edits: TextEdit[];
-  /** Nœuds qui changent de clé : nouvelle clé → ancienne. */
+  /** Nodes that change key: new key → old one. */
   nodeKeys?: Record<string, string>;
-  /** Flèches qui changent de clé : nouvelle clé → ancienne. */
+  /** Arrows that change key: new key → old one. */
   edgeKeys?: Record<string, string>;
-  /** Entité à sélectionner ensuite. */
+  /** Entity to select next. */
   select?: EntityRef;
-  /** Clé d'une variable dont le bloc, dans le panneau du workflow, est à ouvrir. */
+  /** Key of a variable whose block, in the workflow panel, is to be opened. */
   showVariable?: string;
-  /** Ce que l'opération a laissé de côté, à signaler. */
+  /** What the operation left out, to be reported. */
   notice?: string;
 }
 
@@ -162,7 +162,7 @@ const variableAt = (workflow: Workflow, key: string): Variable => findVariable(w
 const exitAt = (workflow: Workflow, edge: string) =>
   listExits(workflow).find(({ key }) => key === edge) ?? gone();
 
-/** Vrai si les références à son identifiant désignent cet élément. */
+/** True if references to its id designate this element. */
 function isFirst<T extends { id: string }>(entities: readonly T[], entity: T): boolean {
   return entities.find(({ id }) => id === entity.id) === entity;
 }
@@ -173,27 +173,27 @@ const hasNamesake = <T extends { id: string }>(entities: readonly T[], entity: T
 export type IdKind = "state" | "transition" | "variable";
 
 const ENTITIES = {
-  state: { among: "states", one: "Un état" },
-  transition: { among: "transitions", one: "Une transition" },
-  variable: { among: "variables", one: "Une variable" },
+  state: { among: "states", one: "A state" },
+  transition: { among: "transitions", one: "A transition" },
+  variable: { among: "variables", one: "A variable" },
 } as const;
 
-/** Message d'erreur pour un identifiant saisi, ou `undefined` s'il convient. */
+/** Error message for a typed id, or `undefined` if it is valid. */
 export function idError(workflow: Workflow, kind: IdKind, id: string, currentId?: string): string | undefined {
   if (id === currentId) {
     return undefined;
   }
   if (!/^[\w.\-]+$/.test(id)) {
-    return "Identifiant : lettres sans accent, chiffres, « _ », « . » et « - » seulement.";
+    return "Id: only unaccented letters, digits, “_”, “.” and “-”.";
   }
-  // L'état courant est enregistré sous ce nom, à côté des variables.
+  // The current state is recorded under this name, next to the variables.
   if (kind === "variable" && id === workflow.stateVariable) {
-    return `« ${id} » est la variable d'état du workflow (state_variable).`;
+    return `“${id}” is the state variable of the workflow (state_variable).`;
   }
   const { among, one } = ENTITIES[kind];
   const taken: readonly { id: string }[] = workflow[among];
   if (taken.some((entity) => entity.id === id)) {
-    return `${one} « ${id} » existe déjà.`;
+    return `${one} “${id}” already exists.`;
   }
   return undefined;
 }
@@ -205,11 +205,11 @@ function checkId(workflow: Workflow, kind: IdKind, id: string, currentId?: strin
   }
 }
 
-/** Les états d'où part une flèche vers cette transition, chacun une fois. */
+/** The states with an arrow to this transition, each one once. */
 const statesUsing = (workflow: Workflow, transitionId: string): State[] =>
   workflow.states.filter((state) => state.exitTransitions.some((exit) => exit.transitionId === transitionId));
 
-/** Texte de la confirmation à demander, ou `null` s'il n'en faut pas. */
+/** Text of the confirmation to ask for, or `null` if none is needed. */
 export function impact(workflow: Workflow, operation: Operation): string | null {
   if (operation.type === "deleteState") {
     const state = stateAt(workflow, operation.key);
@@ -222,26 +222,26 @@ export function impact(workflow: Workflow, operation: Operation): string | null 
       return null;
     }
     const lines = [
-      targeting.length > 0 ? `Transitions qui le ciblent (new_state) : ${list(targeting)}.` : "",
-      initial ? "C'est l'état initial du workflow." : "",
+      targeting.length > 0 ? `Transitions targeting it (new_state): ${list(targeting)}.` : "",
+      initial ? "It is the initial state of the workflow." : "",
       hasNamesake(workflow.states, state)
-        ? "Un autre état porte le même identifiant : ces références le désigneront."
-        : "Ces références seront conservées et ne mèneront plus à aucun état.",
+        ? "Another state has the same id: these references will designate it."
+        : "These references will be kept and will no longer lead to any state.",
     ];
     return lines.filter(Boolean).join("\n");
   }
   if (operation.type === "deleteTransition") {
     const transition = transitionAt(workflow, operation.key);
     if (!isFirst(workflow.transitions, transition)) {
-      return "C'est un doublon : aucun <exit-transition> ne le désigne. Seule cette <transition> sera retirée.";
+      return "It is a duplicate: no <exit-transition> designates it. Only this <transition> will be removed.";
     }
     const users = statesUsing(workflow, transition.id).map(({ id }) => id);
     if (users.length === 0) {
-      return "Aucun état ne l'utilise.";
+      return "No state uses it.";
     }
     return hasNamesake(workflow.transitions, transition)
-      ? `Une autre transition porte le même identifiant : les <exit-transition> sont conservés et la désigneront.\nÉtats concernés : ${list(users)}.`
-      : `Ses <exit-transition> seront aussi retirés des états : ${list(users)}.`;
+      ? `Another transition has the same id: the <exit-transition> elements are kept and will designate it.\nStates concerned: ${list(users)}.`
+      : `Its <exit-transition> elements will also be removed from the states: ${list(users)}.`;
   }
   if (operation.type === "deleteVariable") {
     return variableImpact(workflow, variableAt(workflow, operation.key));
@@ -255,19 +255,19 @@ export function impact(workflow: Workflow, operation: Operation): string | null 
 function variableImpact(workflow: Workflow, variable: Variable): string {
   const lines: string[] = [];
   if (hasNamesake(workflow.variables, variable)) {
-    lines.push("Une autre variable porte le même identifiant : seule celle-ci sera retirée.");
+    lines.push("Another variable has the same id: only this one will be removed.");
   } else {
     const worklists = new Set(
       matchesOf(workflow, variable.id).map(({ worklist }) => attributeValue(worklist, "worklist_id") ?? "?"),
     );
     if (worklists.size > 0) {
-      lines.push(`Worklists qui filtrent sur elle (<match>), laissées telles quelles : ${list([...worklists])}.`);
+      lines.push(`Worklists filtering on it (<match>), left as they are: ${list([...worklists])}.`);
     }
     if (STANDARD_VARIABLES.includes(variable.id)) {
-      lines.push("C'est une variable standard, qui tient l'historique.");
+      lines.push("It is a standard variable, which holds the history.");
     }
   }
-  return [...lines, "Les expressions et les scripts ne sont pas vérifiés."].join("\n");
+  return [...lines, "Expressions and scripts are not checked."].join("\n");
 }
 
 export function planOperation(document: XmlDocument, workflow: Workflow, operation: Operation): Plan {
@@ -276,7 +276,7 @@ export function planOperation(document: XmlDocument, workflow: Workflow, operati
   if (edits.length === 0) {
     return { ...plan, edits, nodeKeys: undefined, edgeKeys: undefined };
   }
-  // Filet de sécurité : un résultat illisible ne doit jamais atteindre le document.
+  // Safety net: an unreadable result must never reach the document.
   buildWorkflow(parseXml(applyEdits(document.text, edits)));
   return { ...plan, edits };
 }
@@ -314,7 +314,7 @@ function build(document: XmlDocument, workflow: Workflow, operation: Operation):
     case "addExit": {
       const transition = transitionAt(workflow, operation.transitionKey);
       if (!isFirst(workflow.transitions, transition)) {
-        fail(`« ${transition.id} » est en double : une flèche désignerait la première occurrence.`);
+        fail(`“${transition.id}” is duplicated: an arrow would designate the first occurrence.`);
       }
       return {
         edits: addExit(document, stateAt(workflow, operation.source), transition.id),
@@ -334,12 +334,12 @@ function build(document: XmlDocument, workflow: Workflow, operation: Operation):
   }
 }
 
-/** Une étape lit le document laissé par la précédente. */
+/** Each step reads the document left by the previous one. */
 type Step = (document: XmlDocument, workflow: Workflow) => TextEdit[];
 
 /**
- * Enchaîne des étapes dont les modifications pourraient se chevaucher si elles
- * étaient calculées sur le même texte.
+ * Chains steps whose edits could overlap if they were computed on the same
+ * text.
  */
 function sequence(document: XmlDocument, steps: Step[]): TextEdit[] {
   let current = document;
@@ -353,7 +353,7 @@ function sequence(document: XmlDocument, steps: Step[]): TextEdit[] {
       only = edits;
     }
   }
-  // Une seule étape a écrit : ses modifications portent sur le texte d'origine.
+  // A single step wrote: its edits apply to the original text.
   return applied <= 1 ? only : diffEdit(document.text, current.text);
 }
 
@@ -362,7 +362,7 @@ interface Described {
   descriptionSource: Element | null;
 }
 
-/** Met à jour la description là où elle est écrite, sinon crée `<description>`. */
+/** Updates the description where it is written, otherwise creates `<description>`. */
 function setDescription(document: XmlDocument, entity: Described, value: string): TextEdit[] {
   if (attributeValue(entity.source, "description") !== undefined) {
     return write(entity.source, "description", value);
@@ -381,7 +381,7 @@ function descriptionStep(value: string | undefined, find: (workflow: Workflow) =
 
 function setWorkflow(document: XmlDocument, changes: WorkflowChanges): TextEdit[] {
   if (changes.workflowId === "") {
-    fail("workflow_id ne peut pas être vide.");
+    fail("workflow_id cannot be empty.");
   }
   return sequence(document, [
     (_, { source }) => [
@@ -434,7 +434,7 @@ function actionSteps(key: string, changes: ActionChanges): Step[] {
     if (action || Object.values(changes).every((value) => !value)) {
       return [];
     }
-    // Sans catégorie « workflow », Plone ne propose pas l'action.
+    // Without the “workflow” category, Plone does not offer the action.
     const { url = "", category = "workflow", icon = "", text = "" } = changes;
     const xml = elementXml(
       "action",
@@ -459,7 +459,7 @@ function actionSteps(key: string, changes: ActionChanges): Step[] {
       ...(changes.text === undefined ? [] : setText(document, action.source, changes.text)),
     ];
   };
-  // Après une création, les valeurs sont déjà écrites : la mise à jour ne fait rien.
+  // After a creation, the values are already written: the update does nothing.
   return [create, update];
 }
 
@@ -480,14 +480,14 @@ type GuardList = (typeof GUARD_LISTS)[number];
 
 const GUARD_ORDER = ["guard-permission", "guard-role", "guard-group", "guard-expression"];
 
-/** Avant le premier élément qui vient plus loin dans `GUARD_ORDER`, sinon à la fin. */
+/** Before the first element that comes later in `GUARD_ORDER`, otherwise at the end. */
 function guardPosition(guard: Element, name: string): InsertPosition {
   const rank = GUARD_ORDER.indexOf(name);
   const next = guard.children.find((child) => GUARD_ORDER.indexOf(child.name) > rank);
   return next ? { before: next } : "last";
 }
 
-/** `after` : l'enfant que suit un `<guard>` à créer. */
+/** `after`: the child that a `<guard>` to be created follows. */
 function guardSteps(
   workflow: Workflow,
   find: (workflow: Workflow) => Guarded,
@@ -507,7 +507,7 @@ function guardSteps(
     return insertChild(document, source, "<guard>\n</guard>", sibling ? { after: sibling } : "last");
   };
 
-  // Les autres étapes ne touchent pas une liste : ses changements sont connus d'avance.
+  // The other steps do not touch a list: its changes are known in advance.
   const lists = GUARD_LISTS.flatMap((list) => {
     const wanted = changes[list.field]?.map((value) => value.trim()).filter(Boolean);
     if (!wanted) {
@@ -552,11 +552,11 @@ type ListChange =
   | { kind: "remove"; index: number };
 
 /**
- * Changements qui mènent de `current` à `wanted` en gardant la plus longue suite
- * commune. Les index tiennent compte des changements précédents.
+ * Changes leading from `current` to `wanted` while keeping the longest common
+ * subsequence. The indexes take previous changes into account.
  */
 export function listChanges(current: readonly string[], wanted: readonly string[]): ListChange[] {
-  // Longueur de la suite commune des fins de listes.
+  // Length of the common subsequence of the list tails.
   const common = Array.from({ length: current.length + 1 }, () => new Array<number>(wanted.length + 1).fill(0));
   for (let i = current.length - 1; i >= 0; i--) {
     for (let j = wanted.length - 1; j >= 0; j--) {
@@ -571,7 +571,7 @@ export function listChanges(current: readonly string[], wanted: readonly string[
   let index = 0;
   let removed = 0;
   let added: string[] = [];
-  // Entre deux valeurs gardées, une valeur retirée et une ajoutée font un remplacement.
+  // Between two kept values, a removed one and an added one make a replacement.
   const flush = () => {
     for (let paired = Math.min(removed, added.length); paired > 0; paired--, removed--) {
       changes.push({ kind: "replace", index: index++, value: added.shift()! });
@@ -601,7 +601,7 @@ export function listChanges(current: readonly string[], wanted: readonly string[
   return changes;
 }
 
-/** Applique un changement à la liste des `<guard-…>` de même nom. */
+/** Applies a change to the list of `<guard-…>` elements of the same name. */
 function listStep(find: (workflow: Workflow) => Guarded, { field, name }: GuardList, change: ListChange): Step {
   return (document, workflow) => {
     const { guard } = find(workflow);
@@ -628,7 +628,7 @@ function listStep(find: (workflow: Workflow) => Guarded, { field, name }: GuardL
 
 // Variables
 
-/** Une variable écrite comme dans les exports, avec un default et un guard vides. */
+/** A variable written as in exports, with an empty default and guard. */
 function variableXml(document: XmlDocument, id: string): string {
   const step = (name: string) => usualIndent(document, "variable", name);
   const attributes: [string, string][] = [
@@ -680,7 +680,7 @@ function setVariable(document: XmlDocument, workflow: Workflow, key: string, cha
 
 function setDefault(document: XmlDocument, variable: Variable, changes: Partial<DefaultValue> | null): TextEdit[] {
   if (!isDefaultEditable(document, variable)) {
-    fail("Le <default> de cette variable a un contenu non géré : modifiez-le dans le XML.");
+    fail("The <default> of this variable has unmanaged content: edit it in the XML.");
   }
   const container = variable.source.children.find(({ name }) => name === "default");
   const current = variable.default;
@@ -689,7 +689,7 @@ function setDefault(document: XmlDocument, variable: Variable, changes: Partial<
       return [];
     }
     if (container.children.length > (current ? 1 : 0)) {
-      fail("<default> contient d'autres éléments : retirez-le dans le XML.");
+      fail("<default> contains other elements: remove it in the XML.");
     }
     keepComments(document, container);
     return removeElement(document, container);
@@ -706,7 +706,7 @@ function setDefault(document: XmlDocument, variable: Variable, changes: Partial<
   if (current) {
     if (current.source.name !== wanted.kind) {
       keepComments(document, current.source);
-      // Seul l'élément change : les lignes de blancs autour de lui sont gardées.
+      // Only the element changes: the whitespace lines around it are kept.
       return [{ start: current.source.start, end: current.source.end, newText: xml.replace(/\r?\n/g, document.eol) }];
     }
     return [
@@ -727,7 +727,7 @@ function setDefault(document: XmlDocument, variable: Variable, changes: Partial<
   );
 }
 
-// États
+// States
 
 function createState(document: XmlDocument, workflow: Workflow, id: string): Plan {
   checkId(workflow, "state", id);
@@ -742,7 +742,7 @@ function duplicateState(document: XmlDocument, workflow: Workflow, key: string, 
   const state = stateAt(workflow, key);
   checkId(workflow, "state", id);
   const { source } = state;
-  // La copie est d'abord ramenée à une indentation nulle.
+  // The copy is first brought back to a zero indentation.
   const copy = parseXml(reindent(document.text.slice(source.start, source.end), source.lineIndent, "", "\n"));
   const renamed = applyEdits(copy.text, [
     ...setAttr(copy.root, "state_id", id),
@@ -754,7 +754,7 @@ function duplicateState(document: XmlDocument, workflow: Workflow, key: string, 
   };
 }
 
-/** Les `<match>` des worklists qui filtrent sur cette variable. */
+/** The `<match>` elements of worklists filtering on this variable. */
 function matchesOf(workflow: Workflow, variable: string): { worklist: Element; match: Element }[] {
   return workflow.raw
     .filter(({ name }) => name === "worklist")
@@ -784,7 +784,7 @@ function renameState(document: XmlDocument, workflow: Workflow, key: string, id:
     for (const { match } of matchesOf(workflow, workflow.stateVariable)) {
       const values = attributeValue(match, "values");
       if (values !== undefined) {
-        // `values` est une liste séparée par des « ; ».
+        // `values` is a list separated by “;”.
         const renamed = values
           .split(";")
           .map((value) => (value.trim() === state.id ? value.replace(state.id, id) : value))
@@ -806,8 +806,8 @@ function renameState(document: XmlDocument, workflow: Workflow, key: string, id:
 }
 
 /**
- * Clés qui changent : nouvelle → ancienne. Un renommage garde le rang de chaque
- * élément ; la comparaison couvre aussi `id#2` qui devient `id`.
+ * Keys that change: new → old. A rename keeps the rank of each element; the
+ * comparison also covers `id#2` becoming `id`.
  */
 const changedKeys = (before: string[], after: string[]): Record<string, string> =>
   Object.fromEntries(
@@ -854,7 +854,7 @@ function deleteTransition(document: XmlDocument, workflow: Workflow, key: string
   return edits;
 }
 
-/** L'`<exit-transition>` suit les autres, ou la `<description>`, avant les permissions. */
+/** The `<exit-transition>` follows the others, or the `<description>`, before the permissions. */
 function addExit(document: XmlDocument, state: State, transitionId: string): TextEdit[] {
   if (state.exitTransitions.some((exit) => exit.transitionId === transitionId)) {
     return [];
@@ -869,7 +869,7 @@ function addExit(document: XmlDocument, state: State, transitionId: string): Tex
   );
 }
 
-/** Une transition écrite comme dans les exports, avec un guard vide. */
+/** A transition written as in exports, with an empty guard. */
 function transitionXml(document: XmlDocument, id: string, newState: string): string {
   const actionStep = usualIndent(document, "transition", "action");
   const guardStep = usualIndent(document, "transition", "guard");
@@ -907,7 +907,7 @@ function createTransition(
   const from = stateAt(workflow, source);
   const to = stateAt(workflow, target);
   if (!isFirst(workflow.states, to)) {
-    fail(`« ${to.id} » est en double : new_state désignerait la première occurrence.`);
+    fail(`“${to.id}” is duplicated: new_state would designate the first occurrence.`);
   }
   checkId(workflow, "transition", id);
   return {

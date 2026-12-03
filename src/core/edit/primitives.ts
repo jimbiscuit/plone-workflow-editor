@@ -13,7 +13,7 @@ import {
   type XmlDocument,
 } from "../xml/tree";
 
-/** Remplace `[start, end)` par `newText`. Les offsets portent sur le texte d'origine. */
+/** Replaces `[start, end)` with `newText`. Offsets apply to the original text. */
 export interface TextEdit {
   start: number;
   end: number;
@@ -21,17 +21,17 @@ export interface TextEdit {
 }
 
 /**
- * Applique des modifications calculées sur le même texte. Les insertions faites
- * au même point gardent l'ordre du tableau.
+ * Applies edits computed on the same text. Insertions made at the same point
+ * keep the order of the array.
  */
 export function applyEdits(text: string, edits: readonly TextEdit[]): string {
-  // Le tri est stable.
+  // The sort is stable.
   const sorted = [...edits].sort((a, b) => a.start - b.start || a.end - b.end);
   let result = "";
   let position = 0;
   for (const { start, end, newText } of sorted) {
     if (start < position || end < start || end > text.length) {
-      throw new Error("Modifications qui se chevauchent ou sortent du texte.");
+      throw new Error("Edits that overlap or fall outside the text.");
     }
     result += text.slice(position, start) + newText;
     position = end;
@@ -40,8 +40,8 @@ export function applyEdits(text: string, edits: readonly TextEdit[]): string {
 }
 
 /**
- * Fusionne les modifications qui se touchent. Aucune ambiguïté ne reste alors
- * sur leur ordre quand VS Code les applique dans un `WorkspaceEdit`.
+ * Merges edits that touch each other. No ambiguity about their order then remains
+ * when VS Code applies them in a `WorkspaceEdit`.
  */
 export function coalesce(edits: readonly TextEdit[]): TextEdit[] {
   const result: TextEdit[] = [];
@@ -58,8 +58,8 @@ export function coalesce(edits: readonly TextEdit[]): TextEdit[] {
 }
 
 /**
- * Remplacement unique qui transforme `before` en `after`. Ses bornes ne coupent
- * ni un `\r\n` (VS Code déplacerait la position) ni une paire de substitution.
+ * Single replacement turning `before` into `after`. Its bounds split neither a
+ * `\r\n` (VS Code would move the position) nor a surrogate pair.
  */
 export function diffEdit(before: string, after: string): TextEdit[] {
   if (before === after) {
@@ -85,12 +85,12 @@ export function diffEdit(before: string, after: string): TextEdit[] {
   return [{ start: prefix, end: before.length - suffix, newText: after.slice(prefix, after.length - suffix) }];
 }
 
-/** Fin du dernier attribut, ou du nom : là où l'on peut compléter la balise ouvrante. */
+/** End of the last attribute, or of the name: where the opening tag can be completed. */
 function endOfTagContent(element: Element): number {
   return element.attrs.at(-1)?.range.end ?? element.openTag.start + 1 + element.name.length;
 }
 
-/** Écrit un attribut. Ne remplace que sa valeur, ou l'ajoute après le dernier attribut. */
+/** Writes an attribute. Only replaces its value, or adds it after the last attribute. */
 export function setAttr(element: Element, name: string, value: string): TextEdit[] {
   assertXmlCharacters(value);
   if (attributeValue(element, name) === value) {
@@ -101,7 +101,7 @@ export function setAttr(element: Element, name: string, value: string): TextEdit
     return [{ ...attribute.valueRange, newText: escapeAttribute(value, attribute.quote) }];
   }
   if (!/^[A-Za-z_:][\w.\-:]*$/.test(name)) {
-    throw new Error(`Nom d'attribut invalide : « ${name} ».`);
+    throw new Error(`Invalid attribute name: “${name}”.`);
   }
   const quote = element.attrs.at(-1)?.quote ?? '"';
   const position = endOfTagContent(element);
@@ -109,13 +109,13 @@ export function setAttr(element: Element, name: string, value: string): TextEdit
 }
 
 /**
- * Écrit le texte d'un élément sans enfants. Les blancs autour de la valeur ne
- * comptent pas : ceux du fichier sont conservés.
+ * Writes the text of an element without children. Whitespace around the value
+ * does not count: that of the file is kept.
  */
 export function setText(document: XmlDocument, element: Element, value: string): TextEdit[] {
   assertXmlCharacters(value);
   if (element.children.length > 0) {
-    throw new Error(`<${element.name}> contient des éléments : son texte ne peut pas être remplacé.`);
+    throw new Error(`<${element.name}> contains elements: its text cannot be replaced.`);
   }
   const wanted = normalizeLineEndings(value).trim();
   const written = (content: string) => content.replace(/\n/g, document.eol);
@@ -137,7 +137,7 @@ export function setText(document: XmlDocument, element: Element, value: string):
     covered = range.end;
   }
   if (covered !== content.end) {
-    throw new Error(`<${element.name}> contient un commentaire, qui serait perdu.`);
+    throw new Error(`<${element.name}> contains a comment, which would be lost.`);
   }
   if (textContent(document, element).trim() === wanted) {
     return [];
@@ -149,7 +149,7 @@ export function setText(document: XmlDocument, element: Element, value: string):
     return [{ ...content, newText: written(escapeText(wanted)) }];
   }
 
-  /** Remplace `[start, end)` sans toucher aux blancs qui l'entourent. */
+  /** Replaces `[start, end)` without touching the surrounding whitespace. */
   const replaceCore = (start: number, end: number, newText: string): TextEdit[] => {
     const raw = document.text.slice(start, end);
     if (isBlank(raw)) {
@@ -175,9 +175,9 @@ export function setText(document: XmlDocument, element: Element, value: string):
 export type InsertPosition = "first" | "last" | { before: Element } | { after: Element };
 
 /**
- * Insère un fragment (un ou plusieurs éléments) dans `parent`. Le fragment est
- * écrit avec des `\n` et une première ligne sans indentation ; il prend
- * l'indentation des voisins et la fin de ligne du fichier.
+ * Inserts a fragment (one or more elements) into `parent`. The fragment is
+ * written with `\n` and an unindented first line; it takes the indentation of
+ * its neighbors and the line ending of the file.
  */
 export function insertChild(
   document: XmlDocument,
@@ -186,10 +186,10 @@ export function insertChild(
   position: InsertPosition = "last",
 ): TextEdit[] {
   const fragment = normalizeLineEndings(xml).trim();
-  // Lève une `XmlError` si le fragment est mal formé.
+  // Throws an `XmlError` if the fragment is malformed.
   const first = parseXml(`<_>${fragment}</_>`).root.children[0];
   if (!first) {
-    throw new Error("Le fragment à insérer ne contient aucun élément.");
+    throw new Error("The fragment to insert contains no element.");
   }
 
   let sibling: Element | undefined;
@@ -200,7 +200,7 @@ export function insertChild(
     sibling = "before" in position ? position.before : position.after;
     const found = parent.children.indexOf(sibling);
     if (found === -1) {
-      throw new Error(`<${sibling.name}> n'est pas un enfant de <${parent.name}>.`);
+      throw new Error(`<${sibling.name}> is not a child of <${parent.name}>.`);
     }
     index = "before" in position ? found : found + 1;
   }
@@ -219,9 +219,9 @@ export function insertChild(
   if (parent.children.length === 0) {
     const hasText = parent.textRanges.some(({ start, end }) => /[^ \t\r\n]/.test(text.slice(start, end)));
     if (hasText) {
-      throw new Error(`<${parent.name}> contient du texte : impossible d'y insérer un élément.`);
+      throw new Error(`<${parent.name}> contains text: no element can be inserted into it.`);
     }
-    // `<x></x>`, sur une seule ligne.
+    // `<x></x>`, on a single line.
     if (/^[ \t]*$/.test(inner)) {
       const newText = `${eol}${body}${eol}${parent.lineIndent}`;
       return [{ start: parent.openTag.end, end: parent.closeTag.start, newText }];
@@ -234,7 +234,7 @@ export function insertChild(
         ? insert(lineStartOf(text, sibling.start), body + eol)
         : insert(sibling.start, eol + body + eol + indent);
     }
-    // Un commentaire qui termine la même ligne reste avec le frère.
+    // A comment ending the same line stays with the sibling.
     const trailing = /(?:[ \t]*<!--(?:(?!-->)[^\r\n])*-->)*[ \t]*(?=\r?\n|$)/y;
     trailing.lastIndex = sibling.end;
     const match = trailing.exec(text);
@@ -257,13 +257,13 @@ export function insertChild(
 }
 
 /**
- * Indentation d'un nouvel enfant : la plus fréquente chez les frères de même nom,
- * sinon chez tous les frères. Sans frère, l'écart habituel du fichier.
+ * Indentation of a new child: the most frequent one among siblings of the same
+ * name, otherwise among all siblings. Without siblings, the usual step of the file.
  */
 function indentForChild(document: XmlDocument, parent: Element, name: string, index: number): string {
   const usual = parent.lineIndent + usualIndent(document, parent.name, name);
   const aligned = parent.children
-    // À distance égale, le frère qui précède l'emporte.
+    // At equal distance, the preceding sibling wins.
     .map((child, at) => ({ child, distance: at < index ? index - at - 1 : at - index + 0.5 }))
     .filter(({ child }) => startsItsLine(document.text, child.start));
   const sameName = aligned.filter(({ child }) => child.name === name);
@@ -284,14 +284,14 @@ function indentForChild(document: XmlDocument, parent: Element, name: string, in
 }
 
 /**
- * Remplace l'indentation de base `from` par `to` dans la mise en forme d'un
- * fragment : entre les balises et entre les attributs. Les textes, commentaires,
- * blocs CDATA et valeurs d'attributs gardent leur contenu ; seules leurs fins de
- * ligne prennent la forme `eol`.
+ * Replaces the base indentation `from` with `to` in the formatting of a fragment:
+ * between tags and between attributes. Texts, comments, CDATA blocks and
+ * attribute values keep their content; only their line endings take the `eol`
+ * form.
  */
 export function reindent(fragment: string, from: string, to: string, eol: string): string {
   const tokens = tokenize(fragment);
-  // Les lignes vides restent vides.
+  // Empty lines stay empty.
   const shift = (layout: string) =>
     layout.replace(/\n([ \t]*)(?![ \t\r\n])/g, (_, indent: string) => {
       return "\n" + to + (indent.startsWith(from) ? indent.slice(from.length) : "");
@@ -302,7 +302,7 @@ export function reindent(fragment: string, from: string, to: string, eol: string
     const raw = fragment.slice(token.start, token.end);
     if (token.type === "text") {
       const isLayout = /^[ \t\r\n]*$/.test(raw) && !isCdata(tokens[at - 1]) && !isCdata(tokens[at + 1]);
-      // Le caractère ajouté représente la balise qui suit le dernier retour à la ligne.
+      // The added character stands for the tag that follows the last line break.
       return isLayout ? shift(raw + "<").slice(0, -1) : raw;
     }
     if (token.type === "startTag" || token.type === "emptyTag") {
@@ -319,11 +319,11 @@ export function reindent(fragment: string, from: string, to: string, eol: string
   return result.join("").replace(/\r?\n/g, eol);
 }
 
-/** Supprime un élément, avec ses lignes entières s'il y est seul. */
+/** Removes an element, with its whole lines if it is alone on them. */
 export function removeElement(document: XmlDocument, element: Element): TextEdit[] {
   const { text, root } = document;
   if (element === root) {
-    throw new Error("L'élément racine ne peut pas être supprimé.");
+    throw new Error("The root element cannot be removed.");
   }
   const restOfLine = /[ \t]*(?:\r?\n|$)/y;
   restOfLine.lastIndex = element.end;

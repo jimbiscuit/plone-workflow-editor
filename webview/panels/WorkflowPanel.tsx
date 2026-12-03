@@ -39,13 +39,13 @@ export function WorkflowPanel({ view, onSelect, createdVariable, onVariableShown
   return (
     <>
       <PanelHeader kind="Workflow" name={view.id} xml={{ kind: "workflow" }} change={diff}>
-        <ActionButton onClick={() => sendOperation({ type: "createState" })}>Nouvel état</ActionButton>
+        <ActionButton onClick={() => sendOperation({ type: "createState" })}>New state</ActionButton>
       </PanelHeader>
       <TextField
         label="workflow_id"
         value={view.id}
         before={before.id}
-        hint="Le dossier et workflows.xml ne sont pas modifiés."
+        hint="The folder and workflows.xml are not modified."
         onCommit={(workflowId) => change({ workflowId })}
       />
       <TextField label="title" value={view.title} before={before.title} onCommit={(title) => change({ title })} />
@@ -69,13 +69,13 @@ export function WorkflowPanel({ view, onSelect, createdVariable, onVariableShown
         options={withCurrent(
           options,
           view.initialState,
-          view.initialState ? `${view.initialState} (introuvable)` : "(non renseigné)",
+          view.initialState ? `${view.initialState} (not found)` : "(not set)",
         )}
         onCommit={(initialState) => change({ initialState })}
       />
       {initial !== null && (
         <button type="button" className="link" onClick={() => onSelect({ kind: "state", key: initial })}>
-          Voir l'état initial
+          Show the initial state
         </button>
       )}
       <CheckboxField
@@ -84,7 +84,7 @@ export function WorkflowPanel({ view, onSelect, createdVariable, onVariableShown
         before={before.managerBypass}
         onCommit={(managerBypass) => change({ managerBypass })}
       />
-      <Section title={`Permissions gérées (${view.permissions.length})`}>
+      <Section title={`Managed permissions (${view.permissions.length})`}>
         <ul className="managed">
           {permissions.map((shown, index) =>
             shown.deleted ? (
@@ -99,8 +99,8 @@ export function WorkflowPanel({ view, onSelect, createdVariable, onVariableShown
                 <button
                   type="button"
                   className="icon"
-                  title="Supprimer la permission"
-                  aria-label={`Supprimer la permission ${shown.key}`}
+                  title="Delete the permission"
+                  aria-label={`Delete permission ${shown.key}`}
                   disabled={disabled}
                   onClick={() => sendOperation({ type: "removePermission", name: shown.key })}
                 >
@@ -116,7 +116,7 @@ export function WorkflowPanel({ view, onSelect, createdVariable, onVariableShown
           disabled={disabled}
           onClick={() => sendOperation({ type: "addPermission" })}
         >
-          + Ajouter une permission…
+          + Add a permission…
         </button>
       </Section>
       <Section title={`Variables (${view.variables.length})`}>
@@ -141,10 +141,10 @@ export function WorkflowPanel({ view, onSelect, createdVariable, onVariableShown
           disabled={disabled}
           onClick={() => sendOperation({ type: "createVariable" })}
         >
-          + Ajouter une variable…
+          + Add a variable…
         </button>
       </Section>
-      <Raw title="Sections non gérées (lecture seule)" excerpts={view.raw} diff={diff?.raw} />
+      <Raw title="Unmanaged sections (read-only)" excerpts={view.raw} diff={diff?.raw} />
     </>
   );
 }

@@ -1,8 +1,8 @@
-/** XML mal formé, ou contenu qu'on ne sait pas lire. */
+/** Malformed XML, or content that cannot be read. */
 export class XmlError extends Error {
-  /** Position dans le texte, en unités UTF-16 comme les chaînes JavaScript. */
+  /** Position in the text, in UTF-16 units like JavaScript strings. */
   readonly offset: number;
-  /** Numéro de ligne, à partir de 1. */
+  /** Line number, starting at 1. */
   readonly line: number;
 
   constructor(text: string, offset: number, message: string) {

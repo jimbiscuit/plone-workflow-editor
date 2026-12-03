@@ -13,7 +13,7 @@ interface Props {
   onSelect: (ref: EntityRef) => void;
 }
 
-/** Transitions qu'aucune flèche ne montre : on ne les atteint que par cette liste. */
+/** Transitions that no arrow shows: they can only be reached through this list. */
 export function OrphanList({ view, problems, selection, onSelect }: Props) {
   const orphans = view.transitions.filter(({ key }) => view.orphanTransitionKeys.includes(key));
   const changes = useContext(ChangesContext);
@@ -36,7 +36,7 @@ export function OrphanList({ view, problems, selection, onSelect }: Props) {
         Workflow {changes?.workflow && <EntityMark diff={changes.workflow} />} {alert({ kind: "workflow" })}
       </button>
       <h2>Transitions orphelines ({orphans.length})</h2>
-      {shown.length === 0 && <p className="empty">Aucune</p>}
+      {shown.length === 0 && <p className="empty">None</p>}
       <ul>
         {shown.map((entry) => {
           if (entry.deleted) {
@@ -56,7 +56,7 @@ export function OrphanList({ view, problems, selection, onSelect }: Props) {
                 onClick={() => onSelect({ kind: "transition", key })}
               >
                 {id}
-                {key !== id && " (doublon)"} {changed && <EntityMark diff={changed} />}{" "}
+                {key !== id && " (duplicate)"} {changed && <EntityMark diff={changed} />}{" "}
                 {alert({ kind: "transition", key })}
               </button>
             </li>

@@ -26,25 +26,25 @@ import type { EditorHost, RenderedEvent } from "../../src/extension/webviewHtml"
 import { WorkflowEditorProvider } from "../../src/extension/workflowEditor";
 import { WorkflowsEditorProvider } from "../../src/extension/workflowsEditor";
 
-/** Compilé dans dist/test/. */
+/** Compiled into dist/test/. */
 const FIXTURES = resolve(__dirname, "..", "..", "test/fixtures/real");
 const BOM = "﻿";
 
-/** Réponses préparées : chaque question doit en consommer une. */
+/** Prepared answers: each question must consume one. */
 export function scripted(...answers: (string | boolean | undefined)[]) {
   const asked: string[] = [];
   const errors: string[] = [];
   const notices: string[] = [];
   const next = (question: string) => {
     asked.push(question);
-    assert.ok(answers.length > 0, `question inattendue : ${question}`);
+    assert.ok(answers.length > 0, `unexpected question: ${question}`);
     return answers.shift();
   };
   const prompts: Prompts = {
     input: async (title, _value, validate) => {
       const answer = next(title) as string | undefined;
       if (answer !== undefined) {
-        assert.equal(validate(answer), undefined, `saisie refusée : ${answer}`);
+        assert.equal(validate(answer), undefined, `input refused: ${answer}`);
       }
       return answer;
     },
@@ -98,7 +98,7 @@ async function checkRenameAndUndo(api: ExtensionApi, directory: string): Promise
   const rendered = async (count: number) => {
     const deadline = Date.now() + 30_000;
     while (renders.length < count) {
-      assert.ok(Date.now() < deadline, `rendu ${count} attendu, ${renders.length} reçu(s)`);
+      assert.ok(Date.now() < deadline, `render ${count} expected, ${renders.length} received`);
       await new Promise((done) => setTimeout(done, 50));
     }
   };
@@ -109,7 +109,7 @@ async function checkRenameAndUndo(api: ExtensionApi, directory: string): Promise
     const { context, errors } = scripted("complet");
     const outcome = await runOperation(document, { type: "renameState", key: "complete" }, context);
     assert.deepEqual(errors, []);
-    // Les flèches qui partent de l'état changent de clé : leur déviation les suit.
+    // The arrows leaving the state change key: their bend follows them.
     const exits = ["invalidate_completion", "propose_procedure_choice", "abandon", "make_obsolete"];
     const copies = {
       complet: "complete",
@@ -122,14 +122,14 @@ async function checkRenameAndUndo(api: ExtensionApi, directory: string): Promise
       .replace('initial_state="complete"', 'initial_state="complet"');
     assert.equal(document.getText(), expected);
     assert.ok(document.isDirty);
-    assert.equal(await bytes(file), original, "le fichier ne doit pas être sauvegardé");
+    assert.equal(await bytes(file), original, "the file must not be saved");
     await rendered(2);
-    console.log("ok - renommer un état met à jour toutes ses références sans sauvegarder");
+    console.log("ok - renaming a state updates all its references without saving");
 
-    // L'éditeur personnalisé est l'éditeur actif : l'annulation porte sur son document.
+    // The custom editor is the active editor: undo applies to its document.
     await vscode.commands.executeCommand("undo");
-    assert.equal(document.getText(), original, "une seule annulation doit tout restaurer");
-    console.log("ok - une seule annulation restaure le texte d'origine");
+    assert.equal(document.getText(), original, "a single undo must restore everything");
+    console.log("ok - a single undo restores the original text");
     await vscode.commands.executeCommand("redo");
     assert.equal(document.getText(), expected);
     await vscode.commands.executeCommand("undo");
@@ -151,19 +151,19 @@ async function checkRequests(directory: string): Promise<void> {
   await unchanged({ type: "createState" }, undefined);
   await unchanged({ type: "renameTransition", key: "close" }, undefined);
   const refused = await unchanged({ type: "deleteState", key: "ended" }, false);
-  assert.match(refused.asked[0]!, /Supprimer l'état « ended » \?[\s\S]*close/);
+  assert.match(refused.asked[0]!, /Delete state “ended”\?[\s\S]*close/);
   await unchanged({ type: "deleteTransition", key: "close" }, false);
   const missing = await unchanged({ type: "deleteState", key: "absent" });
-  assert.match(missing.errors[0]!, /n'existe plus/);
-  console.log("ok - une saisie ou une confirmation abandonnée ne change rien");
+  assert.match(missing.errors[0]!, /no longer exists/);
+  console.log("ok - an abandoned input or confirmation changes nothing");
 
-  // `reopen` mène à technical_analysis ; `ended` la propose déjà.
+  // `reopen` leads to technical_analysis; `ended` already offers it.
   const pick = scripted(undefined);
   assert.equal(
     await runOperation(document, { type: "connect", source: "creation", target: "technical_analysis" }, pick.context),
     undefined,
   );
-  assert.match(pick.asked[0]!, /\[.*reopen.*Créer une transition…\]$/);
+  assert.match(pick.asked[0]!, /\[.*reopen.*Create a transition…\]$/);
 
   const reuse = scripted("reopen");
   await runOperation(document, { type: "connect", source: "creation", target: "technical_analysis" }, reuse.context);
@@ -176,7 +176,7 @@ async function checkRequests(directory: string): Promise<void> {
   const linked = apply(original, { type: "addExit", source: "creation", transitionKey: "reopen" });
   assert.equal(document.getText(), linked);
 
-  // Aucune transition ne mène à `creation` : seul l'identifiant est demandé.
+  // No transition leads to `creation`: only the id is asked.
   const create = scripted("recommencer");
   const outcome = await runOperation(
     document,
@@ -189,7 +189,7 @@ async function checkRequests(directory: string): Promise<void> {
     document.getText(),
     apply(linked, { type: "createTransition", source: "ended", target: "creation", id: "recommencer" }),
   );
-  console.log("ok - relier deux états : réutiliser une transition ou en créer une");
+  console.log("ok - linking two states: reuse a transition or create one");
 
   const positions = scripted("nouveau");
   const created = await runOperation(
@@ -205,9 +205,9 @@ async function checkRequests(directory: string): Promise<void> {
   const broken = document.getText();
   const failing = scripted();
   assert.equal(await runOperation(document, { type: "createState" }, failing.context), undefined);
-  assert.match(failing.errors[0]!, /^XML invalide ligne \d+/);
+  assert.match(failing.errors[0]!, /^Invalid XML at line \d+/);
   assert.equal(document.getText(), broken);
-  console.log("ok - sur un XML invalide, l'édition est refusée");
+  console.log("ok - on invalid XML, the edit is refused");
 
   await vscode.window.showTextDocument(document);
   await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
@@ -224,7 +224,7 @@ async function checkVariables(directory: string): Promise<void> {
   };
   await unchanged({ type: "createVariable" }, undefined);
   const asked = await unchanged({ type: "deleteVariable", key: "actor" }, false);
-  assert.match(asked, /^Supprimer la variable « actor » \?\n[\s\S]*variable standard/);
+  assert.match(asked, /^Delete variable “actor”\?\n[\s\S]*standard variable/);
 
   const create = scripted("motif");
   const outcome = await runOperation(document, { type: "createVariable" }, create.context);
@@ -240,11 +240,11 @@ async function checkVariables(directory: string): Promise<void> {
   assert.equal(document.getText(), original);
   await vscode.window.showTextDocument(document);
   await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
-  console.log("ok - créer puis supprimer une variable, avec saisie et confirmation");
+  console.log("ok - creating then deleting a variable, with input and confirmation");
 }
 
 async function checkLineEndings(directory: string): Promise<void> {
-  // CRLF et BOM : des insertions sur plusieurs lignes, puis une sauvegarde.
+  // CRLF and BOM: multi-line insertions, then a save.
   const crlf = await copyFixture(directory, "ticket_workflow", (text) => BOM + text.replace(/\n/g, "\r\n"));
   const requests: [OperationRequest, ...string[]][] = [
     [{ type: "connect", source: "ended", target: "creation" }, "recommencer"],
@@ -261,8 +261,8 @@ async function checkLineEndings(directory: string): Promise<void> {
   assert.ok(await crlf.document.save());
   const saved = await bytes(crlf.file);
   assert.equal(saved, BOM + expected);
-  assert.ok(!saved.replace(/\r\n/g, "").includes("\n"), "une fin de ligne LF s'est glissée");
-  console.log("ok - CRLF et BOM : les éditions sur plusieurs lignes gardent le format");
+  assert.ok(!saved.replace(/\r\n/g, "").includes("\n"), "an LF line ending slipped in");
+  console.log("ok - CRLF and BOM: multi-line edits keep the format");
 
   let first = true;
   const mixed = await copyFixture(directory, "ticket_workflow", (text) =>
@@ -275,10 +275,10 @@ async function checkLineEndings(directory: string): Promise<void> {
   assert.equal(mixed.document.getText(), opened);
   assert.ok(await runOperation(mixed.document, request, context));
   assert.ok(await runOperation(mixed.document, { type: "setWorkflow", changes: { title: "encore" } }, context));
-  assert.equal(asked.length, 2, "après acceptation, l'avertissement ne doit pas revenir");
-  assert.match(asked[0]!, /fins de ligne/);
+  assert.equal(asked.length, 2, "once accepted, the warning must not come back");
+  assert.match(asked[0]!, /line endings/);
   assert.equal(await bytes(mixed.file), mixed.original);
-  console.log("ok - fins de ligne mélangées : un avertissement avant la première édition");
+  console.log("ok - mixed line endings: a warning before the first edit");
 
   await vscode.window.showTextDocument(mixed.document);
   await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
@@ -290,7 +290,7 @@ const memento = (memory = new Map<string, unknown>()): vscode.Memento => ({
   update: async (key, value) => void memory.set(key, value),
 });
 
-/** Le fournisseur d'éditeur, avec une webview simulée : ordre des messages d'une édition. */
+/** The editor provider, with a simulated webview: message order of an edit. */
 async function checkSession(directory: string): Promise<void> {
   const { document, original } = await copyFixture(directory, "ticket_workflow");
   const sent: ExtensionToWebview[] = [];
@@ -315,14 +315,14 @@ async function checkSession(directory: string): Promise<void> {
     document,
     panel as unknown as vscode.WebviewPanel,
   );
-  // Les `.po` se chargent à part : leur arrivée enverrait sinon des anomalies entre les éditions.
+  // The `.po` load separately: their arrival would otherwise send problems between edits.
   await new Promise((done) => setTimeout(done, 600));
 
-  // La seule saisie, celle des identifiants, est simulée.
+  // The only input, that of ids, is simulated.
   const { input } = vscodePrompts;
   vscodePrompts.input = async () => "nouveau";
   try {
-    // Des demandes coup sur coup : chacune part du texte laissé par la précédente.
+    // Requests in quick succession: each one starts from the text left by the previous one.
     received.fire({ type: "op", request: { type: "createState", position: { x: 5, y: 6 } } });
     received.fire({ type: "op", request: { type: "setState", key: "creation", changes: { title: "Début" } } });
     received.fire({ type: "op", request: { type: "createVariable" } });
@@ -333,7 +333,7 @@ async function checkSession(directory: string): Promise<void> {
     disposed.fire();
   }
 
-  // Les traductions suivent chaque modèle, après ses anomalies.
+  // Translations follow each model, after its problems.
   sent.forEach(({ type }, at) => assert.equal(sent[at + 1]?.type === "translations", type === "diagnostics"));
   const messages = sent.filter(({ type }) => type !== "translations");
   const types = messages.map(({ type }) => type);
@@ -355,13 +355,13 @@ async function checkSession(directory: string): Promise<void> {
   assert.ok(last.view.states.some(({ key }) => key === "nouveau"));
   assert.ok(last.view.variables.some(({ key }) => key === "nouveau"));
   assert.notEqual(document.getText(), original);
-  console.log("ok - les éditions passent en file ; positions, modèle, anomalies puis sélection");
+  console.log("ok - edits are queued; positions, model, problems then selection");
 
   await vscode.window.showTextDocument(document);
   await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
 }
 
-/** Les anomalies suivent le réglage sans renvoyer le modèle, et survivent à un XML invalide. */
+/** Problems follow the setting without resending the model, and survive invalid XML. */
 async function checkSessionDiagnostics(
   document: vscode.TextDocument,
   sent: ExtensionToWebview[],
@@ -392,16 +392,16 @@ async function checkSessionDiagnostics(
       edit.insert(document.uri, new vscode.Position(1, 0), "<cassé>");
       assert.ok(await vscode.workspace.applyEdit(edit));
     });
-    // Une webview recréée sur un XML invalide.
+    // A webview recreated on invalid XML.
     const recreated = await since(() => received.fire({ type: "ready" }));
     const types = recreated.map(({ type }) => type).filter((type) => type !== "init");
     assert.deepEqual(types, ["layout", "model", "diagnostics", "translations", "parseError"]);
     assert.ok(ruleIds(recreated.find(({ type }) => type === "diagnostics")).has("missing-permission-map"));
-    console.log("ok - la webview reçoit les anomalies, au réglage près, même recréée sur un XML invalide");
+    console.log("ok - the webview receives the problems, as configured, even when recreated on invalid XML");
   } finally {
     await setRules(undefined);
     await pause();
-    // Les vérifications d'ordre ne portent que sur les éditions.
+    // The order checks only apply to edits.
     sent.length = before;
   }
 }
@@ -427,23 +427,23 @@ async function checkPermissions(directory: string): Promise<void> {
   await run({ type: "addPermission" }, name, undefined);
   assert.equal(document.getText(), original);
 
-  const added = await run({ type: "addPermission" }, name, "Créer les maps");
-  assert.match(added.asked[1]!, /États sans permission-map pour elle : 13\.[\s\S]*\[Créer les maps, Permission seule\]/);
+  const added = await run({ type: "addPermission" }, name, "Create the maps");
+  assert.match(added.asked[1]!, /States without a permission-map for it: 13\.[\s\S]*\[Create the maps, Permission only\]/);
   const withMaps = planned(original, { type: "addPermission", name, createMaps: true });
   assert.equal(document.getText(), withMaps);
 
   await run({ type: "removePermission", name }, undefined);
   assert.equal(document.getText(), withMaps);
-  const removed = await run({ type: "removePermission", name }, "Supprimer aussi les maps");
-  assert.match(removed.asked[0]!, /États qui ont une permission-map pour elle : /);
+  const removed = await run({ type: "removePermission", name }, "Also delete the maps");
+  assert.match(removed.asked[0]!, /States that have a permission-map for it: /);
   assert.equal(document.getText(), original);
 
-  await run({ type: "addPermission" }, name, "Permission seule");
-  // Sans map à retirer, une simple confirmation.
+  await run({ type: "addPermission" }, name, "Permission only");
+  // Without a map to remove, a simple confirmation.
   const plain = await run({ type: "removePermission", name }, true);
-  assert.doesNotMatch(plain.asked[0]!, /Supprimer aussi/);
+  assert.doesNotMatch(plain.asked[0]!, /Also delete/);
   assert.equal(document.getText(), original);
-  console.log("ok - ajouter et supprimer une permission, avec ou sans ses permission-maps");
+  console.log("ok - adding and removing a permission, with or without its permission-maps");
 
   const parsed = parseXml(original);
   const view = buildView(parsed, buildWorkflow(parsed));
@@ -451,19 +451,19 @@ async function checkPermissions(directory: string): Promise<void> {
   assert.ok(paste?.operation.type === "setPermissionMaps");
   const pasted = await run(paste.operation);
   assert.deepEqual(pasted.asked, []);
-  assert.match(pasted.notices[0]!, /non déclarées : urban: Add CODT_CODT_Inquiry\.$/);
+  assert.match(pasted.notices[0]!, /undeclared permissions: urban: Add CODT_CODT_Inquiry\.$/);
   const expected = planned(original, paste.operation);
   assert.notEqual(expected, original);
   assert.equal(document.getText(), expected);
-  assert.equal(await bytes(file), original, "le fichier ne doit pas être sauvegardé");
+  assert.equal(await bytes(file), original, "the file must not be saved");
   await vscode.commands.executeCommand("undo");
-  assert.equal(document.getText(), original, "une seule annulation doit défaire tout le collage");
-  console.log("ok - coller un état sur deux autres se défait en une seule annulation");
+  assert.equal(document.getText(), original, "a single undo must revert the whole paste");
+  console.log("ok - pasting a state onto two others is undone in a single undo");
 
   await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
 }
 
-/** Deux éditeurs du même fournisseur : ce qui est copié dans l'un arrive dans l'autre. */
+/** Two editors of the same provider: what is copied in one arrives in the other. */
 async function checkSharedClipboard(directory: string): Promise<void> {
   const host: EditorHost = {
     extensionUri: vscode.Uri.file(directory),
@@ -505,7 +505,7 @@ async function checkSharedClipboard(directory: string): Promise<void> {
   const first = await open("ticket_workflow");
   const second = await open("article127_workflow");
   await first.send({ type: "ready" });
-  assert.deepEqual(first.clipboards(), [], "rien à envoyer tant que rien n'est copié");
+  assert.deepEqual(first.clipboards(), [], "nothing to send while nothing is copied");
 
   const parsed = parseXml(first.original);
   const view = buildView(parsed, buildWorkflow(parsed));
@@ -520,12 +520,12 @@ async function checkSharedClipboard(directory: string): Promise<void> {
 
   second.close();
   await first.send({ type: "copy", clipboard: copied });
-  assert.equal(second.clipboards().length, 1, "un éditeur fermé n'écoute plus");
+  assert.equal(second.clipboards().length, 1, "a closed editor no longer listens");
   assert.equal(third.clipboards().length, 2);
   assert.equal(first.document.getText(), first.original);
   first.close();
   third.close();
-  console.log("ok - le presse-papiers des permissions est partagé entre les éditeurs");
+  console.log("ok - the permission clipboard is shared between editors");
 }
 
 async function checkCarryOver(directory: string): Promise<void> {
@@ -540,9 +540,9 @@ async function checkCarryOver(directory: string): Promise<void> {
   const two = { x: 2, y: 2 };
 
   await store.carryOver(uri, { b: "a" }, { c: two });
-  assert.deepEqual(await store.load(uri), {}, "rien à écrire sans position mémorisée");
+  assert.deepEqual(await store.load(uri), {}, "nothing to write without a stored position");
   await store.save(uri, { abandoned: one, "abandoned#2": two });
-  // Renommer le premier doublon : le second change aussi de clé.
+  // Renaming the first duplicate: the second one also changes key.
   await store.carryOver(uri, { x: "abandoned", abandoned: "abandoned#2" }, {});
   assert.deepEqual(await store.load(uri), { x: one, abandoned: two, "abandoned#2": two });
 
@@ -556,5 +556,5 @@ async function checkCarryOver(directory: string): Promise<void> {
   } finally {
     await setMode(undefined);
   }
-  console.log("ok - les positions suivent les renommages, sans créer de fichier de layout");
+  console.log("ok - positions follow renames, without creating a layout file");
 }

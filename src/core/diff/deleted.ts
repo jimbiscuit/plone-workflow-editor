@@ -1,8 +1,8 @@
 import type { Deleted } from "./types";
 
 /**
- * Les clés de `before` absentes de `present`, chacune avec la plus proche clé
- * précédente qui subsiste.
+ * The keys of `before` missing from `present`, each with the closest preceding
+ * key that remains.
  */
 export function deletedAmong<T>(
   before: readonly T[],

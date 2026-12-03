@@ -4,9 +4,8 @@ export const WORKFLOWS_VIEW_TYPE = "ploneWorkflow.workflows";
 export type ViewType = typeof DEFINITION_VIEW_TYPE | typeof WORKFLOWS_VIEW_TYPE;
 
 /**
- * Éditeur à utiliser pour un fichier, ou `undefined` si aucun ne convient.
- * Suit les `filenamePattern` de package.json, que VS Code compare sans tenir
- * compte de la casse.
+ * Editor to use for a file, or `undefined` if none fits. Follows the
+ * `filenamePattern` of package.json, which VS Code compares ignoring case.
  */
 export function viewTypeForPath(path: string): ViewType | undefined {
   const segments = path.toLowerCase().split(/[\\/]/);

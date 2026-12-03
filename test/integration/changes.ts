@@ -12,7 +12,7 @@ import type { EditorHost, RenderedEvent } from "../../src/extension/webviewHtml"
 import { WorkflowEditorProvider } from "../../src/extension/workflowEditor";
 import { WorkflowsEditorProvider } from "../../src/extension/workflowsEditor";
 
-/** Compilé dans dist/test/. */
+/** Compiled into dist/test/. */
 const FIXTURES = resolve(__dirname, "..", "..", "test/fixtures/real");
 const TIMEOUT_MS = 20_000;
 
@@ -50,7 +50,7 @@ const memento = (): vscode.Memento => {
 
 type Changes = Extract<ExtensionToWebview, { type: "changes" | "workflowsChanges" }>;
 
-/** Un éditeur dont la webview est remplacée par la liste des messages reçus. */
+/** An editor whose webview is replaced with the list of messages received. */
 async function open(directory: string, file: string) {
   const host: EditorHost = {
     extensionUri: vscode.Uri.file(directory),
@@ -88,11 +88,11 @@ async function open(directory: string, file: string) {
 
   const all = (): Changes[] =>
     sent.filter((message): message is Changes => message.type === "changes" || message.type === "workflowsChanges");
-  /** Les dernières différences envoyées ; `undefined` si aucune ne l'a été. */
+  /** The last differences sent; `undefined` if none was. */
   const latest = () => all().at(-1)?.changes;
   const replace = async (search: string, text: string) => {
     const offset = document.getText().indexOf(search);
-    assert.ok(offset >= 0, `« ${search} » introuvable`);
+    assert.ok(offset >= 0, `“${search}” not found`);
     const edit = new vscode.WorkspaceEdit();
     const range = new vscode.Range(document.positionAt(offset), document.positionAt(offset + search.length));
     edit.replace(document.uri, range, text);
@@ -136,47 +136,47 @@ async function repository(directory: string, name: string): Promise<string> {
 const modifiedStates = (changes: unknown): string[] =>
   Object.keys((changes as { states?: object } | null | undefined)?.states ?? {});
 
-/** Les marques suivent le dernier commit : ni l'enregistrement ni la mise en forme ne les changent. */
+/** The marks follow the last commit: neither saving nor formatting changes them. */
 async function checkCycle(directory: string): Promise<void> {
   const folder = await repository(directory, "cycle");
-  // Le dépôt est au-dessus du dossier du fichier, comme dans un paquet Plone.
+  // The repository is above the folder of the file, as in a Plone package.
   const name = "src/profiles/default/workflows/w/definition.xml";
   const file = await write(folder, name, XML);
   commit(folder, "initial");
 
   const editor = await open(directory, file);
   await wait(1500);
-  assert.deepEqual(editor.all(), [], "rien à envoyer sans différence");
+  assert.deepEqual(editor.all(), [], "nothing to send without differences");
 
   await editor.replace('title="B"', 'title="B2"');
-  await until(() => modifiedStates(editor.latest()).includes("b"), "l'état modifié n'est pas signalé");
+  await until(() => modifiedStates(editor.latest()).includes("b"), "the modified state is not reported");
   await editor.document.save();
   await wait(800);
-  assert.deepEqual(modifiedStates(editor.latest()), ["b"], "l'enregistrement ne doit rien effacer");
+  assert.deepEqual(modifiedStates(editor.latest()), ["b"], "saving must erase nothing");
 
   const sent = editor.all().length;
   editor.ready();
-  await until(() => editor.all().length > sent, "une webview recréée doit retrouver les marques");
+  await until(() => editor.all().length > sent, "a recreated webview must get the marks back");
 
   git(folder, "add", "--all");
   await wait(800);
-  assert.deepEqual(modifiedStates(editor.latest()), ["b"], "l'indexation ne doit rien changer");
+  assert.deepEqual(modifiedStates(editor.latest()), ["b"], "staging must change nothing");
   commit(folder, "titre");
-  await until(() => editor.latest() === null, "les marques doivent disparaître après un commit");
+  await until(() => editor.latest() === null, "the marks must disappear after a commit");
 
-  // Sans toucher au fichier ouvert : seul `HEAD` change.
+  // Without touching the open file: only `HEAD` changes.
   git(folder, "reset", "--quiet", "--soft", "HEAD~1");
-  await until(() => modifiedStates(editor.latest()).includes("b"), "le retour au commit précédent n'est pas vu");
+  await until(() => modifiedStates(editor.latest()).includes("b"), "going back to the previous commit is not seen");
   commit(folder, "titre");
-  await until(() => editor.latest() === null, "second commit non vu");
+  await until(() => editor.latest() === null, "second commit not seen");
 
   const count = editor.all().length;
   await editor.replace('title="A"', "title='A'");
   await wait(800);
-  assert.equal(editor.all().length, count, "la mise en forme ne doit rien marquer");
+  assert.equal(editor.all().length, count, "formatting must mark nothing");
   await editor.document.save();
   editor.close();
-  console.log("ok - les marques suivent le dernier commit, malgré les enregistrements");
+  console.log("ok - the marks follow the last commit, despite saves");
 }
 
 async function checkCases(directory: string): Promise<void> {
@@ -193,24 +193,24 @@ async function checkCases(directory: string): Promise<void> {
     editor.close();
   };
 
-  await silent(await write(join(directory, "no-git"), "definition.xml", XML), "hors dépôt, aucune marque");
+  await silent(await write(join(directory, "no-git"), "definition.xml", XML), "outside a repository, no marks");
 
   const unborn = await repository(directory, "unborn");
-  await allAdded(await write(unborn, "definition.xml", XML), "sans aucun commit, tout est ajouté");
+  await allAdded(await write(unborn, "definition.xml", XML), "without any commit, everything is added");
 
   const folder = await repository(directory, "cases");
   await write(folder, ".gitignore", "ignored/\n");
   await write(folder, "invalid/definition.xml", "<dc-workflow>");
   commit(folder, "initial");
-  await allAdded(await write(folder, "untracked/[a]/definition.xml", XML), "un fichier non suivi est ajouté");
-  await silent(await write(folder, "ignored/definition.xml", XML), "un fichier ignoré n'a aucune marque");
-  await silent(await write(folder, "invalid/definition.xml", XML), "un XML invalide au commit ne marque rien");
+  await allAdded(await write(folder, "untracked/[a]/definition.xml", XML), "an untracked file is added");
+  await silent(await write(folder, "ignored/definition.xml", XML), "an ignored file has no marks");
+  await silent(await write(folder, "invalid/definition.xml", XML), "XML invalid at the commit marks nothing");
 
   const crlf = await repository(directory, "crlf");
   git(crlf, "config", "core.autocrlf", "true");
   const file = await write(crlf, "definition.xml", "﻿" + XML.replace(/\n/g, "\r\n"));
   commit(crlf, "initial");
-  await silent(file, "les fins de ligne converties par git ne marquent rien");
+  await silent(file, "line endings converted by git mark nothing");
 
   const main = await repository(directory, "main");
   await write(main, "definition.xml", XML);
@@ -219,12 +219,12 @@ async function checkCases(directory: string): Promise<void> {
   git(main, "worktree", "add", "--quiet", "-b", "other", worktree);
   const editor = await open(directory, join(worktree, "definition.xml"));
   await editor.replace('title="B"', 'title="B2"');
-  await until(() => modifiedStates(editor.latest()).includes("b"), "worktree : modification non signalée");
+  await until(() => modifiedStates(editor.latest()).includes("b"), "worktree: modification not reported");
   await editor.document.save();
   commit(worktree, "titre");
-  await until(() => editor.latest() === null, "worktree : commit non vu");
+  await until(() => editor.latest() === null, "worktree: commit not seen");
   editor.close();
-  console.log("ok - hors dépôt, non suivi, ignoré, sans commit, CRLF, XML invalide et worktree");
+  console.log("ok - outside a repository, untracked, ignored, without commit, CRLF, invalid XML and worktree");
 }
 
 async function checkWorkflowsFile(directory: string): Promise<void> {
@@ -235,7 +235,7 @@ async function checkWorkflowsFile(directory: string): Promise<void> {
   await wait(1500);
   assert.deepEqual(editor.all(), []);
   await editor.replace("</bindings>", '<type type_id="Nouveau"/>\n </bindings>');
-  await until(() => Boolean(editor.latest()), "workflows.xml : ajout non signalé");
+  await until(() => Boolean(editor.latest()), "workflows.xml: addition not reported");
   assert.deepEqual(editor.latest(), {
     declarations: {},
     deletedDeclarations: [],
@@ -245,12 +245,12 @@ async function checkWorkflowsFile(directory: string): Promise<void> {
   });
   await editor.document.save();
   commit(folder, "type");
-  await until(() => editor.latest() === null, "workflows.xml : commit non vu");
+  await until(() => editor.latest() === null, "workflows.xml: commit not seen");
   editor.close();
-  console.log("ok - workflows.xml a ses marques");
+  console.log("ok - workflows.xml has its marks");
 }
 
-/** Dans une vraie webview, les éléments supprimés ne comptent pas parmi ceux du graphe. */
+/** In a real webview, deleted elements do not count among those of the graph. */
 async function checkWebview(api: ExtensionApi, directory: string): Promise<void> {
   const folder = await repository(directory, "webview");
   const name = "workflows/w/definition.xml";
@@ -266,7 +266,7 @@ async function checkWebview(api: ExtensionApi, directory: string): Promise<void>
     }
   });
   await vscode.commands.executeCommand("vscode.openWith", uri, DEFINITION_VIEW_TYPE);
-  await until(() => renders.length > 0, "le graphe ne s'affiche pas");
+  await until(() => renders.length > 0, "the graph is not displayed");
   await wait(1500);
   subscription.dispose();
   assert.deepEqual(
@@ -274,7 +274,7 @@ async function checkWebview(api: ExtensionApi, directory: string): Promise<void>
     [[1, 1]],
   );
   await vscode.commands.executeCommand("workbench.action.closeAllEditors");
-  console.log("ok - le graphe ne compte pas les éléments supprimés");
+  console.log("ok - the graph does not count deleted elements");
 }
 
 export async function checkChanges(api: ExtensionApi, directory: string): Promise<void> {

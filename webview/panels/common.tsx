@@ -13,12 +13,12 @@ export interface PanelProps {
 }
 
 export interface WorkflowPanelProps extends PanelProps {
-  /** Clé d'une variable à montrer, une seule fois. */
+  /** Key of a variable to show, only once. */
   createdVariable: string | null;
   onVariableShown: () => void;
 }
 
-/** `children` : les boutons d'action de l'entité. */
+/** `children`: the action buttons of the entity. */
 export function PanelHeader({
   kind,
   name,
@@ -39,24 +39,24 @@ export function PanelHeader({
       <h2>
         {name} {change && <EntityMark diff={change} />}
       </h2>
-      {change?.renamedFrom != null && <p className="empty">Renommé (avant : {change.renamedFrom})</p>}
+      {change?.renamedFrom != null && <p className="empty">Renamed (previously: {change.renamedFrom})</p>}
       <div className="actions">
         {children}
-        {/* Ne modifie rien : proposé même sur un XML invalide. */}
+        {/* Modifies nothing: offered even on invalid XML. */}
         {xml.kind !== "workflow" && (
           <button type="button" className="secondary" onClick={() => showInGraph(xml)}>
-            Voir dans le graphe
+            Show in the graph
           </button>
         )}
         <button type="button" className="secondary" onClick={() => postMessage({ type: "revealInXml", ref: xml })}>
-          Voir dans le XML
+          Show in the XML
         </button>
       </div>
     </div>
   );
 }
 
-/** Bouton d'édition, désactivé quand le XML est invalide. */
+/** Edit button, disabled when the XML is invalid. */
 export function ActionButton({
   onClick,
   disabled = false,
@@ -74,7 +74,7 @@ export function ActionButton({
   );
 }
 
-export const yesNo = (value: boolean) => (value ? "oui" : "non");
+export const yesNo = (value: boolean) => (value ? "yes" : "no");
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -85,7 +85,7 @@ export function Section({ title, children }: { title: string; children: ReactNod
   );
 }
 
-/** Liste de valeurs, doublons compris. */
+/** List of values, duplicates included. */
 export function Values({ values }: { values: string[] }) {
   if (values.length === 0) {
     return <span className="empty">—</span>;
@@ -99,11 +99,11 @@ export function Values({ values }: { values: string[] }) {
   );
 }
 
-/** Éléments non gérés, affichés tels qu'écrits dans le XML. */
+/** Unmanaged elements, displayed as written in the XML. */
 export function Raw({
   excerpts,
   diff,
-  title = "Autres éléments (lecture seule)",
+  title = "Other elements (read-only)",
 }: {
   excerpts: string[];
   diff?: RawDiff;
@@ -135,14 +135,14 @@ export function Raw({
   );
 }
 
-/** Guard complet. Sans `<guard>`, la première valeur saisie le crée. */
+/** Full guard. Without a `<guard>`, the first value typed creates it. */
 export function GuardFields({
   guard,
   diff,
   onChange,
 }: {
   guard: GuardView | null;
-  /** Celle de la transition ou de la variable qui porte le guard. */
+  /** That of the transition or variable holding the guard. */
   diff?: EntityDiff;
   onChange: (changes: GuardChanges) => void;
 }) {

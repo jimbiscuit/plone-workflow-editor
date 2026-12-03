@@ -9,19 +9,19 @@ import { applyToDocument, type EditContext, type Prompts } from "./applyOperatio
 import { allDefinitions, type Definitions } from "./definitionLocator";
 
 export interface CreationContext extends EditContext {
-  /** Les `definition.xml` connus : les modèles qu'on peut copier. */
+  /** The known `definition.xml` files: the templates that can be copied. */
   definitions: () => Promise<Definitions>;
-  /** Écrit la déclaration ; remplacée pour tester l'échec. */
+  /** Writes the declaration; replaced to test failure. */
   apply?: typeof applyToDocument;
 }
 
-const SKELETON = "$(file) Squelette vide";
+const SKELETON = "$(file) Empty skeleton";
 const LAYOUT_FILE = "definition.layout.json";
 
 /**
- * Crée `workflows/<id>/definition.xml` à côté de `workflows.xml` et le déclare.
- * Le nouveau fichier est écrit sur le disque, sans jamais en écraser un.
- * `workflows.xml` n'est pas sauvegardé. Renvoie l'identifiant créé.
+ * Creates `workflows/<id>/definition.xml` next to `workflows.xml` and declares it.
+ * The new file is written to disk, without ever overwriting one.
+ * `workflows.xml` is not saved. Returns the created id.
  */
 export async function createWorkflow(
   document: vscode.TextDocument,
@@ -31,19 +31,19 @@ export async function createWorkflow(
   const definitions = await context.definitions();
   const { tool } = read(document);
   const id = await prompts.input(
-    "Identifiant du nouveau workflow",
+    "Id of the new workflow",
     "",
     (value) =>
       declarationError(tool, value) ??
-      (definitions.profile.has(value) ? `workflows/${value}/definition.xml existe déjà.` : undefined),
+      (definitions.profile.has(value) ? `workflows/${value}/definition.xml already exists.` : undefined),
   );
   if (id === undefined) {
     return undefined;
   }
-  const model = await prompts.pick<{ source: vscode.Uri | null }>(`Contenu de « ${id} »`, [
-    { label: SKELETON, description: "un état « creation » et les variables standard", value: { source: null } },
+  const model = await prompts.pick<{ source: vscode.Uri | null }>(`Content of “${id}”`, [
+    { label: SKELETON, description: "a “creation” state and the standard variables", value: { source: null } },
     ...allDefinitions(definitions).map(({ folder, uri }) => ({
-      label: `$(copy) Copie de ${folder}`,
+      label: `$(copy) Copy of ${folder}`,
       description: vscode.workspace.asRelativePath(uri),
       value: { source: uri },
     })),
@@ -55,7 +55,7 @@ export async function createWorkflow(
     ? copy(await textOf(model.source), id, vscode.workspace.asRelativePath(model.source))
     : skeletonDefinition(id, read(document).parsed.eol);
 
-  // Le XML a pu changer pendant les saisies : la déclaration part du texte courant.
+  // The XML may have changed during the inputs: the declaration starts from the current text.
   const { parsed, tool: current } = read(document);
   const { edits } = planWorkflowsOperation(parsed, current, { type: "declareWorkflow", workflowId: id });
   await writeWith(document.uri, id, content, () => (context.apply ?? applyToDocument)(document, edits));
@@ -70,13 +70,13 @@ function read(document: vscode.TextDocument) {
   return { parsed, tool: buildWorkflowTool(parsed) };
 }
 
-/** Le texte de l'éditeur s'il a des changements non sauvegardés, sinon le fichier tel quel. */
+/** The editor text if it has unsaved changes, otherwise the file as is. */
 async function textOf(uri: vscode.Uri): Promise<string> {
   const open = vscode.workspace.textDocuments.find((document) => document.uri.toString() === uri.toString());
   if (open?.isDirty) {
     return open.getText();
   }
-  // Le BOM et les fins de ligne sont gardés.
+  // The BOM and line endings are kept.
   return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await vscode.workspace.fs.readFile(uri));
 }
 
@@ -84,9 +84,9 @@ function copy(source: string, id: string, path: string): string {
   try {
     return copyDefinition(source, id);
   } catch (error) {
-    // Sans cela, le message désignerait `workflows.xml`.
+    // Without this, the message would designate `workflows.xml`.
     if (error instanceof XmlError) {
-      throw new OperationError(`${path} n'est pas un workflow lisible (ligne ${error.line}) : ${error.message}`);
+      throw new OperationError(`${path} is not a readable workflow (line ${error.line}): ${error.message}`);
     }
     throw error;
   }
@@ -102,8 +102,8 @@ async function exists(uri: vscode.Uri): Promise<boolean> {
 }
 
 /**
- * Écrit le nouveau `definition.xml`, puis appelle `declare`. Si l'un des deux
- * échoue, ce qui vient d'être créé est retiré.
+ * Writes the new `definition.xml`, then calls `declare`. If either one fails,
+ * what has just been created is removed.
  */
 async function writeWith(
   workflowsXml: vscode.Uri,
@@ -115,9 +115,9 @@ async function writeWith(
   const directory = vscode.Uri.joinPath(parent, id);
   const file = vscode.Uri.joinPath(directory, "definition.xml");
   if (await exists(file)) {
-    throw new OperationError(`${vscode.workspace.asRelativePath(file)} existe déjà : rien n'est écrasé.`);
+    throw new OperationError(`${vscode.workspace.asRelativePath(file)} already exists: nothing is overwritten.`);
   }
-  /** Ce qui n'existait pas, du plus profond au moins profond. */
+  /** What did not exist, from the deepest to the shallowest. */
   const created: vscode.Uri[] = [file];
   for (const folder of [directory, parent]) {
     if (!(await exists(folder))) {
@@ -131,10 +131,10 @@ async function writeWith(
   } catch (error) {
     for (const uri of created) {
       try {
-        // Sans `recursive` : un dossier qui n'est pas vide reste.
+        // Without `recursive`: a folder that is not empty stays.
         await vscode.workspace.fs.delete(uri, { recursive: false });
       } catch {
-        // Pas créé, ou rempli par un autre.
+        // Not created, or filled by someone else.
       }
     }
     throw error;
@@ -146,7 +146,7 @@ async function warnAboutOtherFiles(source: vscode.Uri, prompts: Prompts): Promis
   const others = entries.map(([name]) => name).filter((name) => name !== "definition.xml" && name !== LAYOUT_FILE);
   if (others.length > 0) {
     prompts.info(
-      `Seul definition.xml a été copié. Le dossier source contient aussi : ${others.sort().join(", ")}.`,
+      `Only definition.xml was copied. The source folder also contains: ${others.sort().join(", ")}.`,
     );
   }
 }

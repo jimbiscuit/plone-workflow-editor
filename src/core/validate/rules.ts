@@ -8,7 +8,7 @@ import { type Element, findAttribute, type XmlDocument } from "../xml/tree";
 
 export type Severity = "error" | "warning" | "info";
 
-/** Chaque règle et sa sévérité par défaut. Les identifiants sont repris dans package.json. */
+/** Each rule and its default severity. The ids are repeated in package.json. */
 export const RULES = {
   "unknown-transition": "error",
   "unknown-state": "error",
@@ -24,7 +24,7 @@ export const RULES = {
 
 export type RuleId = keyof typeof RULES;
 
-/** Réglage `ploneWorkflow.validation.rules`, tel qu'écrit : rien n'y est garanti. */
+/** `ploneWorkflow.validation.rules` setting, as written: nothing is guaranteed in it. */
 export type RuleSettings = Readonly<Record<string, unknown>>;
 
 export interface QuickFix {
@@ -36,18 +36,18 @@ export interface Problem {
   ruleId: RuleId;
   severity: Severity;
   message: string;
-  /** Texte à souligner. */
+  /** Text to underline. */
   range: Range;
-  /** Entité concernée. */
+  /** Entity concerned. */
   ref: EntityRef;
-  /** Clé de la flèche, quand une seule est en cause. */
+  /** Key of the arrow, when only one is at fault. */
   edgeKey?: string;
-  /** Permission en cause : la matrice marque sa case ou sa ligne. */
+  /** Permission at fault: the matrix marks its cell or its row. */
   permission?: string;
   fix?: QuickFix;
 }
 
-/** Ce que la webview reçoit : sans offsets, qui pourraient être périmés. */
+/** What the webview receives: without offsets, which could be stale. */
 export type ProblemView = Pick<Problem, "ruleId" | "severity" | "message" | "ref" | "edgeKey" | "permission">;
 
 export const problemViews = (problems: readonly Problem[]): ProblemView[] =>
@@ -60,7 +60,7 @@ export const problemViews = (problems: readonly Problem[]): ProblemView[] =>
     permission,
   }));
 
-/** Sévérité réglée, ou `null` si la règle est désactivée. Une valeur inconnue est ignorée. */
+/** Configured severity, or `null` if the rule is disabled. An unknown value is ignored. */
 function severityOf(ruleId: RuleId, settings: RuleSettings): Severity | null {
   const wanted = settings[ruleId];
   if (wanted === "off") {
@@ -71,7 +71,7 @@ function severityOf(ruleId: RuleId, settings: RuleSettings): Severity | null {
 
 type Found = Omit<Problem, "severity">;
 
-/** Anomalies d'un workflow, dans l'ordre du texte. */
+/** Problems of a workflow, in text order. */
 export function validate(document: XmlDocument, workflow: Workflow, settings: RuleSettings = {}): Problem[] {
   const index = indexOf(workflow);
   return [
@@ -93,8 +93,8 @@ export function validate(document: XmlDocument, workflow: Workflow, settings: Ru
 }
 
 /**
- * Les états et transitions sans traduction dans la langue affichée. À part de
- * `validate` : les `.po` sont lus après le XML, et rien n'est signalé avant.
+ * States and transitions without a translation in the displayed language. Apart
+ * from `validate`: the `.po` are read after the XML, and nothing is reported before.
  */
 export function missingTranslations(
   workflow: Workflow,
@@ -107,17 +107,17 @@ export function missingTranslations(
     return [];
   }
   const { language, localesFolders } = translations;
-  // Sans aucun `.po`, une anomalie par entité n'apprendrait rien de plus.
+  // Without any `.po`, one problem per entity would teach nothing more.
   if (language === null) {
     const searched =
       localesFolders.length > 0
-        ? `dans ${localesFolders.join(", ")}`
-        : "aucun dossier « locales » près de ce fichier";
+        ? `in ${localesFolders.join(", ")}`
+        : "no “locales” folder near this file";
     return [
       {
         ruleId,
         severity,
-        message: `Aucune traduction : aucun fichier PO trouvé (${searched}).`,
+        message: `No translation: no PO file found (${searched}).`,
         range: attributeRange(workflow.source, "workflow_id"),
         ref: { kind: "workflow" },
       },
@@ -136,13 +136,13 @@ export function missingTranslations(
         return [];
       }
       const searched = translation.fromId
-        ? `title vide, aucun msgid égal à l'identifiant`
-        : `aucun msgid « ${translation.msgid} »`;
+        ? `empty title, no msgid equal to the id`
+        : `no msgid “${translation.msgid}”`;
       return [
         {
           ruleId,
           severity,
-          message: `Traduction introuvable (${language}) pour ${kind === "state" ? "l'état" : "la transition"} « ${id} » : ${searched}.`,
+          message: `Translation not found (${language}) for ${kind === "state" ? "state" : "transition"} “${id}”: ${searched}.`,
           range: attributeRange(source, "title"),
           ref: { kind, key },
         },
@@ -155,12 +155,12 @@ export function missingTranslations(
 }
 
 interface Index {
-  /** Les états avec leur référence. */
+  /** The states with their reference. */
   states: { state: State; ref: EntityRef }[];
   transitionRefs: EntityRef[];
   stateIds: Set<string>;
   transitionIds: Set<string>;
-  /** Permissions déclarées, sans doublon. */
+  /** Declared permissions, without duplicates. */
   declared: Map<string, Element>;
 }
 
@@ -181,7 +181,7 @@ function indexOf(workflow: Workflow): Index {
   };
 }
 
-/** La valeur d'un attribut ; l'attribut entier si elle est vide, la balise ouvrante s'il manque. */
+/** The value of an attribute; the whole attribute if it is empty, the opening tag if it is missing. */
 function attributeRange(element: Element, name: string): Range {
   const attribute = findAttribute(element, name);
   if (!attribute) {
@@ -193,7 +193,7 @@ function attributeRange(element: Element, name: string): Range {
 
 const rangeOf = ({ start, end }: Element): Range => ({ start, end });
 
-/** Les références désignent la première occurrence : les homonymes suivants sont ignorés. */
+/** References designate the first occurrence: later namesakes are ignored. */
 const firstOccurrences = <T>(entries: readonly T[], id: (entry: T) => string): T[] => {
   const seen = new Set<string>();
   return entries.filter((entry) => !seen.has(id(entry)) && Boolean(seen.add(id(entry))));
@@ -204,7 +204,7 @@ function unknownTransitions(workflow: Workflow, { transitionIds }: Index): Found
     .filter(({ exit }) => !transitionIds.has(exit.transitionId))
     .map(({ key, stateKey, state, exit }) => ({
       ruleId: "unknown-transition",
-      message: `L'état « ${state.id} » propose la transition « ${exit.transitionId} », qui n'existe pas.`,
+      message: `State “${state.id}” offers transition “${exit.transitionId}”, which does not exist.`,
       range: attributeRange(exit.source, "transition_id"),
       ref: { kind: "state", key: stateKey },
       edgeKey: key,
@@ -219,18 +219,18 @@ function unknownStates(workflow: Workflow, { stateIds, transitionRefs }: Index):
       ruleId: "unknown-state",
       message:
         initialState === ""
-          ? "initial_state n'est pas renseigné."
-          : `initial_state désigne l'état « ${initialState} », qui n'existe pas.`,
+          ? "initial_state is not set."
+          : `initial_state designates state “${initialState}”, which does not exist.`,
       range: attributeRange(workflow.source, "initial_state"),
       ref: { kind: "workflow" },
     });
   }
   workflow.transitions.forEach(({ id, newState, source }, at) => {
-    // Sans `new_state`, la transition reste dans le même état.
+    // Without `new_state`, the transition stays in the same state.
     if (newState !== "" && !stateIds.has(newState)) {
       found.push({
         ruleId: "unknown-state",
-        message: `La transition « ${id} » mène à l'état « ${newState} », qui n'existe pas.`,
+        message: `Transition “${id}” leads to state “${newState}”, which does not exist.`,
         range: attributeRange(source, "new_state"),
         ref: transitionRefs[at]!,
       });
@@ -239,10 +239,10 @@ function unknownStates(workflow: Workflow, { stateIds, transitionRefs }: Index):
   return found;
 }
 
-/** Au-delà de cette part du nom écrit, la permission la plus proche est probablement une autre. */
+/** Beyond this share of the written name, the closest permission is probably another one. */
 const MAX_TYPO_RATIO = 0.2;
 
-/** La permission déclarée la plus proche, si elle est la seule à cette distance et assez proche. */
+/** The closest declared permission, if it is the only one at that distance and close enough. */
 export function closestPermission(name: string, declared: Iterable<string>): string | undefined {
   const limit = Math.floor(name.length * MAX_TYPO_RATIO);
   let best: string | undefined;
@@ -277,7 +277,7 @@ function undeclaredPermissions({ states, declared }: Index): Found[] {
     state.permissionMaps
       .filter((map) => !declared.has(map.name))
       .map((map): Found => {
-        const message = `« ${map.name} », mappée dans l'état « ${state.id} », n'est pas une permission déclarée.`;
+        const message = `“${map.name}”, mapped in state “${state.id}”, is not a declared permission.`;
         const base = {
           ruleId: "undeclared-permission" as const,
           range: attributeRange(map.source, "name"),
@@ -288,20 +288,20 @@ function undeclaredPermissions({ states, declared }: Index): Found[] {
         if (suggestion === undefined) {
           return { ...base, message };
         }
-        // Renommer créerait une seconde map pour la même permission.
+        // Renaming would create a second map for the same permission.
         if (state.permissionMaps.some(({ name }) => name === suggestion)) {
-          return { ...base, message: `${message} Proche de « ${suggestion} », déjà mappée dans cet état.` };
+          return { ...base, message: `${message} Close to “${suggestion}”, already mapped in this state.` };
         }
         return {
           ...base,
-          message: `${message} Vouliez-vous dire « ${suggestion} » ?`,
-          fix: { title: `Remplacer par « ${suggestion} »`, edits: setAttr(map.source, "name", suggestion) },
+          message: `${message} Did you mean “${suggestion}”?`,
+          fix: { title: `Replace with “${suggestion}”`, edits: setAttr(map.source, "name", suggestion) },
         };
       }),
   );
 }
 
-/** Une permission mappée nulle part est signalée une seule fois, sur sa déclaration. */
+/** A permission mapped nowhere is reported only once, on its declaration. */
 function missingPermissionMaps({ states, declared }: Index): Found[] {
   const mapped = states.map(({ state }) => new Set(state.permissionMaps.map(({ name }) => name)));
   return [...declared].flatMap(([permission, declaration]): Found[] => {
@@ -315,8 +315,8 @@ function missingPermissionMaps({ states, declared }: Index): Found[] {
           ruleId: "missing-permission-map",
           message:
             states.length === 1
-              ? `« ${permission} » n'a pas de permission-map dans le seul état.`
-              : `« ${permission} » n'a de permission-map dans aucun des ${states.length} états.`,
+              ? `“${permission}” has no permission-map in the only state.`
+              : `“${permission}” has no permission-map in any of the ${states.length} states.`,
           range: rangeOf(declaration),
           ref: { kind: "workflow" },
           permission,
@@ -325,7 +325,7 @@ function missingPermissionMaps({ states, declared }: Index): Found[] {
     }
     return lacking.map(({ state, ref }) => ({
       ruleId: "missing-permission-map",
-      message: `L'état « ${state.id} » n'a pas de permission-map pour « ${permission} ».`,
+      message: `State “${state.id}” has no permission-map for “${permission}”.`,
       range: attributeRange(state.source, "state_id"),
       ref,
       permission,
@@ -340,7 +340,7 @@ function isolatedStates(workflow: Workflow, { states }: Index): Found[] {
   const transitions = new Map(
     firstOccurrences(workflow.transitions, ({ id }) => id).map((transition) => [transition.id, transition]),
   );
-  /** États qu'une flèche venue d'un autre état atteint. */
+  /** States reached by an arrow coming from another state. */
   const reached = new Set(
     workflow.states.flatMap((state) =>
       state.exitTransitions.flatMap(({ transitionId }) => {
@@ -353,7 +353,7 @@ function isolatedStates(workflow: Workflow, { states }: Index): Found[] {
     .filter(({ state }) => state.exitTransitions.length === 0 && !reached.has(state.id))
     .map(({ state, ref }) => ({
       ruleId: "isolated-state",
-      message: `L'état « ${state.id} » est isolé : aucune transition n'y entre ni n'en sort.`,
+      message: `State “${state.id}” is isolated: no transition goes into or out of it.`,
       range: attributeRange(state.source, "state_id"),
       ref,
     }));
@@ -366,7 +366,7 @@ function orphanTransitions(workflow: Workflow, { transitionRefs }: Index): Found
     .filter(({ transition }) => !used.has(transition.id))
     .map(({ transition, ref }) => ({
       ruleId: "orphan-transition",
-      message: `La transition « ${transition.id} » n'est proposée par aucun état.`,
+      message: `Transition “${transition.id}” is not offered by any state.`,
       range: attributeRange(transition.source, "transition_id"),
       ref,
     }));
@@ -381,23 +381,23 @@ function duplicateRoles(document: XmlDocument, { states }: Index): Found[] {
     state.permissionMaps.flatMap((map) =>
       repeated(map).map(({ value, source }) => ({
         ruleId: "duplicate-role" as const,
-        message: `Le rôle « ${value} » est en double pour « ${map.name} » dans l'état « ${state.id} ».`,
+        message: `Role “${value}” is duplicated for “${map.name}” in state “${state.id}”.`,
         range: rangeOf(source),
         ref,
         permission: map.name,
-        fix: { title: `Retirer le rôle « ${value} » en double`, edits: removeElement(document, source) },
+        fix: { title: `Remove the duplicate role “${value}”`, edits: removeElement(document, source) },
       })),
     ),
   );
 }
 
 /**
- * Les maps qui suivent la première d'une même permission dans un état. Les vues
- * n'affichent que la première, et sa case n'est pas modifiable.
+ * The maps that follow the first one of a same permission in a state. The views
+ * only display the first one, and its cell cannot be edited.
  */
 function duplicatePermissionMaps(document: XmlDocument, { states }: Index): Found[] {
   const valueOf = ({ acquired, roles }: PermissionMap) => ({ acquired, roles: roles.map(({ value }) => value) });
-  /** Retirer la map ne perd rien : ni commentaire, ni élément que l'éditeur n'interprète pas. */
+  /** Removing the map loses nothing: no comment, no element the editor does not interpret. */
   const removable = ({ source, raw }: PermissionMap) =>
     raw.length === 0 && !document.text.slice(source.start, source.end).includes("<!--");
   return states.flatMap(({ state, ref }) => {
@@ -409,19 +409,19 @@ function duplicatePermissionMaps(document: XmlDocument, { states }: Index): Foun
         return [];
       }
       const identical = sameValue(valueOf(first), valueOf(map));
-      const compared = identical ? "identique à la première" : "différente de la première";
+      const compared = identical ? "identical to the first one" : "different from the first one";
       return [
         {
           ruleId: "duplicate-permission-map",
-          message: `L'état « ${state.id} » a une autre permission-map pour « ${map.name} », ${compared} : seule la première est affichée.`,
+          message: `State “${state.id}” has another permission-map for “${map.name}”, ${compared}: only the first one is displayed.`,
           range: attributeRange(map.source, "name"),
           ref,
           permission: map.name,
-          // Entre deux maps différentes, le choix revient au développeur.
+          // Between two different maps, the choice is up to the developer.
           ...(identical && removable(map)
             ? {
                 fix: {
-                  title: `Retirer la permission-map en double de « ${map.name} »`,
+                  title: `Remove the duplicate permission-map of “${map.name}”`,
                   edits: removeElement(document, map.source),
                 },
               }
@@ -443,19 +443,19 @@ function duplicateIds(workflow: Workflow, { states, transitionRefs }: Index): Fo
       .filter((entry) => !firsts.has(entry))
       .map(({ id, source, ref }) => ({
         ruleId: "duplicate-id",
-        message: `${subject} porte déjà l'identifiant « ${id} » : les références désignent la première occurrence.`,
+        message: `${subject} already has the id “${id}”: references designate the first occurrence.`,
         range: attributeRange(source, attribute),
         ref,
       }));
   };
   return [
     ...repeated(
-      "Un autre état",
+      "Another state",
       "state_id",
       states.map(({ state, ref }) => ({ id: state.id, source: state.source, ref })),
     ),
     ...repeated(
-      "Une autre transition",
+      "Another transition",
       "transition_id",
       workflow.transitions.map(({ id, source }, at) => ({ id, source, ref: transitionRefs[at]! })),
     ),

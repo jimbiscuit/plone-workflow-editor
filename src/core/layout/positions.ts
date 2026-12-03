@@ -11,15 +11,15 @@ export interface Size {
 export interface Box extends Position, Size {}
 
 /**
- * Positions des nœuds, indexées par leur clé, et décalages des capsules des
- * flèches déviées, indexés par `bendKey`.
+ * Positions of the nodes, indexed by their key, and offsets of the capsules of
+ * bent arrows, indexed by `bendKey`.
  */
 export type Positions = Record<string, Position>;
 
-/** Aucune clé de nœud ne commence ainsi, en pratique. */
+/** In practice, no node key starts like this. */
 const BEND_PREFIX = ">";
 
-/** Clé du décalage d'une capsule par rapport à sa place sur la flèche droite. */
+/** Key of the offset of a capsule from its place on the straight arrow. */
 export const bendKey = (edgeKey: string): string => `${BEND_PREFIX}${edgeKey}`;
 
 const GAP = 24;
@@ -32,9 +32,9 @@ const overlaps = (a: Box, b: Box) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 /**
- * Position de chaque nœud de `sizes`. Les positions connues sont prioritaires ;
- * les autres nœuds prennent la position calculée, descendue tant qu'elle
- * recouvre un nœud déjà placé.
+ * Position of each node in `sizes`. Known positions take precedence; the other
+ * nodes take the computed position, moved down as long as it overlaps a node
+ * already placed.
  */
 export function placeNodes(known: Positions, computed: Positions, sizes: Record<string, Size>): Positions {
   const placed = new Map<string, Box>();
@@ -76,8 +76,8 @@ export function isPositions(value: unknown): value is Positions {
 }
 
 /**
- * Contenu d'un `definition.layout.json`, ou `undefined` s'il est illisible :
- * l'appelant ne doit alors pas l'écraser.
+ * Content of a `definition.layout.json`, or `undefined` if it is unreadable: the
+ * caller must then not overwrite it.
  */
 export function parseLayoutFile(text: string): Positions | undefined {
   let data: unknown;
@@ -89,7 +89,7 @@ export function parseLayoutFile(text: string): Positions | undefined {
   if (!isRecord(data) || data.version !== 1 || !isPositions(data.nodes)) {
     return undefined;
   }
-  // Absente tant qu'aucune flèche n'est déviée.
+  // Absent as long as no arrow is bent.
   const edges = data.edges === undefined ? {} : data.edges;
   if (!isPositions(edges)) {
     return undefined;
@@ -99,8 +99,8 @@ export function parseLayoutFile(text: string): Positions | undefined {
 }
 
 /**
- * Une ligne par nœud ou par flèche déviée, clés triées et coordonnées entières :
- * les diffs restent stables. Une flèche redressée disparaît du fichier.
+ * One line per node or bent arrow, sorted keys and integer coordinates: diffs
+ * stay stable. A straightened arrow disappears from the file.
  */
 export function serializeLayout(positions: Positions): string {
   const nodes: Positions = {};

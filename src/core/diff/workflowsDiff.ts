@@ -5,14 +5,14 @@ import { attributeValue, type XmlDocument } from "../xml/tree";
 import { canonical } from "./canonical";
 import type { WorkflowsDiff } from "./types";
 
-/** Une version de `workflows.xml`. La vue est celle de `buildWorkflowsView`. */
+/** A version of `workflows.xml`. The view is the one from `buildWorkflowsView`. */
 export interface ToolSide {
   document: XmlDocument;
   tool: WorkflowTool;
   view: WorkflowsView;
 }
 
-/** Les workflows dans l'ordre, qui compte ; le reste sans mise en forme. */
+/** The workflows in order, which matters; the rest without formatting. */
 const chainSignature = (document: XmlDocument, chain: Chain): string =>
   JSON.stringify([
     chain.workflows.map(({ workflowId }) => workflowId),
@@ -25,15 +25,15 @@ const chainSignature = (document: XmlDocument, chain: Chain): string =>
 
 const chainOf = ({ workflows, attributes }: ChainView): ChainView => ({ workflows, attributes });
 
-/** Les déclarations, par clé, avec leur `meta_type`. */
+/** The declarations, by key, with their `meta_type`. */
 function declarations({ tool }: ToolSide): Map<string, string> {
   const keys = uniqueKeys(tool.declarations.map(({ name }) => name));
   return new Map(tool.declarations.map(({ metaType }, index) => [keys[index]!, metaType]));
 }
 
 /**
- * Ce qui a changé depuis `base` (`null` : le fichier n'y était pas), ou `null` si
- * rien n'a changé.
+ * What changed since `base` (`null`: the file was not there), or `null` if
+ * nothing changed.
  */
 export function diffWorkflowsTool(base: ToolSide | null, current: ToolSide): WorkflowsDiff | null {
   const result: WorkflowsDiff = {
@@ -54,7 +54,7 @@ export function diffWorkflowsTool(base: ToolSide | null, current: ToolSide): Wor
   }
   result.deletedDeclarations = [...oldDeclarations.keys()].filter((name) => !newDeclarations.has(name));
 
-  // `buildWorkflowsView` garde l'ordre du modèle.
+  // `buildWorkflowsView` keeps the order of the model.
   const typesOf = (side: ToolSide) =>
     new Map(side.view.types.map((view, index) => [view.key, { view, model: side.tool.types[index]! }]));
   const oldTypes = base ? typesOf(base) : new Map<string, never>();

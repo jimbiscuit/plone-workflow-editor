@@ -7,8 +7,8 @@ import { ActionButton, GuardFields, Raw } from "./common";
 import { CheckboxField, SelectField, TextField } from "./fields";
 
 const KINDS = [
-  { value: "", label: "(aucun)" },
-  { value: "value", label: "valeur" },
+  { value: "", label: "(none)" },
+  { value: "value", label: "value" },
   { value: "expression", label: "expression" },
 ];
 
@@ -57,7 +57,7 @@ export function VariableFields({ variable }: { variable: VariableView }) {
           />
           {fallback && (
             <TextField
-              label={fallback.kind === "expression" ? "expression par défaut" : "valeur par défaut"}
+              label={fallback.kind === "expression" ? "default expression" : "default value"}
               value={fallback.text}
               before={before["default.text"]}
               onCommit={(text) => change({ default: { text } })}
@@ -65,7 +65,7 @@ export function VariableFields({ variable }: { variable: VariableView }) {
           )}
           {fallback?.kind === "value" && (
             <TextField
-              label="type de la valeur"
+              label="value type"
               value={fallback.type}
               before={before["default.type"]}
               onCommit={(type) => change({ default: { type } })}
@@ -73,13 +73,13 @@ export function VariableFields({ variable }: { variable: VariableView }) {
           )}
         </>
       ) : (
-        <p className="empty">Le &lt;default&gt; a un contenu non géré (lecture seule).</p>
+        <p className="empty">The &lt;default&gt; has unmanaged content (read-only).</p>
       )}
       <GuardFields guard={variable.guard} diff={diff} onChange={(guard) => change({ guard })} />
       <Raw excerpts={variable.raw} diff={diff?.raw} />
       <div className="actions">
         <ActionButton onClick={() => sendOperation({ type: "deleteVariable", key: variable.key })}>
-          Supprimer la variable
+          Delete the variable
         </ActionButton>
       </div>
     </div>

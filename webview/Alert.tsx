@@ -2,7 +2,7 @@ import type { ProblemView, Severity } from "../src/core/validate/rules";
 import { SEVERITY_LABELS } from "../src/core/view/problemsTable";
 import type { Alert } from "./problems";
 
-// La forme double la couleur : elle suffit à distinguer les sévérités.
+// The shape doubles the color: it is enough to tell severities apart.
 const SYMBOLS: Record<Severity, string> = { error: "✕", warning: "!", info: "i" };
 
 export function SeveritySymbol({ severity, label }: { severity: Severity; label: string }) {
@@ -13,7 +13,7 @@ export function SeveritySymbol({ severity, label }: { severity: Severity; label:
   );
 }
 
-/** Icône d'alerte ; les messages sont dans l'infobulle. */
+/** Alert icon; the messages are in the tooltip. */
 export function AlertIcon({ alert, className }: { alert: Alert; className?: string }) {
   const text = alert.messages.join("\n");
   return (
@@ -23,7 +23,7 @@ export function AlertIcon({ alert, className }: { alert: Alert; className?: stri
   );
 }
 
-/** Les anomalies de l'entité affichée. */
+/** The problems of the displayed entity. */
 export function ProblemList({ problems }: { problems: ProblemView[] }) {
   if (problems.length === 0) {
     return null;

@@ -1,20 +1,20 @@
 import type { PoMessage } from "./po";
 
-// Traductions des états et des transitions : le msgid est le `title`, cherché tel
-// quel dans le dossier `locales` le plus proche du workflow, puis plus haut.
+// Translations of states and transitions: the msgid is the `title`, looked up as is
+// in the `locales` folder closest to the workflow, then higher up.
 
-/** Sans dossier de travail, jusqu'où remonter au-dessus du dossier du XML. */
+/** Without a workspace folder, how far to go up above the folder of the XML. */
 export const MAX_PARENTS = 8;
 
-/** Le domaine où Plone traduit les titres des workflows. */
+/** The domain in which Plone translates workflow titles. */
 const FIRST_DOMAIN = "plone";
 
-/** Un `.po` d'une langue. */
+/** A `.po` of a language. */
 export interface Catalog {
-  /** Tel qu'affiché. */
+  /** As displayed. */
   file: string;
   domain: string;
-  /** Rang du dossier qui contient `locales` : 0 pour celui du XML. */
+  /** Rank of the folder containing `locales`: 0 for that of the XML. */
   depth: number;
   messages: Map<string, PoMessage>;
 }
@@ -28,23 +28,23 @@ export interface TranslationHit {
 
 export interface EntityTranslation {
   msgid: string;
-  /** Le `title` étant vide, le msgid est l'identifiant. */
+  /** When the `title` is empty, the msgid is the id. */
   fromId: boolean;
-  /** La première est celle utilisée ; vide si le msgid est introuvable. */
+  /** The first one is the one used; empty if the msgid is not found. */
   hits: TranslationHit[];
 }
 
-/** Ce que la webview reçoit. */
+/** What the webview receives. */
 export interface TranslationsView {
-  /** Les langues trouvées dans les dossiers `locales`. */
+  /** The languages found in the `locales` folders. */
   languages: string[];
-  /** La langue affichée ; `null` si aucune n'a été trouvée. */
+  /** The displayed language; `null` if none was found. */
   language: string | null;
-  /** Les dossiers `locales` consultés, du plus proche au plus lointain. */
+  /** The `locales` folders searched, from the closest to the farthest. */
   localesFolders: string[];
-  /** Par clé d'état. */
+  /** By state key. */
   states: Record<string, EntityTranslation>;
-  /** Par clé de transition. */
+  /** By transition key. */
   transitions: Record<string, EntityTranslation>;
 }
 
@@ -60,9 +60,9 @@ export interface TranslatableEntities {
 }
 
 /**
- * Les dossiers où chercher `locales`, le plus proche d'abord : celui du fichier,
- * puis ses parents jusqu'à `boundary` inclus. Si `boundary` ne contient pas le
- * fichier, on remonte de `maxParents` dossiers au plus. Chemins d'URI.
+ * The folders in which to look for `locales`, closest first: that of the file,
+ * then its parents up to `boundary` included. If `boundary` does not contain the
+ * file, we go up at most `maxParents` folders. URI paths.
  */
 export function ancestorPaths(filePath: string, boundary: string | null, maxParents = MAX_PARENTS): string[] {
   const segments = filePath.split("/").filter(Boolean).slice(0, -1);
@@ -75,14 +75,14 @@ export function ancestorPaths(filePath: string, boundary: string | null, maxPare
 
 const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** La proximité d'abord ; dans un même `locales`, le domaine `plone`, puis les autres dans l'ordre alphabétique. */
+/** Proximity first; within one `locales`, the `plone` domain, then the others in alphabetical order. */
 export const compareCatalogs = (a: Catalog, b: Catalog): number =>
   a.depth - b.depth ||
   Number(b.domain === FIRST_DOMAIN) - Number(a.domain === FIRST_DOMAIN) ||
   order(a.domain, b.domain) ||
   order(a.file, b.file);
 
-/** La langue préférée si elle existe, sinon le français, sinon la première. */
+/** The preferred language if it exists, otherwise French, otherwise the first one. */
 export function pickLanguage(available: readonly string[], preferred: string | undefined): string | null {
   if (preferred !== undefined && available.includes(preferred)) {
     return preferred;

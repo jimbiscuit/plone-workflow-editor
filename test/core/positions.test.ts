@@ -4,28 +4,28 @@ import { bendKey, isPositions, parseLayoutFile, placeNodes, serializeLayout } fr
 const size = { width: 100, height: 50 };
 
 describe("placeNodes", () => {
-  it("garde les positions connues, même superposées", () => {
+  it("keeps known positions, even stacked ones", () => {
     const known = { a: { x: 0, y: 0 }, b: { x: 10, y: 10 } };
     expect(placeNodes(known, { a: { x: 500, y: 500 } }, { a: size, b: size })).toEqual(known);
   });
 
-  it("donne aux autres nœuds la position calculée", () => {
+  it("gives the other nodes the computed position", () => {
     expect(placeNodes({}, { a: { x: 5, y: 7 } }, { a: size })).toEqual({ a: { x: 5, y: 7 } });
   });
 
-  it("descend un nouveau nœud tant qu'il recouvre un nœud placé, quel que soit l'ordre", () => {
+  it("moves a new node down as long as it overlaps a placed node, whatever the order", () => {
     const known = { b: { x: 0, y: 0 }, c: { x: 50, y: 80 } };
     const placed = placeNodes(known, { a: { x: 0, y: 0 } }, { a: size, b: size, c: size });
     expect(placed.a).toEqual({ x: 0, y: 154 });
     expect(placed.b).toEqual(known.b);
   });
 
-  it("ignore les entrées de nœuds absents", () => {
+  it("ignores entries of missing nodes", () => {
     const placed = placeNodes({ ancien: { x: 0, y: 0 } }, { a: { x: 0, y: 0 } }, { a: size });
     expect(placed).toEqual({ a: { x: 0, y: 0 } });
   });
 
-  it("accepte des clés qui sont aussi des propriétés d'objet", () => {
+  it("accepts keys that are also object properties", () => {
     const placed = placeNodes({}, {}, { constructor: size, toString: size });
     expect(placed.constructor).toEqual({ x: 0, y: 0 });
     expect(placed.toString).toEqual({ x: 0, y: 74 });
@@ -35,7 +35,7 @@ describe("placeNodes", () => {
 describe("definition.layout.json", () => {
   const positions = { "b#2": { x: 1.4, y: -0.4 }, "10": { x: 3, y: 4 }, "2": { x: 5, y: 6 } };
 
-  it("écrit une ligne par nœud, clés triées et coordonnées entières", () => {
+  it("writes one line per node, sorted keys and integer coordinates", () => {
     expect(serializeLayout(positions)).toBe(
       [
         "{",
@@ -52,12 +52,12 @@ describe("definition.layout.json", () => {
     expect(parseLayoutFile(serializeLayout({}))).toEqual({});
   });
 
-  it("se relit à l'identique", () => {
+  it("reads back identically", () => {
     const written = serializeLayout(positions);
     expect(serializeLayout(parseLayoutFile(written)!)).toBe(written);
   });
 
-  it("range les décalages des flèches dans « edges », sans les flèches redressées", () => {
+  it("puts arrow offsets in “edges”, without straightened arrows", () => {
     const written = serializeLayout({
       b: { x: 1, y: 2 },
       [bendKey("b>t#2")]: { x: 3.6, y: -4 },
@@ -88,19 +88,19 @@ describe("definition.layout.json", () => {
   });
 
   it.each([
-    ["flèches illisibles", '{ "version": 1, "nodes": {}, "edges": { "a>t": { "x": 1 } } }'],
-    ["liste de flèches", '{ "version": 1, "nodes": {}, "edges": [] }'],
-    ["conflit git", '<<<<<<< HEAD\n{ "version": 1, "nodes": {} }\n=======\n'],
-    ["fichier vide", ""],
-    ["autre version", '{ "version": 2, "nodes": {} }'],
-    ["sans nœuds", '{ "version": 1 }'],
-    ["coordonnée textuelle", '{ "version": 1, "nodes": { "a": { "x": "1", "y": 2 } } }'],
-    ["liste", "[]"],
-  ])("est illisible : %s", (_, text) => {
+    ["unreadable arrows", '{ "version": 1, "nodes": {}, "edges": { "a>t": { "x": 1 } } }'],
+    ["list of arrows", '{ "version": 1, "nodes": {}, "edges": [] }'],
+    ["git conflict", '<<<<<<< HEAD\n{ "version": 1, "nodes": {} }\n=======\n'],
+    ["empty file", ""],
+    ["other version", '{ "version": 2, "nodes": {} }'],
+    ["without nodes", '{ "version": 1 }'],
+    ["textual coordinate", '{ "version": 1, "nodes": { "a": { "x": "1", "y": 2 } } }'],
+    ["list", "[]"],
+  ])("is unreadable: %s", (_, text) => {
     expect(parseLayoutFile(text)).toBeUndefined();
   });
 
-  it("isPositions refuse les valeurs non finies", () => {
+  it("isPositions refuses non-finite values", () => {
     expect(isPositions({ a: { x: NaN, y: 0 } })).toBe(false);
     expect(isPositions(undefined)).toBe(false);
   });

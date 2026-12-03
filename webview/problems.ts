@@ -2,9 +2,9 @@ import type { ProblemView, Severity } from "../src/core/validate/rules";
 import type { CellRange } from "../src/core/view/permissions";
 import type { EdgeView, EntityRef } from "../src/core/view/workflowView";
 
-/** Résumé des anomalies d'un nœud, d'une flèche ou d'une entrée de liste. */
+/** Summary of the problems of a node, an arrow or a list entry. */
 export interface Alert {
-  /** La plus grave. */
+  /** The most severe one. */
   severity: Severity;
   messages: string[];
 }
@@ -28,7 +28,7 @@ export const sameRef = (a: EntityRef, b: EntityRef) =>
 export const problemsOf = (problems: readonly ProblemView[], ref: EntityRef): ProblemView[] =>
   problems.filter((problem) => sameRef(problem.ref, ref));
 
-/** Les anomalies des cases, par `JSON.stringify([clé d'état, permission])`. */
+/** The problems of cells, by `JSON.stringify([state key, permission])`. */
 export function problemsByCell(problems: readonly ProblemView[]): Map<string, ProblemView[]> {
   const found = new Map<string, ProblemView[]>();
   for (const problem of problems) {
@@ -41,7 +41,7 @@ export function problemsByCell(problems: readonly ProblemView[]): Map<string, Pr
   return found;
 }
 
-/** Les anomalies des cases sélectionnées, et des permissions de leurs lignes. */
+/** The problems of the selected cells, and of the permissions of their rows. */
 export const problemsOfRange = (problems: readonly ProblemView[], range: CellRange): ProblemView[] =>
   problems.filter(
     ({ ref, permission }) =>
@@ -50,7 +50,7 @@ export const problemsOfRange = (problems: readonly ProblemView[], range: CellRan
       (ref.kind === "workflow" || (ref.kind === "state" && range.stateKeys.includes(ref.key))),
   );
 
-/** Ce qui ne vise que cette flèche, et ce qui vise sa transition. */
+/** What targets only this arrow, and what targets its transition. */
 export const problemsOfEdge = (problems: readonly ProblemView[], edge: EdgeView): ProblemView[] =>
   problems.filter(({ edgeKey, ref }) =>
     edgeKey === undefined ? ref.kind === "transition" && ref.key === edge.transitionKey : edgeKey === edge.key,

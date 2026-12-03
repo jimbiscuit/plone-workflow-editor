@@ -17,9 +17,9 @@ const lines = [
 ];
 
 /**
- * Ce que VS Code fait du BOM et des fins de ligne quand il applique une édition
- * des primitives. Ces observations conditionnent la garantie « à l'octet près »
- * de la J3 : si VS Code change de comportement, ce test doit échouer.
+ * What VS Code does with the BOM and line endings when it applies an edit from the
+ * primitives. These observations condition the “byte for byte” guarantee of J3:
+ * if VS Code changes behavior, this test must fail.
  */
 export async function checkEncoding(directory: string): Promise<void> {
   for (const [name, content] of [
@@ -30,17 +30,17 @@ export async function checkEncoding(directory: string): Promise<void> {
   ] as const) {
     const { text, saved } = await editThroughVsCode(join(directory, `${name}.xml`), content);
     assert.equal(text, content.replace(BOM, ""), `${name} : getText()`);
-    assert.equal(saved, content.replace('"avant"', '"après"'), `${name} : fichier sauvegardé`);
-    console.log(`ok - ${name} : une édition ne change que la valeur visée`);
+    assert.equal(saved, content.replace('"avant"', '"après"'), `${name}: saved file`);
+    console.log(`ok - ${name}: an edit only changes the targeted value`);
   }
 
-  // Une seule fin de ligne LF au milieu de lignes CRLF.
+  // A single LF line ending in the middle of CRLF lines.
   const mixed = lines.join("\r\n").replace("</state>\r\n", "</state>\n");
   const { text, saved } = await editThroughVsCode(join(directory, "mixed.xml"), mixed);
   const uniform = lines.join("\r\n");
-  assert.equal(text, uniform, "fins de ligne mélangées : getText()");
-  assert.equal(saved, uniform.replace('"avant"', '"après"'), "fins de ligne mélangées : fichier sauvegardé");
-  console.log("ok - fins de ligne mélangées : VS Code les uniformise (limite connue, notée pour la J3)");
+  assert.equal(text, uniform, "mixed line endings: getText()");
+  assert.equal(saved, uniform.replace('"avant"', '"après"'), "mixed line endings: saved file");
+  console.log("ok - mixed line endings: VS Code makes them uniform (known limitation, noted for J3)");
 }
 
 async function editThroughVsCode(file: string, content: string): Promise<{ text: string; saved: string }> {

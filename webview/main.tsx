@@ -6,7 +6,7 @@ import "./styles.css";
 import { WorkflowsApp } from "./WorkflowsApp";
 
 const root = document.getElementById("root")!;
-// Écrit dans la page : attendre `init` ferait manquer les messages qui le suivent.
+// Written in the page: waiting for `init` would miss the messages that follow it.
 const Editor = root.dataset.viewType === WORKFLOWS_VIEW_TYPE ? WorkflowsApp : App;
 
 createRoot(root).render(

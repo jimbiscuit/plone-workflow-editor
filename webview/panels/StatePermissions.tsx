@@ -20,7 +20,7 @@ import { ShowRolesContext } from "../showRoles";
 import { CellClipboard, CellEditor } from "./CellPanel";
 import { ActionButton, Section } from "./common";
 
-/** Les permissions d'un état, une par une, avec le copier-coller des trois niveaux. */
+/** The permissions of a state, one by one, with copy-paste at the three levels. */
 export function StatePermissions({
   view,
   state,
@@ -44,13 +44,13 @@ export function StatePermissions({
   );
 
   return (
-    <Section title={`Permissions (${mapped} sur ${rows.length})`}>
+    <Section title={`Permissions (${mapped} of ${rows.length})`}>
       <div className="actions">
         <button type="button" className="secondary" onClick={() => showRoles(state.key)}>
-          Voir les permissions par rôle
+          Show permissions by role
         </button>
         <button type="button" onClick={() => copy(copyState(view, state.key))}>
-          Copier les permissions
+          Copy the permissions
         </button>
         {pasteActions(view, clipboard, [state.key]).map(({ label, operation }) => (
           <ActionButton key={label} onClick={() => sendOperation(operation)}>
@@ -60,7 +60,7 @@ export function StatePermissions({
       </div>
       {roles.length > 0 && (
         <p className="copy-roles">
-          <span className="field-label">Copier un rôle :</span>
+          <span className="field-label">Copy a role:</span>
           {roles.map((role) => (
             <button type="button" className="chip" key={role} onClick={() => copy(copyRole(view, state.key, role))}>
               {role}
@@ -86,7 +86,7 @@ export function StatePermissions({
             <summary className={changed && `change-bar ${changed.kind}`}>
               <span className="permission-name">{permission}</span>
               {changed && <ChangeMark kind={changed.kind} detail={beforeText(describeMap(changed.before))} />}
-              {!declared && <span className="badge duplicate-badge">non déclarée</span>}
+              {!declared && <span className="badge duplicate-badge">undeclared</span>}
               {alert && <AlertIcon alert={alert} />}
               <span className="permission-summary">{describeMap(value)}</span>
               {changed && <RemovedValues values={removedRoles(changed.before, value)} />}

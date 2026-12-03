@@ -19,7 +19,7 @@ const SEVERITIES: Record<Severity, vscode.DiagnosticSeverity> = {
   info: vscode.DiagnosticSeverity.Information,
 };
 
-/** Les traductions des états et transitions d'un workflow ; `undefined` tant que les `.po` se chargent. */
+/** The translations of the states and transitions of a workflow; `undefined` while the `.po` are loading. */
 export function translationsOf(
   workflow: Workflow,
   translations: DocumentTranslations | undefined,
@@ -32,7 +32,7 @@ export function translationsOf(
   });
 }
 
-/** Les anomalies d'un workflow, selon les réglages qui s'appliquent à `uri`. */
+/** The problems of a workflow, according to the settings that apply to `uri`. */
 export function problemsIn(
   document: XmlDocument,
   workflow: Workflow,
@@ -53,7 +53,7 @@ function read(document: vscode.TextDocument, translations?: DocumentTranslations
   return problemsIn(parsed, buildWorkflow(parsed), document.uri, translations);
 }
 
-/** Seuls les fichiers du disque : un diff git montrerait sinon chaque problème deux fois. */
+/** Only files on disk: a git diff would otherwise show each problem twice. */
 const isValidated = ({ uri }: vscode.TextDocument) =>
   uri.scheme === "file" && viewTypeForPath(uri.path) === DEFINITION_VIEW_TYPE;
 
@@ -68,9 +68,9 @@ function diagnosticsOf(document: vscode.TextDocument, translations: DocumentTran
     if (!(error instanceof XmlError)) {
       throw error;
     }
-    // Les anciens diagnostics auraient des positions périmées.
+    // The old diagnostics would have stale positions.
     const line = document.lineAt(error.line - 1).range;
-    return [diagnostic(line, `XML invalide : ${error.message}`, vscode.DiagnosticSeverity.Error, "invalid-xml")];
+    return [diagnostic(line, `Invalid XML: ${error.message}`, vscode.DiagnosticSeverity.Error, "invalid-xml")];
   }
   return problems.map(({ range, message, severity, ruleId }) =>
     diagnostic(rangeIn(document, range), message, SEVERITIES[severity], ruleId),
@@ -86,7 +86,7 @@ function diagnostic(
   return Object.assign(new vscode.Diagnostic(range, message, severity), { source: DIAGNOSTIC_SOURCE, code });
 }
 
-/** Corrections rapides, recalculées sur le texte du moment. Aucune ne sauvegarde. */
+/** Quick fixes, recomputed on the current text. None of them saves. */
 const quickFixes: vscode.CodeActionProvider = {
   provideCodeActions(document, _, context) {
     const ours = context.diagnostics.filter(({ source }) => source === DIAGNOSTIC_SOURCE);
@@ -122,14 +122,14 @@ const quickFixes: vscode.CodeActionProvider = {
 };
 
 /**
- * Valide chaque `definition.xml` ouvert, avec ou sans graphe : onglet Problèmes,
- * soulignement et corrections rapides.
+ * Validates each open `definition.xml`, with or without a graph: Problems tab,
+ * underlining and quick fixes.
  */
 export function registerDiagnostics(translationStore: TranslationStore): vscode.Disposable {
   const collection = vscode.languages.createDiagnosticCollection("ploneWorkflow");
   const timers = new Map<string, NodeJS.Timeout>();
 
-  /** Les traductions des documents validés, libérées à leur fermeture. */
+  /** The translations of the validated documents, released when they are closed. */
   const held = new Map<string, { translations: DocumentTranslations; dispose: () => void }>();
   const translationsFor = (document: vscode.TextDocument): DocumentTranslations => {
     const id = document.uri.toString();
@@ -181,7 +181,7 @@ export function registerDiagnostics(translationStore: TranslationStore): vscode.
         refreshAll();
       }
     }),
-    // Sans filtre : le motif de VS Code, contrairement à `isValidated`, tient compte de la casse.
+    // No filter: the VS Code pattern, unlike `isValidated`, is case-sensitive.
     vscode.languages.registerCodeActionsProvider({ scheme: "file" }, quickFixes, {
       providedCodeActionKinds: [vscode.CodeActionKind.QuickFix],
     }),

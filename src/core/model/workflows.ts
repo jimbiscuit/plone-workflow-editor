@@ -2,8 +2,8 @@ import { XmlError } from "../xml/errors";
 import { attributeValue, type Element, type XmlDocument } from "../xml/tree";
 import { Children } from "./dcworkflow";
 
-// Modèle de `workflows.xml`, écrit comme le fichier : les listes gardent l'ordre
-// et les doublons. Rien n'est interprété de ce que Plone en fera à l'import.
+// Model of `workflows.xml`, written like the file: lists keep order and
+// duplicates. Nothing is interpreted of what Plone will do with it on import.
 
 export interface Declaration {
   name: string;
@@ -16,7 +16,7 @@ export interface BoundWorkflow {
   source: Element;
 }
 
-/** Le contenu de `<default>` ou d'un `<type>`. */
+/** The content of `<default>` or of a `<type>`. */
 export interface Chain {
   workflows: BoundWorkflow[];
   raw: Element[];
@@ -29,11 +29,11 @@ export interface TypeBinding extends Chain {
 
 export interface WorkflowTool {
   declarations: Declaration[];
-  /** Le premier `<bindings>` : un autre reste dans `raw`. */
+  /** The first `<bindings>`: another one stays in `raw`. */
   bindings: Element | null;
   defaultChain: Chain | null;
   types: TypeBinding[];
-  /** Éléments non gérés de la racine et de `<bindings>`. */
+  /** Unmanaged elements of the root and of `<bindings>`. */
   raw: Element[];
   source: Element;
 }
@@ -43,7 +43,7 @@ const attribute = (element: Element, name: string) => attributeValue(element, na
 export function buildWorkflowTool(document: XmlDocument): WorkflowTool {
   const source = document.root;
   if (source.name !== "object") {
-    throw new XmlError(document.text, source.start, `L'élément racine est <${source.name}>, <object> attendu.`);
+    throw new XmlError(document.text, source.start, `The root element is <${source.name}>, expected <object>.`);
   }
   const root = new Children(source);
   const declarations = root.all("object").map((element) => ({

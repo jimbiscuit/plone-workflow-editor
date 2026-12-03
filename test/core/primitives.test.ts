@@ -12,14 +12,14 @@ import { XmlError } from "../../src/core/xml/errors";
 import { attributeValue, type Element, parseXml, textContent, usualIndent } from "../../src/core/xml/tree";
 import { apply, find, findAll, lineNumber, load, readFixture, withLines } from "./helpers";
 
-/** Petit document : `run` reçoit le document et renvoie les modifications. */
+/** Small document: `run` receives the document and returns the edits. */
 function edited(text: string, run: (document: ReturnType<typeof parseXml>) => TextEdit[]): string {
   const document = parseXml(text);
   return apply(document, run(document));
 }
 
 describe("applyEdits", () => {
-  it("garde l'ordre des insertions faites au même point", () => {
+  it("keeps the order of insertions made at the same point", () => {
     const edits = [
       { start: 1, end: 2, newText: "Z" },
       { start: 1, end: 1, newText: "x" },
@@ -32,7 +32,7 @@ describe("applyEdits", () => {
     [[{ start: 0, end: 2, newText: "" }, { start: 1, end: 3, newText: "" }]],
     [[{ start: 0, end: 2, newText: "" }, { start: 1, end: 1, newText: "x" }]],
     [[{ start: 2, end: 9, newText: "" }]],
-  ])("refuse les modifications incohérentes", (edits) => {
+  ])("refuses inconsistent edits", (edits) => {
     expect(() => applyEdits("abc", edits)).toThrow();
   });
 });
@@ -45,7 +45,7 @@ describe("setAttr", () => {
     ['<a b="1"/>', `<&"'>`, `<a b="&lt;&amp;&quot;'>"/>`],
     ["<a b='1'/>", `<&"'>`, `<a b='&lt;&amp;"&apos;>'/>`],
     ['<a b="1"/>', "x\ny\tz", '<a b="x&#10;y&#9;z"/>'],
-  ])("ne remplace que la valeur de %s", (text, value, expected) => {
+  ])("only replaces the value of %s", (text, value, expected) => {
     const result = edited(text, ({ root }) => setAttr(root, "b", value));
     expect(result).toBe(expected);
     expect(attributeValue(parseXml(result).root, "b")).toBe(value);
@@ -57,19 +57,19 @@ describe("setAttr", () => {
     ["<a x='1'\n></a>", "<a x='1' b='v'\n></a>"],
     ["<a></a>", '<a b="v"></a>'],
     ["<a />", '<a b="v" />'],
-  ])("ajoute un attribut absent à %s", (text, expected) => {
+  ])("adds a missing attribute to %s", (text, expected) => {
     expect(edited(text, ({ root }) => setAttr(root, "b", "v"))).toBe(expected);
   });
 
-  it("ne change rien si la valeur décodée est la même, quel que soit son échappement", () => {
+  it("changes nothing if the decoded value is the same, whatever its escaping", () => {
     const { root } = parseXml('<a b="&#34;x&#x22;"/>');
     expect(setAttr(root, "b", '"x"')).toEqual([]);
   });
 
-  it("refuse un nom d'attribut ou un caractère invalide", () => {
+  it("refuses an invalid attribute name or character", () => {
     const { root } = parseXml("<a/>");
-    expect(() => setAttr(root, "b c", "v")).toThrow(/Nom d'attribut/);
-    expect(() => setAttr(root, "b", "\u0000")).toThrow(/interdit/);
+    expect(() => setAttr(root, "b c", "v")).toThrow(/Invalid attribute name/);
+    expect(() => setAttr(root, "b", "\u0000")).toThrow(/forbidden/);
   });
 });
 
@@ -86,7 +86,7 @@ describe("setText", () => {
     ["<a>\n <![CDATA[ x ]]>\n</a>", "y", "<a>\n <![CDATA[ y ]]>\n</a>"],
     ["<a><![CDATA[x]]></a>", "]]>", "<a>]]&gt;</a>"],
     ["<a>\r\n x\r\n</a>", "1\n2", "<a>\r\n 1\r\n2\r\n</a>"],
-  ])("écrit %j", (text, value, expected) => {
+  ])("writes %j", (text, value, expected) => {
     expect(edited(text, (document) => setText(document, document.root, value))).toBe(expected);
   });
 
@@ -99,13 +99,13 @@ describe("setText", () => {
     ["<a>\n </a>", ""],
     ["<a/>", ""],
     ["<a>\r\n1\r\n2</a>", "1\n2"],
-  ])("ne change rien pour %j", (text, value) => {
+  ])("changes nothing for %j", (text, value) => {
     const document = parseXml(text);
     expect(setText(document, document.root, value)).toEqual([]);
   });
 
-  it("refuse un élément qui a des enfants ou un commentaire", () => {
-    for (const [text, message] of [["<a><b/></a>", /contient des éléments/], ["<a>x<!--c--></a>", /commentaire/]] as const) {
+  it("refuses an element that has children or a comment", () => {
+    for (const [text, message] of [["<a><b/></a>", /contains elements/], ["<a>x<!--c--></a>", /comment/]] as const) {
       const document = parseXml(text);
       expect(() => setText(document, document.root, "y")).toThrow(message);
     }
@@ -117,23 +117,23 @@ describe("insertChild", () => {
     edited(text, (document) => insertChild(document, document.root, xml, position));
 
   it.each<[string, string, string]>([
-    ["auto-fermant", "<a/>\n", "<a>\n <n/>\n</a>\n"],
-    ["auto-fermant avec attribut", '<a b="1" />', '<a b="1">\n <n/>\n</a>'],
-    ["vide sur une ligne", "<a></a>", "<a>\n <n/>\n</a>"],
-    ["vide sur deux lignes", "<a>\n</a>", "<a>\n <n/>\n</a>"],
-    ["enfant sur la même ligne", "<a><b/></a>", "<a><b/>\n <n/>\n</a>"],
-  ])("développe un parent %s", (_, text, expected) => {
+    ["self-closing", "<a/>\n", "<a>\n <n/>\n</a>\n"],
+    ["self-closing with attribute", '<a b="1" />', '<a b="1">\n <n/>\n</a>'],
+    ["empty on one line", "<a></a>", "<a>\n <n/>\n</a>"],
+    ["empty on two lines", "<a>\n</a>", "<a>\n <n/>\n</a>"],
+    ["child on the same line", "<a><b/></a>", "<a><b/>\n <n/>\n</a>"],
+  ])("expands a parent %s", (_, text, expected) => {
     expect(insert(text)).toBe(expected);
   });
 
   const siblings = "<a>\n  <!-- début -->\n  <b/>\n  <!-- c -->\n  <c/>\n  <!-- fin -->\n</a>\n";
 
   it.each<[string, "first" | "last" | ["before" | "after", string], number]>([
-    ["au début, avant le premier commentaire", "first", 2],
-    ["à la fin, après le dernier commentaire", "last", 7],
-    ["après un frère, avant le commentaire qui le suit", ["after", "b"], 4],
-    ["avant un frère, après le commentaire qui le précède", ["before", "c"], 5],
-  ])("insère %s", (_, position, line) => {
+    ["at the start, before the first comment", "first", 2],
+    ["at the end, after the last comment", "last", 7],
+    ["after a sibling, before the comment that follows it", ["after", "b"], 4],
+    ["before a sibling, after the comment that precedes it", ["before", "c"], 5],
+  ])("inserts %s", (_, position, line) => {
     const document = parseXml(siblings);
     const target =
       typeof position === "string"
@@ -143,13 +143,13 @@ describe("insertChild", () => {
     expect(result).toBe(withLines(siblings, line, 0, "  <n/>"));
   });
 
-  it("laisse un commentaire de fin de ligne avec son élément", () => {
+  it("leaves an end-of-line comment with its element", () => {
     const text = "<a>\n <b/> <!-- sur b -->\n <c/>\n</a>\n";
     const result = edited(text, (d) => insertChild(d, d.root, "<n/>", { after: find(d.root, "b") }));
     expect(result).toBe(withLines(text, 3, 0, " <n/>"));
   });
 
-  it("insère entre deux éléments d'une même ligne", () => {
+  it("inserts between two elements of the same line", () => {
     const text = "<a><b/><c/></a>";
     expect(edited(text, (d) => insertChild(d, d.root, "<n/>", { after: find(d.root, "b") }))).toBe(
       "<a><b/>\n <n/>\n <c/></a>",
@@ -160,21 +160,21 @@ describe("insertChild", () => {
   });
 
   it.each<[string, string, string, string]>([
-    ["la plus fréquente", "<a>\n   <b/>\n <b/>\n <b/>\n   <c/>\n</a>", "<b/>", " "],
-    ["celle des frères de même nom", "<a>\n   <n/>\n <b/>\n <b/>\n</a>", "<n/>", "   "],
-    ["l'habituelle en cas d'égalité", "<a>\n  <b/>\n <c><d/></c>\n  <e/>\n <f/>\n</a>", "<n/>", "  "],
-  ])("choisit l'indentation %s", (_, text, xml, indent) => {
+    ["the most frequent one", "<a>\n   <b/>\n <b/>\n <b/>\n   <c/>\n</a>", "<b/>", " "],
+    ["that of siblings of the same name", "<a>\n   <n/>\n <b/>\n <b/>\n</a>", "<n/>", "   "],
+    ["the usual one in case of a tie", "<a>\n  <b/>\n <c><d/></c>\n  <e/>\n <f/>\n</a>", "<n/>", "  "],
+  ])("chooses the indentation: %s", (_, text, xml, indent) => {
     expect(insert(text, "last", xml)).toBe(text.replace("\n</a>", `\n${indent}${xml}\n</a>`));
   });
 
-  it("choisit le frère le plus proche quand aucune règle ne départage", () => {
-    // Écart habituel : quatre espaces, absent chez les enfants de <a>.
+  it("chooses the closest sibling when no rule decides", () => {
+    // Usual step: four spaces, absent among the children of <a>.
     const text = "<r>\n<a>\n  <b/>\n   <b/>\n</a>\n<a>\n    <b/>\n    <b/>\n    <b/>\n</a>\n</r>";
     const result = edited(text, (d) => insertChild(d, findAll(d.root, "a")[0]!, "<b/>"));
     expect(result).toBe(withLines(text, 5, 0, "   <b/>"));
   });
 
-  it("indente le fragment sans toucher aux textes, commentaires, CDATA ni attributs", () => {
+  it("indents the fragment without touching texts, comments, CDATA or attributes", () => {
     const fragment = [
       '<n a="1\n2"',
       '   b="3">',
@@ -215,11 +215,11 @@ describe("insertChild", () => {
     );
   });
 
-  it("remplace l'indentation d'origine d'un fragment recopié", () => {
+  it("replaces the original indentation of a copied fragment", () => {
     expect(reindent("<s>\n   <e/>\n  </s>", "  ", "    ", "\n")).toBe("<s>\n     <e/>\n    </s>");
   });
 
-  it("accepte plusieurs éléments et garde l'ordre de deux insertions", () => {
+  it("accepts several elements and keeps the order of two insertions", () => {
     const text = "<a>\n <z/>\n</a>";
     const result = edited(text, (d) => [
       ...insertChild(d, d.root, "<b/>\n<c/>"),
@@ -228,35 +228,35 @@ describe("insertChild", () => {
     expect(result).toBe("<a>\n <z/>\n <b/>\n <c/>\n <d/>\n</a>");
   });
 
-  it("refuse un fragment invalide, un parent avec du texte ou un mauvais frère", () => {
+  it("refuses an invalid fragment, a parent with text or a wrong sibling", () => {
     const document = parseXml("<a><b><c/></b><t>x</t></a>");
     const { root } = document;
     expect(() => insertChild(document, root, "<n>")).toThrow(XmlError);
-    expect(() => insertChild(document, root, "texte")).toThrow(/aucun élément/);
-    expect(() => insertChild(document, find(root, "t"), "<n/>")).toThrow(/contient du texte/);
-    expect(() => insertChild(document, root, "<n/>", { after: find(root, "c") })).toThrow(/n'est pas un enfant/);
+    expect(() => insertChild(document, root, "texte")).toThrow(/no element/);
+    expect(() => insertChild(document, find(root, "t"), "<n/>")).toThrow(/contains text/);
+    expect(() => insertChild(document, root, "<n/>", { after: find(root, "c") })).toThrow(/is not a child/);
   });
 });
 
 describe("removeElement", () => {
   it.each<[string, string, string]>([
-    ["sa ligne entière", "<a>\n <b/>\n <c/>\n</a>", "<a>\n <c/>\n</a>"],
-    ["ses lignes en CRLF", "<a>\r\n <b>\r\n  <x/>\r\n </b>\r\n <c/>\r\n</a>", "<a>\r\n <c/>\r\n</a>"],
-    ["sa seule plage si la ligne est partagée", "<a><b/><c/></a>", "<a><c/></a>"],
-    ["sa seule plage avant un commentaire", "<a>\n <b/> <!-- x -->\n</a>", "<a>\n  <!-- x -->\n</a>"],
-    ["sans le commentaire voisin", "<a>\n <!-- x -->\n <b/>\n</a>", "<a>\n <!-- x -->\n</a>"],
-  ])("retire %s", (_, text, expected) => {
+    ["its whole line", "<a>\n <b/>\n <c/>\n</a>", "<a>\n <c/>\n</a>"],
+    ["its lines in CRLF", "<a>\r\n <b>\r\n  <x/>\r\n </b>\r\n <c/>\r\n</a>", "<a>\r\n <c/>\r\n</a>"],
+    ["only its range if the line is shared", "<a><b/><c/></a>", "<a><c/></a>"],
+    ["only its range before a comment", "<a>\n <b/> <!-- x -->\n</a>", "<a>\n  <!-- x -->\n</a>"],
+    ["without the neighboring comment", "<a>\n <!-- x -->\n <b/>\n</a>", "<a>\n <!-- x -->\n</a>"],
+  ])("removes %s", (_, text, expected) => {
     expect(edited(text, (d) => removeElement(d, find(d.root, "b")))).toBe(expected);
   });
 
-  it("refuse la racine", () => {
+  it("refuses the root", () => {
     const document = parseXml("<a/>");
-    expect(() => removeElement(document, document.root)).toThrow(/racine/);
+    expect(() => removeElement(document, document.root)).toThrow(/root/);
   });
 });
 
-describe("fichiers réels : zones irrégulières", () => {
-  /** Applique, compare au diff attendu, puis vérifie que la suppression redonne l'original. */
+describe("real files: irregular areas", () => {
+  /** Applies, compares with the expected diff, then checks that the deletion gives back the original. */
   function expectInsertion(
     path: string,
     locate: (root: Element) => { parent: Element; position?: { after: Element }; beforeLine: number },
@@ -278,7 +278,7 @@ describe("fichiers réels : zones irrégulières", () => {
   const article127 = "real/article127_workflow/definition.xml";
   const closingLine = (path: string, element: Element) => lineNumber(readFixture(path), element.closeTag!.start);
 
-  it("suit les voisins dans l'état obsolete décalé : permission-map", () => {
+  it("follows the neighbors in the shifted obsolete state: permission-map", () => {
     expectInsertion(
       article127,
       (root) => {
@@ -291,7 +291,7 @@ describe("fichiers réels : zones irrégulières", () => {
     );
   });
 
-  it("suit les voisins dans l'état obsolete décalé : exit-transition", () => {
+  it("follows the neighbors in the shifted obsolete state: exit-transition", () => {
     expectInsertion(
       article127,
       (root) => {
@@ -304,7 +304,7 @@ describe("fichiers réels : zones irrégulières", () => {
     );
   });
 
-  it("suit les voisins dans l'état obsolete décalé : permission-role", () => {
+  it("follows the neighbors in the shifted obsolete state: permission-role", () => {
     expectInsertion(
       article127,
       (root) => {
@@ -316,7 +316,7 @@ describe("fichiers réels : zones irrégulières", () => {
     );
   });
 
-  it("ne propage pas la ligne mal alignée d'envclassone", () => {
+  it("does not propagate the misaligned line of envclassone", () => {
     const path = "real/envclassone_workflow/definition.xml";
     expectInsertion(
       path,
@@ -331,7 +331,7 @@ describe("fichiers réels : zones irrégulières", () => {
 
   const ticket = "real/ticket_workflow/definition.xml";
 
-  it("suit le pas de deux espaces des guard de ticket", () => {
+  it("follows the two-space step of the ticket guards", () => {
     expectInsertion(
       ticket,
       (root) => {
@@ -343,7 +343,7 @@ describe("fichiers réels : zones irrégulières", () => {
     );
   });
 
-  it("applique ce pas dans un guard vide sur deux lignes", () => {
+  it("applies this step in an empty two-line guard", () => {
     expectInsertion(
       ticket,
       (root) => {
@@ -356,21 +356,21 @@ describe("fichiers réels : zones irrégulières", () => {
   });
 });
 
-describe("fichiers réels : workflows.xml", () => {
+describe("real files: workflows.xml", () => {
   const path = "real/workflows.xml";
   const type = (root: Element, id: string) => find(root, "type", ["type_id", id]);
 
   it.each<[string, string]>([
     ["BuildLicence", '     <bound-workflow workflow_id="autre_workflow" />'],
     ["RoadDecree", '     <bound-workflow workflow_id="autre_workflow"/>'],
-  ])("change le workflow de %s en gardant son style de fermeture", (id, line) => {
+  ])("changes the workflow of %s keeping its closing style", (id, line) => {
     const document = load(path);
     const bound = find(type(document.root, id), "bound-workflow");
     const result = apply(document, setAttr(bound, "workflow_id", "autre_workflow"));
     expect(result).toBe(withLines(document.text, lineNumber(document.text, bound.start), 1, line));
   });
 
-  it("reste dans la section de code en insérant après son dernier élément", () => {
+  it("stays in the code section when inserting after its last element", () => {
     const document = load(path);
     const last = find(document.root, "object", ["name", "cu2_workflow"]);
     const edits = insertChild(document, document.root, '<object name="n" meta_type="Workflow"/>', { after: last });
@@ -378,7 +378,7 @@ describe("fichiers réels : workflows.xml", () => {
     expect(apply(document, edits)).toBe(withLines(document.text, line, 0, ' <object name="n" meta_type="Workflow"/>'));
   });
 
-  it("insère un type avec le pas du fichier, sous le commentaire qui précède", () => {
+  it("inserts a type with the step of the file, under the preceding comment", () => {
     const document = load(path);
     const step = usualIndent(document, "type", "bound-workflow");
     expect(step).toBe("   ");
@@ -397,7 +397,7 @@ describe("fichiers réels : workflows.xml", () => {
     );
   });
 
-  it("garde le commentaire en supprimant le type qu'il précède", () => {
+  it("keeps the comment when deleting the type it precedes", () => {
     const document = load(path);
     const target = type(document.root, "EnvClassTwo");
     const result = apply(document, removeElement(document, target));
@@ -405,7 +405,7 @@ describe("fichiers réels : workflows.xml", () => {
     expect(result).toContain("<!-- use same workflow");
   });
 
-  it("n'écrit rien pour un texte identique", () => {
+  it("writes nothing for an identical text", () => {
     const document = parseXml(readFixture("synthetic.xml"));
     const expression = find(document.root, "guard-expression");
     expect(setText(document, expression, textContent(document, expression))).toEqual([]);

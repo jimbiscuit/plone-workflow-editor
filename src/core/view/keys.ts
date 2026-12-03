@@ -1,6 +1,6 @@
 /**
- * Clés uniques à partir d'identifiants qui ne le sont pas forcément : `id`, puis
- * `id#2`, `id#3`… en évitant les identifiants déjà présents.
+ * Unique keys from ids that are not necessarily unique: `id`, then `id#2`,
+ * `id#3`… avoiding the ids already present.
  */
 export function uniqueKeys(ids: readonly string[]): string[] {
   const reserved = new Set(ids);

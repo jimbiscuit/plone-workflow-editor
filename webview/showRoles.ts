@@ -1,4 +1,4 @@
 import { createContext } from "react";
 
-/** Ouvre la grille permissions × rôles d'un état, désigné par sa clé. */
+/** Opens the permissions × roles grid of a state, designated by its key. */
 export const ShowRolesContext = createContext<(stateKey: string) => void>(() => {});

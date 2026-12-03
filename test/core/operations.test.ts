@@ -27,25 +27,25 @@ const ticket = readFixture("real/ticket_workflow/definition.xml");
 const envclassone = readFixture("real/envclassone_workflow/definition.xml");
 const synthetic = readFixture("synthetic.xml");
 
-/** Ligne (à partir de 1) de la `n`-ième occurrence de `needle`, à partir de `after`. */
+/** Line (starting at 1) of the `n`-th occurrence of `needle`, starting from `after`. */
 function lineOf(text: string, needle: string, after = ""): number {
   const from = after === "" ? 0 : text.indexOf(after);
   const at = text.indexOf(needle, from);
   if (from === -1 || at === -1) {
-    throw new Error(`« ${needle} » introuvable`);
+    throw new Error(`“${needle}” not found`);
   }
   return lineNumber(text, at);
 }
 
 const lineAt = (text: string, line: number): string => text.split(/\r?\n/)[line - 1]!;
 
-/** Vérifie que seule la ligne qui contient `needle` change, par un remplacement de texte. */
+/** Checks that only the line containing `needle` changes, by a text replacement. */
 function expectLine(text: string, result: string, after: string, needle: string, replacement: string): void {
   const line = lineOf(text, needle, after);
   expect(result).toBe(withLines(text, line, 1, lineAt(text, line).replace(needle, replacement)));
 }
 
-describe("diffEdit et coalesce", () => {
+describe("diffEdit and coalesce", () => {
   it.each<[string, string]>([
     ["abc", "abXc"],
     ["a\r\nb", "a\r\n c\r\nb"],
@@ -54,7 +54,7 @@ describe("diffEdit et coalesce", () => {
     ["x\u{1F600}y", "x\u{1F601}y"],
     ["aaaa", "aa"],
     ["", "a"],
-  ])("diffEdit(%j, %j) redonne le texte sans couper de paire", (before, after) => {
+  ])("diffEdit(%j, %j) gives back the text without splitting a pair", (before, after) => {
     const edits = diffEdit(before, after);
     expect(applyEdits(before, edits)).toBe(after);
     for (const { start, end } of edits) {
@@ -65,11 +65,11 @@ describe("diffEdit et coalesce", () => {
     }
   });
 
-  it("diffEdit ne renvoie rien si rien ne change", () => {
+  it("diffEdit returns nothing if nothing changes", () => {
     expect(diffEdit("a", "a")).toEqual([]);
   });
 
-  it("coalesce fusionne les modifications qui se touchent, dans l'ordre", () => {
+  it("coalesce merges edits that touch each other, in order", () => {
     const edits = [
       { start: 4, end: 5, newText: "E" },
       { start: 1, end: 2, newText: "B" },
@@ -86,14 +86,14 @@ describe("diffEdit et coalesce", () => {
 });
 
 describe("listChanges", () => {
-  /** Toutes les listes d'au plus trois valeurs parmi trois. */
+  /** All lists of at most three values among three. */
   const lists = [0, 1, 2, 3].flatMap((length) =>
     Array.from({ length: 3 ** length }, (_, n) =>
       Array.from({ length }, (_, i) => "abc"[Math.floor(n / 3 ** i) % 3]!),
     ),
   );
 
-  it("mène toujours à la liste voulue, sans toucher une liste identique", () => {
+  it("always leads to the wanted list, without touching an identical list", () => {
     for (const current of lists) {
       for (const wanted of lists) {
         const values = [...current];
@@ -106,15 +106,15 @@ describe("listChanges", () => {
     }
   });
 
-  it("ne produit qu'un changement pour une valeur ajoutée, retirée ou remplacée", () => {
+  it("only produces one change for an added, removed or replaced value", () => {
     expect(listChanges(["a", "b", "c"], ["a", "c"])).toEqual([{ kind: "remove", index: 1 }]);
     expect(listChanges(["a", "c"], ["a", "b", "c"])).toEqual([{ kind: "insert", index: 1, value: "b" }]);
     expect(listChanges(["a", "b", "c"], ["a", "x", "c"])).toEqual([{ kind: "replace", index: 1, value: "x" }]);
   });
 });
 
-describe("propriétés", () => {
-  it("ne change rien quand les valeurs sont celles du fichier", () => {
+describe("properties", () => {
+  it("changes nothing when the values are those of the file", () => {
     for (const text of [article, ticket, envclassone, synthetic]) {
       const document = parseXml(text);
       const view = buildView(document, buildWorkflow(document));
@@ -172,7 +172,7 @@ describe("propriétés", () => {
     }
   });
 
-  it("ne réécrit ni un booléen équivalent ni un attribut absent qui reste vide", () => {
+  it("rewrites neither an equivalent boolean nor a missing attribute that stays empty", () => {
     const text = '<dc-workflow manager_bypass="yes">\n <state state_id="a"/>\n</dc-workflow>\n';
     expect(plan(text, { type: "setWorkflow", changes: { managerBypass: true, title: "" } }).edits).toEqual([]);
     expect(plan(text, { type: "setState", key: "a", changes: { title: "", description: " " } }).edits).toEqual([]);
@@ -181,7 +181,7 @@ describe("propriétés", () => {
     );
   });
 
-  it("ne change que la ligne visée, pour chaque attribut", () => {
+  it("only changes the targeted line, for each attribute", () => {
     const result = run(article, { type: "setState", key: "obsolete", changes: { title: "Obsolète & co" } });
     expectLine(article, result, '<state state_id="obsolete"', 'title="obsolete"', 'title="Obsolète &amp; co"');
 
@@ -193,7 +193,7 @@ describe("propriétés", () => {
     expectLine(article, moved, '<transition transition_id="abandon"', 'new_state="abandoned"', 'new_state="obsolete"');
   });
 
-  it("écrit plusieurs champs, description comprise, en une fois", () => {
+  it("writes several fields, description included, at once", () => {
     const result = run(synthetic, {
       type: "setTransition",
       key: "publish",
@@ -205,7 +205,7 @@ describe("propriétés", () => {
     expect(result).toContain('trigger="AUTOMATIC" before_script="" after_script="">\n  <description>Rend visible</description>\n');
   });
 
-  it("met à jour la description là où elle est écrite", () => {
+  it("updates the description where it is written", () => {
     const element = run(synthetic, { type: "setState", key: "draft", changes: { description: "Courte" } });
     expect(modelOf(element).states[0]!.description).toBe("Courte");
     expect(element).toContain("  <description>\n   Courte\n  </description>\n");
@@ -214,28 +214,28 @@ describe("propriétés", () => {
     expectLine(ticket, attribute, "<dc-workflow", 'description=""', 'description="Tickets"');
   });
 
-  it("crée <description> en premier enfant quand elle n'existe nulle part", () => {
+  it("creates <description> as the first child when it exists nowhere", () => {
     const result = run(article, { type: "setState", key: "deposit", changes: { description: "a < b" } });
     const line = lineOf(article, '<state state_id="deposit"');
     expect(result).toBe(withLines(article, line + 1, 0, "  <description>a &lt; b</description>"));
   });
 
-  it("crée une action avant le guard, dans la catégorie « workflow »", () => {
+  it("creates an action before the guard, in the “workflow” category", () => {
     const result = run(synthetic, { type: "setTransition", key: "retract", changes: { action: { text: "Retirer" } } });
     const line = lineOf(synthetic, "<guard/>");
     expect(result).toBe(withLines(synthetic, line, 0, '  <action url="" category="workflow" icon="">Retirer</action>'));
     expect(plan(synthetic, { type: "setTransition", key: "retract", changes: { action: { url: "" } } }).edits).toEqual([]);
   });
 
-  it("refuse un workflow_id vide et une cible disparue", () => {
-    expect(() => plan(ticket, { type: "setWorkflow", changes: { workflowId: "" } })).toThrow(/vide/);
-    expect(() => plan(ticket, { type: "setState", key: "absent", changes: { title: "x" } })).toThrow(/n'existe plus/);
+  it("refuses an empty workflow_id and a disappeared target", () => {
+    expect(() => plan(ticket, { type: "setWorkflow", changes: { workflowId: "" } })).toThrow(/empty/);
+    expect(() => plan(ticket, { type: "setState", key: "absent", changes: { title: "x" } })).toThrow(/no longer exists/);
   });
 
-  it("refuse un texte qui contient un commentaire", () => {
+  it("refuses a text that contains a comment", () => {
     const text = '<dc-workflow>\n <transition transition_id="t">\n  <action>a<!--c--></action>\n </transition>\n</dc-workflow>\n';
     expect(() => plan(text, { type: "setTransition", key: "t", changes: { action: { text: "b" } } })).toThrow(
-      /commentaire/,
+      /comment/,
     );
   });
 });
@@ -244,13 +244,13 @@ describe("guard", () => {
   const setGuard = (key: string, guard: object): Operation => ({ type: "setTransition", key, changes: { guard } });
   const emptyGuard = lineOf(article, "<guard>", '<transition transition_id="abandon"');
 
-  it("remplit un guard vide, puis le vide à l'identique", () => {
+  it("fills an empty guard, then empties it back identically", () => {
     const filled = run(article, setGuard("abandon", { roles: ["Manager"] }));
     expect(filled).toBe(withLines(article, emptyGuard + 1, 0, "   <guard-role>Manager</guard-role>"));
     expect(run(filled, setGuard("abandon", { roles: [] }))).toBe(article);
   });
 
-  it("respecte l'ordre permission, role, group, expression", () => {
+  it("respects the order permission, role, group, expression", () => {
     const result = run(
       article,
       setGuard("abandon", { expression: "python: x < 1", groups: ["g"], permissions: ["View"], roles: ["R"] }),
@@ -268,7 +268,7 @@ describe("guard", () => {
     );
   });
 
-  it("ne touche que la valeur remplacée et la ligne ajoutée", () => {
+  it("only touches the replaced value and the added line", () => {
     const line = lineOf(article, "<guard-permission>", '<transition transition_id="validate_report_1"');
     const result = run(
       article,
@@ -279,7 +279,7 @@ describe("guard", () => {
     );
   });
 
-  it("développe <guard/> et crée un guard absent après l'action", () => {
+  it("expands <guard/> and creates a missing guard after the action", () => {
     const expanded = run(synthetic, setGuard("retract", { roles: ["Owner"] }));
     expect(expanded).toContain("  <guard>\n   <guard-role>Owner</guard-role>\n  </guard>\n </transition>");
 
@@ -290,7 +290,7 @@ describe("guard", () => {
     expect(plan(text, setGuard("t", { permissions: [" "], expression: "" })).edits).toEqual([]);
   });
 
-  it("garde un bloc CDATA et le CRLF", () => {
+  it("keeps a CDATA block and CRLF", () => {
     const text = synthetic.replace(/\r?\n/g, "\r\n");
     const result = run(text, setGuard("publish", { expression: "python: here.x > 3", roles: ["Manager", "Editor"] }));
     expect(result).toContain("<![CDATA[python: here.x > 3]]>");
@@ -303,7 +303,7 @@ describe("variables", () => {
   const set = (key: string, changes: object): Operation => ({ type: "setVariable", key, changes });
   const action = '<variable variable_id="action"';
 
-  it("change un booléen et un guard", () => {
+  it("changes a boolean and a guard", () => {
     const result = run(article, set("action", { forCatalog: true }));
     expectLine(article, result, action, 'for_catalog="False"', 'for_catalog="True"');
     const guarded = run(article, set("action", { guard: { roles: ["Manager"] } }));
@@ -311,7 +311,7 @@ describe("variables", () => {
     expect(guarded).toBe(withLines(article, line + 1, 0, "   <guard-role>Manager</guard-role>"));
   });
 
-  it("change le texte ou la nature du default sans toucher aux lignes de blancs", () => {
+  it("changes the text or the kind of the default without touching whitespace lines", () => {
     const line = lineOf(article, "<expression>", action);
     expect(lineAt(article, line - 1).trim()).toBe("");
     expect(run(article, set("action", { default: { text: "string:x" } }))).toBe(
@@ -324,7 +324,7 @@ describe("variables", () => {
     );
   });
 
-  it("retire puis recrée un default", () => {
+  it("removes then recreates a default", () => {
     const removed = run(article, set("action", { default: null }));
     expect(modelOf(removed).variables[0]!.default).toBeNull();
     expect(findAll(find(parseXml(removed).root, "variable"), "default")).toEqual([]);
@@ -333,29 +333,29 @@ describe("variables", () => {
     expect(created).toContain("</description>\n  <default>\n   <expression>a/b</expression>\n  </default>\n");
   });
 
-  it("n'efface pas un commentaire du default", () => {
+  it("does not erase a comment of the default", () => {
     const text =
       '<dc-workflow>\n <variable variable_id="v">\n  <default>\n   <!--c-->\n   <value>a<!--d--></value>\n  </default>\n </variable>\n</dc-workflow>\n';
     for (const fallback of [null, { kind: "expression" as const }]) {
-      expect(() => plan(text, set("v", { default: fallback }))).toThrow(/commentaire/);
+      expect(() => plan(text, set("v", { default: fallback }))).toThrow(/comment/);
     }
   });
 
-  it("remplit un default vide et refuse un contenu inconnu", () => {
+  it("fills an empty default and refuses unknown content", () => {
     const wrap = (content: string) =>
       `<dc-workflow>\n <variable variable_id="v">\n  <default>${content}</default>\n </variable>\n</dc-workflow>\n`;
     const filled = run(wrap("\n  "), set("v", { default: { text: "1" } }));
     expect(modelOf(filled).variables[0]!.default).toMatchObject({ kind: "value", text: "1" });
     for (const content of ["<autre/>", "texte", "<!--c-->"]) {
-      expect(() => plan(wrap(content), set("v", { default: { text: "1" } })), content).toThrow(/non géré/);
+      expect(() => plan(wrap(content), set("v", { default: { text: "1" } })), content).toThrow(/unmanaged/);
       const document = parseXml(wrap(content));
       expect(buildView(document, buildWorkflow(document)).variables[0]!.defaultEditable).toBe(false);
     }
-    expect(() => plan(wrap("<value/><autre/>"), set("v", { default: null }))).toThrow(/autres éléments/);
+    expect(() => plan(wrap("<value/><autre/>"), set("v", { default: null }))).toThrow(/other elements/);
   });
 });
 
-describe("créer et supprimer une variable", () => {
+describe("creating and deleting a variable", () => {
   const create = (id: string): Operation => ({ type: "createVariable", id });
   const remove = (key: string): Operation => ({ type: "deleteVariable", key });
   const added = [
@@ -371,7 +371,7 @@ describe("créer et supprimer une variable", () => {
   it.each([
     ["LF", ticket],
     ["CRLF", ticket.replace(/\n/g, "\r\n")],
-  ])("l'écrit après la dernière, sur le modèle des exports (%s)", (_, text) => {
+  ])("writes it after the last one, modeled on the exports (%s)", (_, text) => {
     const result = plan(text, create("motif"));
     const line = lineOf(text, "</dc-workflow>");
     expect(applyEdits(text, result.edits)).toBe(withLines(text, line, 0, ...added));
@@ -379,13 +379,13 @@ describe("créer et supprimer une variable", () => {
     expect(result.showVariable).toBe("motif");
   });
 
-  it("crée la première variable d'un workflow", () => {
+  it("creates the first variable of a workflow", () => {
     const text = '<dc-workflow>\n <permission>View</permission>\n <worklist worklist_id="w"/>\n</dc-workflow>\n';
     const after = run(text, create("motif"));
     expect(after).toBe(text.replace("</dc-workflow>", `${added.join("\n")}\n</dc-workflow>`));
   });
 
-  it("se complète ensuite comme une autre", () => {
+  it("is then completed like any other", () => {
     const after = run(
       ticket,
       create("motif"),
@@ -401,7 +401,7 @@ describe("créer et supprimer une variable", () => {
         "   <expression>string:x</expression>",
         "  </default>",
         "  <guard>",
-        // Ce fichier indente de deux espaces les enfants d'un guard.
+        // This file indents the children of a guard by two spaces.
         "    <guard-role>Manager</guard-role>",
         "  </guard>",
         " </variable>",
@@ -411,35 +411,35 @@ describe("créer et supprimer une variable", () => {
     expect(view.variables.at(-1)).toMatchObject({ id: "motif", defaultEditable: true });
   });
 
-  it("ne montre pas son default vide comme un élément non géré", () => {
+  it("does not show its empty default as an unmanaged element", () => {
     const after = run(ticket, create("motif"));
     const view = buildView(parseXml(after), modelOf(after));
     expect(view.variables.at(-1)).toMatchObject({ default: null, defaultEditable: true, raw: [] });
   });
 
-  it("refuse un identifiant impropre, pris ou égal à state_variable", () => {
+  it("refuses an improper id, a taken one or one equal to state_variable", () => {
     const workflow = modelOf(ticket);
     expect(idError(workflow, "variable", "motif")).toBeUndefined();
-    expect(idError(workflow, "variable", "a b")).toMatch(/Identifiant/);
-    expect(idError(workflow, "variable", "actor")).toBe("Une variable « actor » existe déjà.");
+    expect(idError(workflow, "variable", "a b")).toMatch(/Id: /);
+    expect(idError(workflow, "variable", "actor")).toBe("A variable “actor” already exists.");
     expect(idError(workflow, "variable", "review_state")).toMatch(/state_variable/);
-    // Un état ou une transition peut porter le nom d'une variable.
+    // A state or a transition may have the name of a variable.
     expect(idError(workflow, "state", "actor")).toBeUndefined();
     for (const id of ["", "actor", "review_state"]) {
       expect(() => plan(ticket, create(id)), id).toThrow();
     }
   });
 
-  it("ne retire que la <variable>", () => {
+  it("only removes the <variable>", () => {
     const first = lineOf(ticket, '<variable variable_id="actor"');
     const next = lineOf(ticket, '<variable variable_id="comments"');
     expect(run(ticket, remove("actor"))).toBe(withLines(ticket, first, next - first));
-    // La worklist qui la filtre n'est pas touchée.
+    // The worklist filtering on it is not touched.
     expect(run(synthetic, remove("action"))).toContain('<match name="review_state" values="pending"/>');
-    expect(() => plan(ticket, remove("absente"))).toThrow(/n'existe plus/);
+    expect(() => plan(ticket, remove("absente"))).toThrow(/no longer exists/);
   });
 
-  it("annonce ce que la suppression laisse derrière elle", () => {
+  it("announces what the deletion leaves behind", () => {
     const text = [
       '<dc-workflow state_variable="review_state">',
       ' <worklist worklist_id="a"><match name="motif" values="x"/></worklist>',
@@ -450,22 +450,22 @@ describe("créer et supprimer une variable", () => {
       "</dc-workflow>",
     ].join("\n");
     const detail = (key: string, source = text) => impact(modelOf(source), remove(key))!;
-    const unchecked = "Les expressions et les scripts ne sont pas vérifiés.";
+    const unchecked = "Expressions and scripts are not checked.";
     expect(detail("motif")).toBe(
-      `Worklists qui filtrent sur elle (<match>), laissées telles quelles : a, c.\n${unchecked}`,
+      `Worklists filtering on it (<match>), left as they are: a, c.\n${unchecked}`,
     );
-    expect(detail("actor")).toBe(`C'est une variable standard, qui tient l'historique.\n${unchecked}`);
+    expect(detail("actor")).toBe(`It is a standard variable, which holds the history.\n${unchecked}`);
     const twice = text.replace("</dc-workflow>", ' <variable variable_id="motif"/>\n</dc-workflow>');
     for (const key of ["motif", "motif#2"]) {
       expect(detail(key, twice)).toBe(
-        `Une autre variable porte le même identifiant : seule celle-ci sera retirée.\n${unchecked}`,
+        `Another variable has the same id: only this one will be removed.\n${unchecked}`,
       );
     }
   });
 });
 
-describe("états", () => {
-  it("crée un état vide après le dernier", () => {
+describe("states", () => {
+  it("creates an empty state after the last one", () => {
     const result = plan(article, { type: "createState", id: "nouveau" });
     const line = lineOf(article, "<transition ");
     expect(applyEdits(article, result.edits)).toBe(
@@ -474,14 +474,14 @@ describe("états", () => {
     expect(result.select).toEqual({ kind: "state", key: "nouveau" });
   });
 
-  it("place le premier état avant les transitions", () => {
+  it("places the first state before the transitions", () => {
     const text = '<dc-workflow>\n <permission>View</permission>\n <transition transition_id="t"/>\n</dc-workflow>\n';
     expect(run(text, { type: "createState", id: "a" })).toBe(
       text.replace(" <transition", ' <state state_id="a" title="a">\n </state>\n <transition'),
     );
   });
 
-  it("duplique un état à l'indentation irrégulière, copie à l'identique sauf l'id", () => {
+  it("duplicates a state with irregular indentation, an identical copy except for the id", () => {
     const result = plan(article, { type: "duplicateState", key: "obsolete", id: "copie" });
     const after = applyEdits(article, result.edits);
     const first = lineOf(article, '<state state_id="obsolete"');
@@ -494,23 +494,23 @@ describe("états", () => {
     expect(result.select).toEqual({ kind: "state", key: "copie" });
   });
 
-  it("garde le title d'un doublon s'il diffère de l'id", () => {
+  it("keeps the title of a duplicate if it differs from the id", () => {
     const result = run(synthetic, { type: "duplicateState", key: "published", id: "copie" });
     expect(result).toContain(' <state state_id="copie" title="Publié"></state>\n');
   });
 
-  it("refuse un identifiant invalide ou déjà pris", () => {
+  it("refuses an invalid or already taken id", () => {
     const workflow = modelOf(article);
-    expect(idError(workflow, "state", "a b")).toMatch(/lettres/);
-    expect(idError(workflow, "state", "")).toMatch(/lettres/);
-    expect(idError(workflow, "state", "accepted")).toMatch(/existe déjà/);
-    expect(idError(workflow, "transition", "abandon")).toMatch(/existe déjà/);
+    expect(idError(workflow, "state", "a b")).toMatch(/letters/);
+    expect(idError(workflow, "state", "")).toMatch(/letters/);
+    expect(idError(workflow, "state", "accepted")).toMatch(/already exists/);
+    expect(idError(workflow, "transition", "abandon")).toMatch(/already exists/);
     expect(idError(workflow, "transition", "accepted")).toBeUndefined();
     expect(idError(workflow, "state", "accepted", "accepted")).toBeUndefined();
-    expect(() => plan(article, { type: "createState", id: "accepted" })).toThrow(/existe déjà/);
+    expect(() => plan(article, { type: "createState", id: "accepted" })).toThrow(/already exists/);
   });
 
-  it("supprime le seul <state> et conserve les références", () => {
+  it("deletes only the <state> and keeps the references", () => {
     const result = run(article, { type: "deleteState", key: "accepted" });
     const before = parseXml(article).root;
     const removed = find(before, "state", ["state_id", "accepted"]);
@@ -521,25 +521,25 @@ describe("états", () => {
     expect(result).toContain('new_state="accepted"');
   });
 
-  it("demande confirmation si l'état est ciblé ou initial", () => {
+  it("asks for confirmation if the state is targeted or initial", () => {
     const workflow = modelOf(article);
     expect(impact(workflow, { type: "deleteState", key: "accepted" })).toMatch(/accept_licence/);
-    expect(impact(workflow, { type: "deleteState", key: workflow.initialState })).toMatch(/état initial/);
+    expect(impact(workflow, { type: "deleteState", key: workflow.initialState })).toMatch(/initial state/);
     const created = modelOf(run(article, { type: "createState", id: "nouveau" }));
     expect(impact(created, { type: "deleteState", key: "nouveau" })).toBeNull();
     const duplicated = modelOf(envclassone);
-    expect(impact(duplicated, { type: "deleteState", key: "abandoned" })).toMatch(/même identifiant/);
+    expect(impact(duplicated, { type: "deleteState", key: "abandoned" })).toMatch(/same id/);
     expect(impact(duplicated, { type: "deleteState", key: "abandoned#2" })).toBeNull();
   });
 
-  it("définit l'état initial", () => {
+  it("sets the initial state", () => {
     const result = run(ticket, { type: "setInitialState", key: "ended" });
     expectLine(ticket, result, "<dc-workflow", 'initial_state="creation"', 'initial_state="ended"');
   });
 });
 
-describe("renommage", () => {
-  it("met à jour toutes les références d'un état", () => {
+describe("rename", () => {
+  it("updates all references to a state", () => {
     const result = plan(article, { type: "renameState", key: "complete", id: "complet" });
     const after = applyEdits(article, result.edits);
     expect(after).toBe(
@@ -552,12 +552,12 @@ describe("renommage", () => {
     expect(result.select).toEqual({ kind: "state", key: "complet" });
   });
 
-  it("renomme l'état initial", () => {
+  it("renames the initial state", () => {
     const after = run(ticket, { type: "renameState", key: "creation", id: "debut" });
     expect(modelOf(after).initialState).toBe("debut");
   });
 
-  it("met à jour les <match> de la variable d'état, et eux seuls", () => {
+  it("updates the <match> elements of the state variable, and them only", () => {
     const text = [
       '<dc-workflow state_variable="review_state">',
       ' <state state_id="a"/>',
@@ -573,7 +573,7 @@ describe("renommage", () => {
     );
   });
 
-  it("un doublon qui n'est pas le premier ne change que lui", () => {
+  it("a duplicate that is not the first one only changes itself", () => {
     const result = plan(envclassone, { type: "renameState", key: "abandoned#2", id: "abandonne" });
     const after = applyEdits(envclassone, result.edits);
     const second = envclassone.indexOf('state_id="abandoned"', envclassone.indexOf('state_id="abandoned"') + 1);
@@ -583,7 +583,7 @@ describe("renommage", () => {
     expect(result.nodeKeys).toEqual({ abandonne: "abandoned#2" });
   });
 
-  it("au renommage du premier doublon, les références le suivent et le second change de clé", () => {
+  it("when renaming the first duplicate, references follow it and the second one changes key", () => {
     const result = plan(envclassone, { type: "renameState", key: "abandoned", id: "abandonne" });
     const after = applyEdits(envclassone, result.edits);
     expect(after).not.toContain('new_state="abandoned"');
@@ -592,7 +592,7 @@ describe("renommage", () => {
     expect(result.select).toEqual({ kind: "state", key: "abandonne" });
   });
 
-  it("met à jour la transition et tous ses <exit-transition>", () => {
+  it("updates the transition and all its <exit-transition> elements", () => {
     const result = plan(article, { type: "renameTransition", key: "abandon", id: "abandonner" });
     expect(applyEdits(article, result.edits)).toBe(
       article.replaceAll('transition_id="abandon"', 'transition_id="abandonner"'),
@@ -600,7 +600,7 @@ describe("renommage", () => {
     expect(result.select).toEqual({ kind: "transition", key: "abandonner" });
   });
 
-  it("signale les flèches qui changent de clé", () => {
+  it("reports the arrows that change key", () => {
     const text = [
       '<dc-workflow state_variable="review_state">',
       ' <state state_id="a">',
@@ -616,7 +616,7 @@ describe("renommage", () => {
       "</dc-workflow>",
       "",
     ].join("\n");
-    // Les flèches qui arrivent sur l'état gardent leur clé.
+    // Arrows arriving on the state keep their key.
     expect(plan(text, { type: "renameState", key: "a", id: "z" }).edgeKeys).toEqual({
       "z>t": "a>t",
       "z>u": "a>u",
@@ -630,20 +630,20 @@ describe("renommage", () => {
     expect(plan(text, { type: "renameTransition", key: "t", id: "t" }).edgeKeys).toBeUndefined();
   });
 
-  it("ne fait rien avec le même identifiant", () => {
+  it("does nothing with the same id", () => {
     expect(plan(article, { type: "renameState", key: "accepted", id: "accepted" }).edits).toEqual([]);
     expect(plan(envclassone, { type: "renameState", key: "abandoned#2", id: "abandoned" }).edits).toEqual([]);
   });
 });
 
-describe("flèches et transitions", () => {
-  it("supprimer une flèche retire une seule ligne et garde la transition", () => {
+describe("arrows and transitions", () => {
+  it("deleting an arrow removes a single line and keeps the transition", () => {
     const result = run(article, { type: "deleteExit", edge: "deposit>abandon" });
     const line = lineOf(article, '<exit-transition transition_id="abandon"/>', '<state state_id="deposit"');
     expect(result).toBe(withLines(article, line, 1));
   });
 
-  it("supprimer une transition retire aussi ses flèches", () => {
+  it("deleting a transition also removes its arrows", () => {
     const result = run(article, { type: "deleteTransition", key: "abandon" });
     expect(result).not.toContain('transition_id="abandon"');
     const expected = snapshot(parseXml(article));
@@ -657,10 +657,10 @@ describe("flèches et transitions", () => {
       }));
     expect(snapshot(parseXml(result))).toEqual(expected);
     expect(impact(modelOf(article), { type: "deleteTransition", key: "abandon" })).toMatch(/deposit/);
-    expect(impact(modelOf(article), { type: "deleteTransition", key: "propose_complete" })).toMatch(/Aucun état/);
+    expect(impact(modelOf(article), { type: "deleteTransition", key: "propose_complete" })).toMatch(/No state/);
   });
 
-  it("une transition en double garde les flèches", () => {
+  it("a duplicated transition keeps the arrows", () => {
     const text =
       '<dc-workflow>\n <state state_id="a">\n  <exit-transition transition_id="t"/>\n </state>\n <transition transition_id="t" new_state="a"/>\n <transition transition_id="t" new_state=""/>\n</dc-workflow>\n';
     expect(run(text, { type: "deleteTransition", key: "t" })).toBe(
@@ -669,10 +669,10 @@ describe("flèches et transitions", () => {
     expect(run(text, { type: "deleteTransition", key: "t#2" })).toBe(
       text.replace(' <transition transition_id="t" new_state=""/>\n', ""),
     );
-    expect(() => plan(text, { type: "addExit", source: "a", transitionKey: "t#2" })).toThrow(/en double/);
+    expect(() => plan(text, { type: "addExit", source: "a", transitionKey: "t#2" })).toThrow(/duplicated/);
   });
 
-  it("ajoute un <exit-transition> après les autres", () => {
+  it("adds an <exit-transition> after the others", () => {
     const result = plan(article, { type: "addExit", source: "deposit", transitionKey: "resume" });
     const line = lineOf(article, "<permission-map", '<state state_id="deposit"');
     expect(applyEdits(article, result.edits)).toBe(
@@ -681,7 +681,7 @@ describe("flèches et transitions", () => {
     expect(plan(article, { type: "addExit", source: "deposit", transitionKey: "abandon" }).edits).toEqual([]);
   });
 
-  it("ajoute le premier <exit-transition> avant les permissions, après la description", () => {
+  it("adds the first <exit-transition> before the permissions, after the description", () => {
     const text =
       '<dc-workflow>\n <state state_id="a">\n  <permission-map name="View" acquired="True"/>\n </state>\n <state state_id="b">\n  <description>d</description>\n </state>\n <transition transition_id="t" new_state="a"/>\n</dc-workflow>\n';
     const exit = '  <exit-transition transition_id="t"/>\n';
@@ -693,7 +693,7 @@ describe("flèches et transitions", () => {
     );
   });
 
-  it("crée une transition sur le modèle du fichier", () => {
+  it("creates a transition modeled on the file", () => {
     const result = plan(ticket, { type: "createTransition", source: "ended", target: "creation", id: "recommencer" });
     const after = applyEdits(ticket, result.edits);
     expect(after).toContain(
@@ -714,10 +714,10 @@ describe("flèches et transitions", () => {
     });
   });
 
-  it("refuse de viser le second de deux états homonymes", () => {
+  it("refuses to target the second of two namesake states", () => {
     expect(() =>
       plan(envclassone, { type: "createTransition", source: "abandoned", target: "abandoned#2", id: "x" }),
-    ).toThrow(/en double/);
+    ).toThrow(/duplicated/);
   });
 });
 
@@ -730,28 +730,28 @@ describe.each(fixtureVariants.filter(([name]) => !name.includes("workflows.xml")
     const transitions = transitionKeys(workflow);
     const unique = (ids: string[]) => ids.filter((id) => ids.indexOf(id) === ids.lastIndexOf(id));
 
-    it("créer puis supprimer une variable", () => {
+    it("creating then deleting a variable", () => {
       expect(
         run(text, { type: "createVariable", id: "zz_variable" }, { type: "deleteVariable", key: "zz_variable" }),
       ).toBe(text);
     });
 
-    it("créer puis supprimer un état", () => {
+    it("creating then deleting a state", () => {
       expect(run(text, { type: "createState", id: "zz_etat" }, { type: "deleteState", key: "zz_etat" })).toBe(text);
     });
 
-    it("dupliquer chaque état puis supprimer la copie", () => {
+    it("duplicating each state then deleting the copy", () => {
       for (const key of states) {
         const copied = run(text, { type: "duplicateState", key, id: "zz_copie" });
         expect(run(copied, { type: "deleteState", key: "zz_copie" }), key).toBe(text);
       }
     });
 
-    it("relier avec une nouvelle transition puis la supprimer", () => {
+    it("linking with a new transition then deleting it", () => {
       for (const key of states.filter((state) => !state.includes("#"))) {
         const linked = run(text, { type: "createTransition", source: key, target: states[0]!, id: "zz_lien" });
         const restored = run(linked, { type: "deleteTransition", key: "zz_lien" });
-        // Un état auto-fermant ou sur une ligne est développé : il ne se referme pas.
+        // A self-closing or one-line state is expanded: it does not close up again.
         const { source } = workflow.states[states.indexOf(key)]!;
         if (source.closeTag && text.slice(source.openTag.end, source.closeTag.start).includes("\n")) {
           expect(restored, key).toBe(text);
@@ -763,7 +763,7 @@ describe.each(fixtureVariants.filter(([name]) => !name.includes("workflows.xml")
       }
     });
 
-    it("renommer chaque état et chaque transition, puis revenir", () => {
+    it("renaming each state and each transition, then back", () => {
       for (const id of unique(workflow.states.map((state) => state.id))) {
         const renamed = run(text, { type: "renameState", key: id, id: "zz_nom" });
         expect(run(renamed, { type: "renameState", key: "zz_nom", id }), id).toBe(text);
@@ -774,7 +774,7 @@ describe.each(fixtureVariants.filter(([name]) => !name.includes("workflows.xml")
       }
     });
 
-    it("ajouter puis retirer une valeur de chaque guard", () => {
+    it("adding then removing a value from each guard", () => {
       for (const [at, key] of transitions.entries()) {
         const { guard } = workflow.transitions[at]!;
         const roles = guard?.roles.map(({ value }) => value) ?? [];
@@ -788,7 +788,7 @@ describe.each(fixtureVariants.filter(([name]) => !name.includes("workflows.xml")
       }
     });
 
-    it("chaque suppression de flèche, d'état ou de transition se relit", () => {
+    it("each deletion of an arrow, state or transition can be read back", () => {
       for (const { key } of listExits(workflow)) {
         expect(plan(text, { type: "deleteExit", edge: key }).edits).toHaveLength(1);
       }

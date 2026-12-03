@@ -2,12 +2,12 @@ import { XmlError } from "../core/xml/errors";
 import type { Baseline } from "./gitBaseline";
 
 /**
- * Les différences à envoyer à une webview : seulement quand elles changent. Au
- * départ la webview n'en a pas, donc rien n'est envoyé hors d'un dépôt.
+ * The differences to send to a webview: only when they change. At first the
+ * webview has none, so nothing is sent outside a repository.
  */
 export class ChangeFeed<Side, Diff> {
   private sent = JSON.stringify(null);
-  /** La version au commit n'est analysée qu'une fois. */
+  /** The committed version is only analyzed once. */
   private parsed: { baseline: Baseline; side: Side | undefined } | undefined;
 
   constructor(
@@ -15,12 +15,12 @@ export class ChangeFeed<Side, Diff> {
     private readonly compare: (base: Side | null, current: Side) => Diff | null,
   ) {}
 
-  /** La webview vient d'être (re)créée. */
+  /** The webview has just been (re)created. */
   reset(): void {
     this.sent = JSON.stringify(null);
   }
 
-  /** `undefined` : rien à envoyer. */
+  /** `undefined`: nothing to send. */
   next(baseline: Baseline, current: Side): { changes: Diff | null } | undefined {
     const changes = this.between(baseline, current);
     const serialized = JSON.stringify(changes);
@@ -41,13 +41,13 @@ export class ChangeFeed<Side, Diff> {
       }
       return this.parsed.side === undefined ? null : this.compare(this.parsed.side, current);
     } catch (error) {
-      // Les marques ne sont qu'une aide : l'éditeur reste utilisable sans elles.
+      // The marks are only a help: the editor stays usable without them.
       console.error(error);
       return null;
     }
   }
 
-  /** `undefined` si la version au commit n'est pas lisible : il n'y a alors rien à marquer. */
+  /** `undefined` if the committed version is not readable: there is then nothing to mark. */
   private parse(text: string): Side | undefined {
     try {
       return this.read(text);

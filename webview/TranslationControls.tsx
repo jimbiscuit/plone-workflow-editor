@@ -1,6 +1,6 @@
 import type { TranslationsView } from "../src/core/i18n/translations";
 
-/** Le choix de la langue et, sur le graphe, des libellés. */
+/** The choice of the language and, on the graph, of the labels. */
 export function TranslationControls({
   translations: { languages, language },
   shown,
@@ -9,7 +9,7 @@ export function TranslationControls({
 }: {
   translations: TranslationsView;
   shown: boolean;
-  /** Absent hors du graphe : l'interrupteur n'y a pas d'effet. */
+  /** Absent outside the graph: the switch has no effect there. */
   onShown?: (shown: boolean) => void;
   onLanguage: (language: string) => void;
 }) {
@@ -17,7 +17,7 @@ export function TranslationControls({
     <div className="translation-controls">
       {language !== null && (
         <label>
-          Langue
+          Language
           <select value={language} onChange={(event) => onLanguage(event.target.value)}>
             {languages.map((offered) => (
               <option key={offered}>{offered}</option>
@@ -29,8 +29,8 @@ export function TranslationControls({
         <label
           title={
             language === null
-              ? "Aucun fichier PO trouvé dans les dossiers « locales » proches de ce fichier."
-              : "Écrire les traductions à la place des identifiants sur le graphe"
+              ? "No PO file found in the “locales” folders near this file."
+              : "Write translations instead of ids on the graph"
           }
         >
           <input
@@ -40,7 +40,7 @@ export function TranslationControls({
             disabled={language === null}
             onChange={(event) => onShown(event.target.checked)}
           />
-          <span>Traductions</span>
+          <span>Translations</span>
         </label>
       )}
     </div>

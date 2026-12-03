@@ -71,7 +71,7 @@ h4 {
   overflow-wrap: anywhere;
 }
 
-/* Pas de style sur `button` seul : React Flow a ses propres contrôles. */
+/* No style on `button` alone: React Flow has its own controls. */
 header button,
 .banner button,
 .actions button {
@@ -249,7 +249,7 @@ summary {
   margin: 6px 0 12px 12px;
 }
 
-/* Anomalies */
+/* Problems */
 
 .alert-symbol {
   display: inline-flex;
@@ -279,7 +279,7 @@ summary {
   background: var(--info);
 }
 
-/* En bas à droite : les badges occupent le haut du nœud, la poignée le milieu du bas. */
+/* Bottom right: badges take the top of the node, the handle the middle of the bottom. */
 .node-alert {
   position: absolute;
   right: -7px;
@@ -320,7 +320,7 @@ summary {
   margin-top: 2px;
 }
 
-/* Champs d'édition */
+/* Edit fields */
 
 .field {
   display: flex;
@@ -429,9 +429,9 @@ button.icon:hover:enabled {
   background: var(--vscode-menu-selectionBackground, var(--vscode-list-activeSelectionBackground));
 }
 
-/* Graphe */
+/* Graph */
 
-/* Les deux onglets se superposent : le graphe garde ses dimensions quand il est masqué. */
+/* The two tabs are stacked: the graph keeps its dimensions when hidden. */
 .center {
   position: relative;
   flex: 1;
@@ -444,7 +444,7 @@ button.icon:hover:enabled {
   display: flex;
 }
 
-/* `opacity` en plus : React Flow rend ses nœuds visibles un par un. */
+/* `opacity` too: React Flow makes its nodes visible one by one. */
 .layer.hidden {
   visibility: hidden;
   opacity: 0;
@@ -497,7 +497,7 @@ button.icon:hover:enabled {
   visibility: hidden;
 }
 
-/* La poignée de départ apparaît au survol d'un état, quand l'édition est possible. */
+/* The departure handle appears when hovering a state, when editing is possible. */
 .react-flow__node-state:hover .react-flow__handle.source.connectable,
 .react-flow__handle.connectingfrom {
   visibility: visible;
@@ -592,7 +592,7 @@ button.edge-label {
   border-radius: 8px;
 }
 
-/* La capsule se glisse pour dévier sa flèche. */
+/* The capsule can be dragged to bend its arrow. */
 button.edge-label {
   touch-action: none;
   user-select: none;
@@ -621,7 +621,7 @@ button.edge-label.selected {
   color: var(--vscode-charts-orange, #d18616);
 }
 
-/* Onglets et presse-papiers */
+/* Tabs and clipboard */
 
 .tabs {
   display: flex;
@@ -670,7 +670,7 @@ header .tabs button[aria-selected="true"] {
 
 /* Permissions */
 
-/* Les libellés de collage sont longs : ils passent à la ligne au lieu d'élargir le panneau. */
+/* Paste labels are long: they wrap instead of widening the panel. */
 .details .actions button {
   flex-shrink: 1;
   max-width: 100%;
@@ -745,7 +745,7 @@ details.permission > :last-child {
   overflow-wrap: anywhere;
 }
 
-/* Visible au survol et au clavier : la liste reste lisible. */
+/* Visible on hover and with the keyboard: the list stays readable. */
 .role-row .copy-role {
   flex-shrink: 0;
   font-size: 0.85em;
@@ -785,7 +785,7 @@ details.permission > :last-child {
   overflow-wrap: anywhere;
 }
 
-/* Matrice */
+/* Matrix */
 
 .matrix-tab {
   display: flex;
@@ -858,7 +858,7 @@ details.permission > :last-child {
   border: 1px solid var(--vscode-input-border, var(--border));
 }
 
-/* Les « + » après la dernière ligne et la dernière colonne. */
+/* The “+” after the last row and the last column. */
 .matrix-tab button.add-button {
   display: inline-flex;
   justify-content: center;
@@ -906,7 +906,7 @@ details.permission > :last-child {
   box-shadow: 0 2px 8px #0005;
 }
 
-/* Grille permissions × rôles d'un état */
+/* Permissions × roles grid of a state */
 
 .role-grid {
   flex: 1;
@@ -953,7 +953,7 @@ details.permission > :last-child {
   padding: 6px 0;
 }
 
-/* Noms à la verticale, lus de bas en haut : les colonnes restent étroites. */
+/* Vertical names, read from bottom to top: the columns stay narrow. */
 .role-grid thead button span {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
@@ -984,7 +984,7 @@ details.permission > :last-child {
   background: var(--vscode-editorWidget-background);
 }
 
-/* En fenêtre étroite, les noms de permission laissent de la place aux rôles. */
+/* In a narrow window, permission names leave room for the roles. */
 @media (max-width: 1000px) {
   .role-grid tbody th {
     max-width: 180px;
@@ -1019,7 +1019,7 @@ details.permission > :last-child {
   padding: 0;
 }
 
-/* Toute la case est cliquable. */
+/* The whole cell is clickable. */
 .role-grid td label {
   display: flex;
   justify-content: center;
@@ -1038,7 +1038,7 @@ details.permission > :last-child {
   cursor: default;
 }
 
-/* `acquired` n'est pas un rôle : un trait plus épais le sépare. */
+/* `acquired` is not a role: a thicker line separates it. */
 .role-grid .acquired-column {
   border-right: 3px solid var(--border);
 }
@@ -1063,7 +1063,7 @@ details.permission > :last-child {
   box-shadow: inset 3px 0 0 var(--info);
 }
 
-/* Croisement : la ligne et la colonne survolées. */
+/* Intersection: the hovered row and column. */
 .role-grid tbody tr:hover td,
 .role-grid tbody td.hovered {
   background-color: var(--vscode-list-hoverBackground);
@@ -1082,7 +1082,7 @@ details.permission > :last-child {
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  /* Sans quoi la matrice prend la hauteur de son contenu, et ne défile plus. */
+  /* Otherwise the matrix takes the height of its content, and no longer scrolls. */
   min-height: 0;
   background: var(--vscode-editor-background);
 }
@@ -1100,7 +1100,7 @@ details.permission > :last-child {
   overflow: auto;
 }
 
-/* `separate` : les bordures suivent les en-têtes fixes. */
+/* `separate`: the borders follow the sticky headers. */
 .matrix table {
   border-spacing: 0;
   table-layout: fixed;
@@ -1195,7 +1195,7 @@ details.permission > :last-child {
 .matrix td {
   height: 30px;
   cursor: cell;
-  /* Les en-têtes fixes ne doivent pas cacher la case du curseur. */
+  /* The sticky headers must not hide the cursor cell. */
   scroll-margin: 46px 0 0 222px;
 }
 
@@ -1250,7 +1250,7 @@ details.permission > :last-child {
   color: var(--warning);
 }
 
-/* La sélection teinte le fond : le contour d'une anomalie reste visible. */
+/* The selection tints the background: the outline of a problem stays visible. */
 .matrix td.in-range {
   background: var(--vscode-editor-selectionBackground, #3794ff44);
 }
@@ -1264,7 +1264,7 @@ details.permission > :last-child {
   outline-style: dashed;
 }
 
-/* Tableau des erreurs. `.problems` est la liste du panneau de droite. */
+/* Problems table. `.problems` is the list of the right panel. */
 
 .problems-tab {
   display: flex;
@@ -1322,7 +1322,7 @@ details.permission > :last-child {
   background: var(--vscode-list-hoverBackground);
 }
 
-/* Une sévérité masquée : estompée et barrée, pas seulement d'une autre couleur. */
+/* A hidden severity: dimmed and struck through, not just another color. */
 .problems-toolbar .severities button[aria-pressed="false"] {
   color: var(--muted);
   text-decoration: line-through;
@@ -1390,20 +1390,20 @@ details.permission > :last-child {
   white-space: nowrap;
 }
 
-/* En fenêtre étroite, le tableau défile en largeur plutôt que d'écraser les messages. */
+/* In a narrow window, the table scrolls horizontally rather than squashing the messages. */
 .problems-scroll .message-cell {
   min-width: 260px;
 }
 
-/* `button.link` couperait les identifiants n'importe où : la colonne serait écrasée. */
+/* `button.link` would break ids anywhere: the column would be squashed. */
 .problems-scroll .element-cell button.link {
   overflow-wrap: break-word;
 }
 
-/* Pour que le message reste à l'écran : la sévérité se réduit à son symbole et la
-   règle passe à la ligne. Le libellé reste lu par les lecteurs d'écran. */
+/* So that the message stays on screen: the severity shrinks to its symbol and the
+   rule wraps. The label is still read by screen readers. */
 @media (max-width: 1150px) {
-  /* Sans quoi le libellé masqué sort de la zone de défilement, et la page défile. */
+  /* Otherwise the hidden label leaves the scroll area, and the page scrolls. */
   .problems-scroll .severity-cell {
     position: relative;
     text-align: center;
@@ -1427,7 +1427,7 @@ details.permission > :last-child {
   }
 }
 
-/* Plus étroit encore, la colonne cède sa place : chaque message cite sa permission. */
+/* Even narrower, the column gives up its place: each message names its permission. */
 @media (max-width: 920px) {
   .problems-scroll .permission-column {
     display: none;
@@ -1474,7 +1474,7 @@ details.permission > :last-child {
   background: var(--vscode-list-hoverBackground);
 }
 
-/* Chemins entre deux états : le renfort se voit à l'épaisseur autant qu'à la couleur. */
+/* Paths between two states: the highlight shows in thickness as much as in color. */
 
 .react-flow__edge.on-path .react-flow__edge-path {
   stroke: var(--path);
@@ -1512,13 +1512,13 @@ button.edge-label.path-strong {
   border: 2px solid var(--path-strong);
 }
 
-/* Après les autres états de la capsule : celle qu'on glisse passe devant. */
+/* After the other capsule states: the dragged one goes in front. */
 button.edge-label.dragging {
   z-index: 4;
   cursor: grabbing;
 }
 
-/* En bas à gauche : les autres badges occupent le haut, l'anomalie le bas à droite. */
+/* Bottom left: the other badges take the top, the problem the bottom right. */
 .endpoint-badge {
   top: auto;
   bottom: -9px;
@@ -1527,7 +1527,7 @@ button.edge-label.dragging {
   background: var(--path-strong);
 }
 
-/* La recherche, à gauche du graphe : les chemins occupent la droite. */
+/* The search, to the left of the graph: the paths take the right. */
 .graph-search {
   position: absolute;
   z-index: 11;
@@ -1539,7 +1539,7 @@ button.edge-label.dragging {
   max-height: calc(100% - 16px);
 }
 
-/* Les 300 px du panneau des chemins, ses deux marges et un écart restent libres. */
+/* The 300 px of the paths panel, its two margins and a gap remain free. */
 .graph:has(.paths-panel) .graph-search {
   width: min(260px, calc(100% - 324px));
   min-width: 120px;
@@ -1622,7 +1622,7 @@ button.edge-label.dragging {
   box-shadow: 0 2px 8px #0005;
 }
 
-/* `header` seul vise la barre du haut : ses règles sont annulées ici. */
+/* `header` alone targets the top bar: its rules are cancelled here. */
 .paths-panel header {
   display: block;
   padding: 0;
@@ -1642,7 +1642,7 @@ button.edge-label.dragging {
   color: var(--warning);
 }
 
-/* La liste seule défile : « Inverser » et « Quitter » restent à portée. */
+/* Only the list scrolls: “Swap” and “Exit” stay within reach. */
 .paths-panel ul {
   min-height: 0;
   overflow: auto;
@@ -1693,7 +1693,7 @@ button.path[aria-pressed="true"] {
   opacity: 0.75;
 }
 
-/* Traductions */
+/* Translations */
 
 .translation-controls {
   display: flex;
@@ -1720,7 +1720,7 @@ button.path[aria-pressed="true"] {
   opacity: 0.5;
 }
 
-/* Deux lignes au plus : les nœuds gardent leur taille. */
+/* Two lines at most: nodes keep their size. */
 .node-translation {
   display: -webkit-box;
   overflow: hidden;
@@ -1737,7 +1737,7 @@ button.path[aria-pressed="true"] {
   color: var(--muted);
 }
 
-/* Une longue traduction est coupée : les icônes du guard et de l'anomalie restent. */
+/* A long translation is truncated: the guard and problem icons remain. */
 .edge-text {
   display: inline-block;
   max-width: 180px;
@@ -1770,7 +1770,7 @@ button.path[aria-pressed="true"] {
   color: var(--muted);
 }
 
-/* workflows.xml : les types de contenu, classés par workflow */
+/* workflows.xml: content types, sorted by workflow */
 
 .workflows-toolbar {
   display: flex;
@@ -1800,7 +1800,7 @@ button.path[aria-pressed="true"] {
   outline: 1px solid var(--accent);
 }
 
-/* `min-height: 0` : sans lui, la zone prendrait la hauteur de la liste et ne défilerait pas. */
+/* `min-height: 0`: without it, the area would take the height of the list and would not scroll. */
 .workflows-scroll {
   flex: 1;
   min-height: 0;
@@ -1939,9 +1939,9 @@ button.path[aria-pressed="true"] {
   border-color: var(--warning);
 }
 
-/* Différences avec le dernier commit : ajouté, modifié, supprimé. Comme la gouttière
-   de l'éditeur, une barre à gauche : les bordures, contours, ombres et fonds disent
-   déjà l'état initial, la sélection et les anomalies. */
+/* Differences with the last commit: added, modified, deleted. Like the editor
+   gutter, a bar on the left: borders, outlines, shadows and backgrounds already
+   express the initial state, the selection and the problems. */
 
 .change.added,
 .change-bar.added,
@@ -1960,7 +1960,7 @@ button.path[aria-pressed="true"] {
   --change: var(--deleted);
 }
 
-/* Carrée : les anomalies sont rondes. */
+/* Square: problems are round. */
 .change-mark {
   display: inline-flex;
   flex-shrink: 0;
@@ -2022,7 +2022,7 @@ summary .change-mark,
   display: block;
 }
 
-/* L'élément qui les a perdus a déjà sa barre. */
+/* The element that lost them already has its bar. */
 .removed-values .removed-row {
   padding-left: 0;
 }
@@ -2056,13 +2056,13 @@ pre.removed-text {
   margin-left: 4px;
 }
 
-/* Dans la grille des rôles, pas de barre : à gauche, c'est le liseré d'une anomalie. */
+/* In the role grid, no bar: on the left is the edge of a problem. */
 .matrix th > .change-mark:first-child,
 .role-grid th > .change-mark:first-child {
   margin: 0 4px 0 0;
 }
 
-/* En bas : le haut droit revient à l'icône d'une anomalie. */
+/* At the bottom: the top right belongs to the icon of a problem. */
 .matrix td .cell-change {
   position: absolute;
   right: 2px;
@@ -2109,7 +2109,7 @@ pre.removed-text {
   pointer-events: none;
 }
 
-/* Graphe : la bordure reste celle de l'état initial, le contour celui de la sélection. */
+/* Graph: the border remains that of the initial state, the outline that of the selection. */
 .node.change::before {
   content: "";
   position: absolute;
@@ -2121,7 +2121,7 @@ pre.removed-text {
   border-radius: 4px 0 0 4px;
 }
 
-/* Au milieu à gauche : les quatre coins ont déjà leurs badges. */
+/* Middle left: the four corners already have their badges. */
 .node .node-change {
   position: absolute;
   top: calc(50% - 8px);
@@ -2141,7 +2141,7 @@ pre.removed-text {
   cursor: default;
 }
 
-/* La sélection et les chemins gardent la priorité sur le trait. */
+/* The selection and the paths keep priority on the stroke. */
 .react-flow__edge.change-added:not(.selected, .on-path, .path-strong) .react-flow__edge-path {
   stroke: var(--added);
 }
@@ -2179,7 +2179,7 @@ pre.removed-text {
   font-size: 10px;
 }
 
-/* workflows.xml : les pastilles et les blocs. La barre suit l'arrondi. */
+/* workflows.xml: chips and blocks. The bar follows the rounded corner. */
 .type-chip.change {
   border-left: 4px solid var(--change);
 }

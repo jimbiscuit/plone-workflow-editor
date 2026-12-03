@@ -54,29 +54,29 @@ const set = (...cells: CellValue[]): Operation => ({ type: "setPermissionMaps", 
 
 const value = (acquired: boolean, ...roles: string[]) => ({ acquired, roles });
 
-/** Première ligne (à partir de 1) qui contient `needle`, après les repères successifs. */
+/** First line (starting at 1) containing `needle`, after the successive landmarks. */
 function lineOf(text: string, ...needles: string[]): number {
   let at = 0;
   for (const needle of needles) {
     at = text.indexOf(needle, at);
     if (at === -1) {
-      throw new Error(`« ${needle} » introuvable`);
+      throw new Error(`“${needle}” not found`);
     }
   }
   return lineNumber(text, at);
 }
 
-/** La ligne du rôle `role` dans la map `permission` de l'état `state`. */
+/** The line of role `role` in the `permission` map of state `state`. */
 const roleLine = (text: string, state: string, permission: string, role: string) =>
   lineOf(text, `state_id="${state}"`, `name="${permission}"`, `<permission-role>${role}<`);
 
 const role = (name: string) => `   <permission-role>${name}</permission-role>`;
 
-/** Limite connue (J3) : un état écrit sur une ligne se développe au premier ajout et ne se referme pas. */
+/** Known limitation (J3): a state written on one line is expanded at the first addition and does not close up again. */
 const expanded = (text: string) =>
   text.replace(/^([ \t]*)(<state [^<>]*>)(<\/state>)(\r?\n)/gm, "$1$2$4$1$3$4");
 
-/** Le texte sans aucune permission-map : ce qu'une édition de cases ne doit pas toucher. */
+/** The text without any permission-map: what a cell edit must not touch. */
 function withoutMaps(text: string): string {
   const document = parseXml(text);
   return applyEdits(
@@ -85,21 +85,21 @@ function withoutMaps(text: string): string {
   );
 }
 
-describe("rôles et acquired d'une case", () => {
-  it("insère un rôle à sa place dans une liste triée", () => {
+describe("roles and acquired of a cell", () => {
+  it("inserts a role at its place in a sorted list", () => {
     const result = run(article, change("abandoned", "Delete objects", { addRoles: ["Editor"] }));
     const line = roleLine(article, "abandoned", "Delete objects", "Manager");
     expect(result).toBe(withLines(article, line, 0, role("Editor")));
   });
 
-  it("ajoute à la fin d'une liste qui n'est pas triée", () => {
+  it("appends at the end of an unsorted list", () => {
     // Contributor, Editor, Manager, AddressEditor.
     const result = run(article, change("abandoned", "Modify portal content", { addRoles: ["Reader"] }));
     const line = roleLine(article, "abandoned", "Modify portal content", "AddressEditor");
     expect(result).toBe(withLines(article, line + 1, 0, role("Reader")));
   });
 
-  it("retire toutes les occurrences d'un rôle, sans toucher au doublon d'un autre", () => {
+  it("removes all occurrences of a role, without touching the duplicate of another", () => {
     const first = roleLine(article, "abandoned", "View", "Reader");
     expect(run(article, change("abandoned", "View", { removeRoles: ["Reader"] }))).toBe(
       withLines(article, first, 2),
@@ -110,28 +110,28 @@ describe("rôles et acquired d'une case", () => {
     );
   });
 
-  it("n'écrit rien sans changement", () => {
+  it("writes nothing without a change", () => {
     for (const operation of [
       change("abandoned", "View", { addRoles: ["Reader"] }),
       change("abandoned", "View", { removeRoles: ["Inconnu"] }),
       change("abandoned", "View", { acquired: false }),
-      // Sans map, il n'y a rien à retirer.
+      // Without a map, there is nothing to remove.
       change("abandoned", "urban: Add CODT_Inquiry", { removeRoles: ["Manager"] }),
     ]) {
       expect(plan(article, operation).edits).toEqual([]);
     }
   });
 
-  it("ne remplace que la valeur d'acquired", () => {
+  it("only replaces the value of acquired", () => {
     const line = lineOf(article, 'state_id="abandoned"', 'name="View"');
     expect(run(article, change("abandoned", "View", { acquired: true }))).toBe(
       withLines(article, line, 1, '  <permission-map name="View" acquired="True">'),
     );
   });
 
-  it("crée la map manquante après celle de la permission déclarée précédente", () => {
+  it("creates the missing map after that of the previous declared permission", () => {
     const result = run(article, change("abandoned", "urban: Add CODT_Inquiry", { addRoles: ["Manager"] }));
-    // « urban: Add Contact » précède « urban: Add CODT_Inquiry » dans les <permission>.
+    // “urban: Add Contact” precedes “urban: Add CODT_Inquiry” in the <permission> elements.
     const next = lineOf(article, 'state_id="abandoned"', 'name="urban: Add Contact"', 'name="urban: Add Corporation"');
     expect(result).toBe(
       withLines(
@@ -145,31 +145,31 @@ describe("rôles et acquired d'une case", () => {
     );
   });
 
-  it("écrit une map vide sur deux lignes, comme les exports", () => {
+  it("writes an empty map on two lines, like the exports", () => {
     const result = run(article, change("abandoned", "urban: Add CODT_Inquiry", { acquired: false }));
     expect(result).toContain('  <permission-map name="urban: Add CODT_Inquiry" acquired="False">\n  </permission-map>\n');
   });
 
-  it("modifie une map non déclarée, mais n'en crée pas", () => {
+  it("modifies an undeclared map, but does not create one", () => {
     const wrong = "urban: Add CODT_CODT_Inquiry";
     expect(run(article, change("abandoned", wrong, { acquired: true }))).not.toBe(article);
     const refused = plan(article, change("complete", wrong, { addRoles: ["Manager"] }));
     expect(refused.edits).toEqual([]);
     expect(refused.notice).toBe(
-      `Aucune permission-map n'a été créée pour des permissions non déclarées : ${wrong}.`,
+      `No permission-map was created for undeclared permissions: ${wrong}.`,
     );
   });
 });
 
-describe("contenu d'une case", () => {
-  it("retire la map avec ses lignes", () => {
+describe("content of a cell", () => {
+  it("removes the map with its lines", () => {
     const start = lineOf(article, 'state_id="abandoned"', 'name="Delete objects"');
     expect(run(article, set({ stateKey: "abandoned", permission: "Delete objects", value: null }))).toBe(
       withLines(article, start, 3),
     );
   });
 
-  it("garde les rôles communs et ne recopie pas les doublons", () => {
+  it("keeps common roles and does not copy duplicates", () => {
     const result = run(
       article,
       set({ stateKey: "abandoned", permission: "Delete objects", value: value(false, "Manager", "Editor", "Editor") }),
@@ -178,7 +178,7 @@ describe("contenu d'une case", () => {
     expect(result).toBe(withLines(article, line, 0, role("Editor")));
   });
 
-  it("remplace tous les rôles au même endroit, dans l'ordre demandé", () => {
+  it("replaces all roles at the same place, in the requested order", () => {
     const line = roleLine(article, "abandoned", "Delete objects", "Manager");
     expect(
       run(article, set({ stateKey: "abandoned", permission: "Delete objects", value: value(false, "Reader", "Editor") })),
@@ -197,7 +197,7 @@ describe("contenu d'une case", () => {
 </dc-workflow>
 `;
 
-  it("groupe les insertions dans un état et une map auto-fermants", () => {
+  it("groups insertions in a self-closing state and map", () => {
     const result = run(
       SMALL,
       set(
@@ -228,7 +228,7 @@ describe("contenu d'une case", () => {
 `);
   });
 
-  it("insère de part et d'autre d'une map existante", () => {
+  it("inserts on both sides of an existing map", () => {
     const result = run(SMALL, set(
       { stateKey: "s", permission: "A", value: value(true) },
       { stateKey: "s", permission: "C", value: value(true) },
@@ -243,7 +243,7 @@ describe("contenu d'une case", () => {
     );
   });
 
-  it("insère à la place d'une map retirée", () => {
+  it("inserts in place of a removed map", () => {
     const result = run(SMALL, set(
       { stateKey: "s", permission: "B", value: null },
       { stateKey: "s", permission: "A", value: value(true) },
@@ -267,43 +267,43 @@ describe("contenu d'une case", () => {
   </permission-map>`,
   );
 
-  it("garde les commentaires en changeant les rôles, et refuse de retirer la map", () => {
+  it("keeps comments when changing roles, and refuses to remove the map", () => {
     const result = run(commented, set({ stateKey: "s", permission: "B", value: value(false, "Editor") }));
     expect(result).toContain("<!-- choisi exprès -->\n   <permission-role>Editor</permission-role>\n  </permission-map>");
-    expect(() => plan(commented, set({ stateKey: "s", permission: "B", value: null }))).toThrow(/commentaire/);
+    expect(() => plan(commented, set({ stateKey: "s", permission: "B", value: null }))).toThrow(/comment/);
   });
 
-  it("refuse de modifier une permission mappée deux fois dans l'état", () => {
+  it("refuses to modify a permission mapped twice in the state", () => {
     const twice = SMALL.replace(
       '<permission-map name="B" acquired="False"/>',
       '<permission-map name="B" acquired="False"/>\n  <permission-map name="B" acquired="True"/>',
     );
-    expect(() => plan(twice, change("s", "B", { acquired: true }))).toThrow(/plusieurs permission-maps/);
+    expect(() => plan(twice, change("s", "B", { acquired: true }))).toThrow(/several permission-maps/);
     expect(plan(twice, change("s", "B", { acquired: false })).edits).toEqual([]);
   });
 
-  it("refuse un état disparu", () => {
-    expect(() => plan(article, change("disparu", "View", { acquired: true }))).toThrow(/n'existe plus/);
+  it("refuses a disappeared state", () => {
+    expect(() => plan(article, change("disparu", "View", { acquired: true }))).toThrow(/no longer exists/);
   });
 });
 
-describe("permissions gérées", () => {
-  it("ajoute la seule déclaration, après la dernière", () => {
+describe("managed permissions", () => {
+  it("adds only the declaration, after the last one", () => {
     const line = lineOf(article, "<permission>List folder contents<");
     expect(run(article, { type: "addPermission", name: " Nouvelle <& ", createMaps: false })).toBe(
       withLines(article, line + 1, 0, " <permission>Nouvelle &lt;&amp;</permission>"),
     );
   });
 
-  it("refuse un nom vide ou déjà déclaré", () => {
+  it("refuses an empty or already declared name", () => {
     const workflow = buildWorkflow(parseXml(article));
-    expect(permissionError(workflow, "  ")).toMatch(/vide/);
-    expect(permissionError(workflow, "View ")).toMatch(/déjà déclarée/);
-    expect(() => plan(article, { type: "addPermission", name: "View", createMaps: true })).toThrow(/déjà/);
+    expect(permissionError(workflow, "  ")).toMatch(/Empty/);
+    expect(permissionError(workflow, "View ")).toMatch(/already declared/);
+    expect(() => plan(article, { type: "addPermission", name: "View", createMaps: true })).toThrow(/already/);
   });
 
-  it("crée les maps manquantes et garde celles qui existent", () => {
-    // La permission mal orthographiée d'article127 a déjà une map dans « abandoned ».
+  it("creates the missing maps and keeps the existing ones", () => {
+    // The misspelled permission of article127 already has a map in “abandoned”.
     const name = "urban: Add CODT_CODT_Inquiry";
     const view = viewOf(run(article, { type: "addPermission", name, createMaps: true }));
     for (const state of view.states) {
@@ -313,21 +313,21 @@ describe("permissions gérées", () => {
     }
   });
 
-  it("décrit ce que la suppression touche", () => {
+  it("describes what the deletion touches", () => {
     const workflow = buildWorkflow(parseXml(ticket));
     const detail = impact(workflow, { type: "removePermission", name: "View", removeMaps: true })!;
-    expect(detail).toMatch(/États qui ont une permission-map pour elle : /);
+    expect(detail).toMatch(/States that have a permission-map for it: /);
     expect(hasRemovableMaps(workflow, "View")).toBe(true);
     const guarded = `<dc-workflow workflow_id="w"><permission>P</permission>
  <transition transition_id="t"><guard><guard-permission>P</guard-permission></guard></transition></dc-workflow>`;
     const model = buildWorkflow(parseXml(guarded));
     expect(impact(model, { type: "removePermission", name: "P", removeMaps: true })).toBe(
-      "Aucun état n'a de permission-map pour elle.\nGuards qui la citent, conservés (transitions) : t.",
+      "No state has a permission-map for it.\nGuards referring to it, kept (transitions): t.",
     );
     expect(hasRemovableMaps(model, "P")).toBe(false);
   });
 
-  it("garde les maps quand une autre déclaration subsiste", () => {
+  it("keeps the maps when another declaration remains", () => {
     const twice = `<dc-workflow workflow_id="w">
  <permission>P</permission>
  <permission>P</permission>
@@ -340,18 +340,18 @@ describe("permissions gérées", () => {
   });
 });
 
-describe("copier-coller", () => {
+describe("copy-paste", () => {
   const view = viewOf(article);
 
   const only = (clipboard: PermissionClipboard, targets: string[], at = 0, target = view) =>
     pasteActions(target, clipboard, targets)[at]!;
 
-  it("colle un état entier : la cible devient identique, avec ses permissions non déclarées", () => {
+  it("pastes a whole state: the target becomes identical, with its undeclared permissions", () => {
     const clipboard = copyState(view, "abandoned")!;
     const action = only(clipboard, ["complete"]);
-    expect(action.label).toBe("Coller les permissions de « abandoned »");
+    expect(action.label).toBe("Paste the permissions of “abandoned”");
     const result = plan(article, action.operation);
-    // La permission mal orthographiée n'est pas propagée.
+    // The misspelled permission is not propagated.
     expect(result.notice).toContain("urban: Add CODT_CODT_Inquiry");
     const after = viewOf(applyEdits(article, result.edits));
     for (const { permission } of permissionRows(view).filter(({ declared }) => declared)) {
@@ -361,8 +361,8 @@ describe("copier-coller", () => {
     expect(withoutMaps(applyEdits(article, result.edits))).toBe(withoutMaps(article));
   });
 
-  it("retire les maps que l'état copié n'a pas", () => {
-    // « abandoned » reçoit « complete » : sa map mal orthographiée disparaît.
+  it("removes the maps the copied state does not have", () => {
+    // “abandoned” receives “complete”: its misspelled map disappears.
     const after = viewOf(run(article, only(copyState(view, "complete")!, ["abandoned"]).operation));
     const names = (from: WorkflowView, key: string) =>
       stateOf(from, key)
@@ -371,7 +371,7 @@ describe("copier-coller", () => {
     expect(names(after, "abandoned")).toEqual(names(view, "complete"));
   });
 
-  it("entre deux workflows, garde les permissions que la source ne gère pas", () => {
+  it("between two workflows, keeps the permissions the source does not manage", () => {
     const source = viewOf(ticket);
     const clipboard = copyState(source, source.states[0]!.key)!;
     const result = plan(article, only(clipboard, ["complete"]).operation);
@@ -385,21 +385,21 @@ describe("copier-coller", () => {
       const wanted = cellValue(source.states[0]!, name);
       expect(sameValue(cellValue(stateOf(after, "complete"), name), wanted), name).toBe(true);
     }
-    // Les permissions que seul « ticket » gère ne sont pas créées.
+    // The permissions only “ticket” manages are not created.
     expect(permissionRows(after)).toEqual(permissionRows(view));
   });
 
-  it("colle une permission sur plusieurs états", () => {
+  it("pastes a permission onto several states", () => {
     const clipboard = copyPermission(view, "abandoned", "Delete objects")!;
     const action = only(clipboard, ["complete", "deposit"]);
-    expect(action.label).toBe("Coller « Delete objects » de « abandoned » sur 2 états");
+    expect(action.label).toBe("Paste “Delete objects” from “abandoned” onto 2 states");
     const after = viewOf(run(article, action.operation));
     for (const key of ["complete", "deposit"]) {
       expect(cellValue(stateOf(after, key), "Delete objects")).toEqual(value(false, "Manager"));
     }
   });
 
-  it("ajoute ou retire un rôle là où la source l'a, sans toucher au reste", () => {
+  it("adds or removes a role where the source has it, without touching the rest", () => {
     const clipboard = copyRole(view, "abandoned", "AddressEditor")!;
     expect(clipboard).toMatchObject({ kind: "role", sourceId: "abandoned" });
     const permissions = (clipboard as Extract<PermissionClipboard, { kind: "role" }>).permissions;
@@ -411,8 +411,8 @@ describe("copier-coller", () => {
     ]);
     const [add, remove] = pasteActions(view, clipboard, ["complete"]);
     expect([add!.label, remove!.label]).toEqual([
-      "Ajouter le rôle « AddressEditor » comme dans « abandoned »",
-      "Retirer le rôle « AddressEditor » comme dans « abandoned »",
+      "Add role “AddressEditor” as in “abandoned”",
+      "Remove role “AddressEditor” as in “abandoned”",
     ]);
     const added = viewOf(run(article, add!.operation));
     for (const { permission } of permissionRows(view)) {
@@ -421,12 +421,12 @@ describe("copier-coller", () => {
       const expected = permissions.includes(permission) ? new Set([...before, "AddressEditor"]) : new Set(before);
       expect(new Set(roles), permission).toEqual(expected);
     }
-    // Retirer d'abandoned ce qu'on y a copié.
+    // Remove from abandoned what was copied into it.
     const removed = viewOf(run(article, only(clipboard, ["abandoned"], 1).operation));
     expect(copyRole(removed, "abandoned", "AddressEditor")).toBeNull();
   });
 
-  it("n'écrit rien quand le collage ne change rien", () => {
+  it("writes nothing when the paste changes nothing", () => {
     for (const clipboard of [
       copyState(view, "complete")!,
       copyPermission(view, "complete", "View")!,
@@ -439,7 +439,7 @@ describe("copier-coller", () => {
 
   const range = { permissions: ["View", "Delete objects"], stateKeys: ["abandoned", "complete"] };
 
-  it("copie une seule case comme une permission, et la colle sur N cases", () => {
+  it("copies a single cell as a permission, and pastes it onto N cells", () => {
     const one = copyCells(view, { permissions: ["View"], stateKeys: ["abandoned"] })!;
     expect(one).toEqual(copyPermission(view, "abandoned", "View"));
     const pasted = pasteOnRange(one, range);
@@ -453,7 +453,7 @@ describe("copier-coller", () => {
     });
   });
 
-  it("colle une plage position par position, entre plages de même taille", () => {
+  it("pastes a range position by position, between ranges of the same size", () => {
     const copied = copyCells(view, range)!;
     const target = { permissions: ["Access contents information", "Add portal content"], stateKeys: ["deposit", "complete"] };
     const pasted = pasteOnRange(copied, target);
@@ -468,18 +468,18 @@ describe("copier-coller", () => {
       });
     });
     expect(pasteOnRange(copied, { permissions: ["View"], stateKeys: ["deposit"] })).toEqual({
-      error: "La plage copiée fait 2 × 2 cases (lignes × colonnes) : sélectionnez une plage de même taille.",
+      error: "The copied range is 2 × 2 cells (rows × columns): select a range of the same size.",
     });
   });
 
-  it("retire la map en collant une case qui n'en a pas", () => {
+  it("removes the map when pasting a cell that has none", () => {
     const missing = copyPermission(view, "abandoned", "urban: Add CODT_Inquiry")!;
     const pasted = pasteOnRange(missing, { permissions: ["Delete objects"], stateKeys: ["abandoned"] });
     const after = viewOf(run(article, (pasted as { operation: Operation }).operation));
     expect(cellValue(stateOf(after, "abandoned"), "Delete objects")).toBeNull();
   });
 
-  it("refuse de coller sur la matrice un état ou un rôle", () => {
+  it("refuses to paste a state or a role onto the matrix", () => {
     for (const clipboard of [copyState(view, "abandoned")!, copyRole(view, "abandoned", "Reader")!]) {
       expect(pasteOnRange(clipboard, range)).toHaveProperty("error");
     }
@@ -487,7 +487,7 @@ describe("copier-coller", () => {
     expect(pasteActions(view, null, ["deposit"])).toEqual([]);
   });
 
-  it("donne le rectangle entre deux cases, quel que soit le sens", () => {
+  it("gives the rectangle between two cells, whatever the direction", () => {
     const [first, second] = view.states.map(({ key }) => key);
     const a = { stateKey: second!, permission: "View" };
     const b = { stateKey: first!, permission: "Delete objects" };
@@ -498,15 +498,15 @@ describe("copier-coller", () => {
     expect(rangeBetween(axes, a, { ...b, stateKey: "disparu" })).toBeNull();
   });
 
-  it("ne montre une permission non déclarée qu'à l'état qui la mappe", () => {
+  it("only shows an undeclared permission for the state that maps it", () => {
     const wrong = { permission: "urban: Add CODT_CODT_Inquiry", declared: false };
     expect(stateRows(view, "abandoned")).toEqual(permissionRows(view));
     expect(stateRows(view, "abandoned").at(-1)).toEqual(wrong);
-    // Les permissions déclarées restent, même sans map.
+    // Declared permissions remain, even without a map.
     expect(stateRows(view, "complete")).toEqual(permissionRows(view).filter(({ declared }) => declared));
   });
 
-  it("liste les lignes et les rôles connus", () => {
+  it("lists the rows and the known roles", () => {
     const rows = permissionRows(view);
     expect(rows).toHaveLength(25);
     expect(rows.at(-1)).toEqual({ permission: "urban: Add CODT_CODT_Inquiry", declared: false });
@@ -514,7 +514,7 @@ describe("copier-coller", () => {
     expect(knownRoles(view)).toEqual([...knownRoles(view)].sort());
   });
 
-  it("recopie toute la matrice de codt, décalée d'un état, en un temps raisonnable", () => {
+  it("copies the whole codt matrix, shifted by one state, in a reasonable time", () => {
     const source = viewOf(codt);
     const permissions = permissionRows(source).map(({ permission }) => permission);
     const keys = source.states.map(({ key }) => key);
@@ -535,12 +535,12 @@ describe("copier-coller", () => {
   });
 });
 
-describe.each(fixtureVariants.filter(([name]) => !name.includes("workflows.xml")))("balayage de %s", (_, read) => {
+describe.each(fixtureVariants.filter(([name]) => !name.includes("workflows.xml")))("sweep of %s", (_, read) => {
   const text = read();
   const view = viewOf(text);
   const rows = permissionRows(view).map(({ permission }) => permission);
 
-  it("n'écrit rien quand chaque case reçoit son propre contenu, même dans un autre ordre", () => {
+  it("writes nothing when each cell receives its own content, even in another order", () => {
     const cells = view.states.flatMap((state) =>
       rows.map((permission) => {
         const found = cellValue(state, permission);
@@ -554,7 +554,7 @@ describe.each(fixtureVariants.filter(([name]) => !name.includes("workflows.xml")
     expect(plan(text, set(...cells)).edits).toEqual([]);
   });
 
-  it("colle un état sur tous les autres sans rien toucher hors des permission-maps", () => {
+  it("pastes a state onto all the others without touching anything outside the permission-maps", () => {
     const [source, ...targets] = view.states;
     if (!source || targets.length === 0) {
       return;
@@ -565,7 +565,7 @@ describe.each(fixtureVariants.filter(([name]) => !name.includes("workflows.xml")
     const declared = new Set(view.permissions);
     for (const target of targets) {
       for (const permission of rows) {
-        // Une permission non déclarée n'est pas créée là où elle manquait.
+        // An undeclared permission is not created where it was missing.
         if (declared.has(permission) || cellValue(target, permission)) {
           const wanted = cellValue(source, permission);
           expect(sameValue(cellValue(stateOf(after, target.key), permission), wanted), permission).toBe(true);
@@ -580,19 +580,19 @@ describe.each(fixtureVariants.filter(([name]) => !name.includes("workflows.xml")
     }
   });
 
-  it("retrouve le fichier d'origine après l'ajout puis le retrait d'une permission", () => {
+  it("gets the original file back after adding then removing a permission", () => {
     const added = run(text, { type: "addPermission", name: "zz: Nouvelle permission", createMaps: true });
     const removed = run(added, { type: "removePermission", name: "zz: Nouvelle permission", removeMaps: true });
     expect(removed).toBe(expanded(text));
   });
 });
 
-describe("filtre de la matrice", () => {
+describe("matrix filter", () => {
   const view = viewOf(article);
   const all = matrixAxes(view, NO_FILTER);
   const stateKeys = view.states.map(({ key }) => key);
 
-  it("textFilter : un terme suffit, sans casse ni accents ; sans terme, tout répond", () => {
+  it("textFilter: one term is enough, ignoring case and accents; without a term, everything matches", () => {
     for (const empty of ["", "  ", " , ,"]) {
       expect(textFilter(empty)).toBeNull();
     }
@@ -600,15 +600,15 @@ describe("filtre de la matrice", () => {
     expect(matches("urban Editeur")).toBe(true);
     expect(matches("View")).toBe(true);
     expect(matches("Delete objects")).toBe(false);
-    // Plusieurs champs : l'identifiant ou le titre.
+    // Several fields: the id or the title.
     expect(matches("a", "Aperçu (view)")).toBe(true);
   });
 
-  it("sans filtre, les axes sont ceux de la matrice entière", () => {
+  it("without a filter, the axes are those of the whole matrix", () => {
     expect(all).toEqual({ rows: permissionRows(view), stateKeys });
   });
 
-  it("filtre les permissions et les états, chacun de son côté, dans l'ordre de la matrice", () => {
+  it("filters permissions and states, each on its own side, in matrix order", () => {
     const axes = matrixAxes(view, { permissions: "delete, view", states: "" });
     expect(axes.stateKeys).toEqual(stateKeys);
     const names = axes.rows.map(({ permission }) => permission);
@@ -620,7 +620,7 @@ describe("filtre de la matrice", () => {
     });
   });
 
-  it("cherche un état par son identifiant ou son titre", () => {
+  it("searches a state by its id or its title", () => {
     const titled = viewOf(
       '<dc-workflow workflow_id="w"><state state_id="a" title="Brouillon"/><state state_id="b" title="Publié"/></dc-workflow>',
     );
@@ -628,7 +628,7 @@ describe("filtre de la matrice", () => {
     expect(matrixAxes(titled, { permissions: "", states: "a" }).stateKeys).toEqual(["a"]);
   });
 
-  it("une plage ne contient aucune case masquée, même entre ses deux coins", () => {
+  it("a range contains no hidden cell, even between its two corners", () => {
     const [first, , third] = stateKeys;
     const axes = { rows: [all.rows[0]!, all.rows[5]!], stateKeys: [first!, third!] };
     const range = rangeBetween(
@@ -642,14 +642,14 @@ describe("filtre de la matrice", () => {
     });
   });
 
-  it("un coin masqué : plus de plage", () => {
+  it("a hidden corner: no more range", () => {
     const axes = matrixAxes(view, { permissions: "view", states: "" });
     const shown = { stateKey: stateKeys[0]!, permission: "View" };
     expect(rangeBetween(axes, shown, shown)).not.toBeNull();
     expect(rangeBetween(axes, shown, { ...shown, permission: "Delete objects" })).toBeNull();
   });
 
-  it("coller sur une plage filtrée ne modifie que les cases visibles", () => {
+  it("pasting onto a filtered range only modifies the visible cells", () => {
     const axes = matrixAxes(view, { permissions: "delete objects, view", states: "deposit, abandoned" });
     expect(axes.rows.map(({ permission }) => permission)).toEqual(["Delete objects", "View"]);
     expect(axes.stateKeys).toHaveLength(2);

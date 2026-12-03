@@ -8,9 +8,9 @@ import { WorkflowEditorProvider } from "./workflowEditor";
 import { WorkflowsEditorProvider } from "./workflowsEditor";
 
 export interface ExtensionApi {
-  /** Émis quand la webview d'un éditeur est chargée (utilisé par les tests d'intégration). */
+  /** Emitted when the webview of an editor is loaded (used by integration tests). */
   onDidWebviewReady: vscode.Event<WebviewReadyEvent>;
-  /** Émis quand un nouveau graphe est affiché (utilisé par les tests d'intégration). */
+  /** Emitted when a new graph is displayed (used by integration tests). */
   onDidRender: vscode.Event<RenderedEvent>;
 }
 
@@ -43,7 +43,7 @@ async function openInEditor(uri?: vscode.Uri): Promise<void> {
   const viewType = target && viewTypeForPath(target.path);
   if (!viewType) {
     await vscode.window.showWarningMessage(
-      "Ouvrez un fichier workflows/<id>/definition.xml ou workflows.xml.",
+      "Open a workflows/<id>/definition.xml or workflows.xml file.",
     );
     return;
   }

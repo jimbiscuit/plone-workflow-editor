@@ -12,39 +12,39 @@ import {
 } from "../../src/core/view/problemsTable";
 import { fixtureFiles, load } from "./helpers";
 
-/** Dans l'ordre d'un XML imaginaire : les sévérités et les permissions y sont mêlées. */
+/** In the order of an imaginary XML: severities and permissions are mixed in it. */
 const PROBLEMS: ProblemView[] = [
   {
     ruleId: "missing-permission-map",
     severity: "warning",
-    message: "« View » n'a de permission-map dans aucun des 2 états.",
+    message: "“View” has no permission-map in any of the 2 states.",
     ref: { kind: "workflow" },
     permission: "View",
   },
   {
     ruleId: "isolated-state",
     severity: "warning",
-    message: "L'état « gelé » est isolé.",
+    message: "State “gelé” is isolated.",
     ref: { kind: "state", key: "gelé" },
   },
   {
     ruleId: "undeclared-permission",
     severity: "error",
-    message: "« Modify », mappée dans l'état « ouvert », n'est pas une permission déclarée.",
-    ref: { kind: "state", key: "ouvert" },
+    message: "“Modify”, mapped in state “open”, is not a declared permission.",
+    ref: { kind: "state", key: "open" },
     permission: "Modify",
   },
   {
     ruleId: "orphan-transition",
     severity: "info",
-    message: "La transition « fermer » n'est proposée par aucun état.",
-    ref: { kind: "transition", key: "fermer" },
+    message: "Transition “close” is not offered by any state.",
+    ref: { kind: "transition", key: "close" },
   },
   {
     ruleId: "duplicate-role",
     severity: "warning",
-    message: "Le rôle « Reader » est en double.",
-    ref: { kind: "state", key: "ouvert" },
+    message: "Role “Reader” is duplicated.",
+    ref: { kind: "state", key: "open" },
     permission: "View",
   },
 ];
@@ -54,53 +54,53 @@ const rules = (problems: ProblemView[]) => problems.map(({ ruleId }) => ruleId);
 const filtered = (changed: Partial<ProblemsQuery>) => rules(filterProblems(PROBLEMS, query(changed)));
 
 describe("elementLabel", () => {
-  it("nomme chaque sorte d'entité", () => {
+  it("names each kind of entity", () => {
     expect(elementLabel({ kind: "workflow" })).toBe("Workflow");
-    expect(elementLabel({ kind: "state", key: "abandoned#2" })).toBe("État abandoned#2");
+    expect(elementLabel({ kind: "state", key: "abandoned#2" })).toBe("State abandoned#2");
     expect(elementLabel({ kind: "transition", key: "propose" })).toBe("Transition propose");
   });
 });
 
 describe("filterProblems", () => {
-  it("montre tout, dans l'ordre reçu, par défaut", () => {
+  it("shows everything, in the order received, by default", () => {
     expect(filterProblems(PROBLEMS, DEFAULT_QUERY)).toEqual(PROBLEMS);
   });
 
-  it("cherche sans tenir compte de la casse ni des accents", () => {
+  it("searches ignoring case and accents", () => {
     expect(filtered({ text: "GELE" })).toEqual(["isolated-state"]);
     expect(filtered({ text: "  rôle " })).toEqual(["duplicate-role"]);
     expect(filtered({ text: "role" })).toEqual(["duplicate-role"]);
   });
 
-  it("cherche dans la règle, l'élément et la permission", () => {
+  it("searches the rule, the element and the permission", () => {
     expect(filtered({ text: "orphan-" })).toEqual(["orphan-transition"]);
-    expect(filtered({ text: "transition fermer" })).toEqual(["orphan-transition"]);
+    expect(filtered({ text: "transition close" })).toEqual(["orphan-transition"]);
     expect(filtered({ text: "modify" })).toEqual(["undeclared-permission"]);
     expect(filtered({ text: "workflow" })).toEqual(["missing-permission-map"]);
   });
 
-  it("masque des sévérités et garde une seule règle", () => {
+  it("hides severities and keeps a single rule", () => {
     expect(filtered({ hidden: ["warning"] })).toEqual(["undeclared-permission", "orphan-transition"]);
     expect(filtered({ rule: "isolated-state" })).toEqual(["isolated-state"]);
     expect(filtered({ hidden: ["error", "warning", "info"] })).toEqual([]);
   });
 
-  it("cumule les filtres", () => {
-    expect(filtered({ text: "ouvert", hidden: ["error"] })).toEqual(["duplicate-role"]);
-    expect(filtered({ text: "ouvert", rule: "isolated-state" })).toEqual([]);
+  it("combines the filters", () => {
+    expect(filtered({ text: "open", hidden: ["error"] })).toEqual(["duplicate-role"]);
+    expect(filtered({ text: "open", rule: "isolated-state" })).toEqual([]);
   });
 });
 
 describe("severityCounts", () => {
-  it("compte avec la recherche et la règle, pas avec les sévérités masquées", () => {
+  it("counts with the search and the rule, not with the hidden severities", () => {
     expect(severityCounts(PROBLEMS, query({ hidden: ["warning"] }))).toEqual({ error: 1, warning: 3, info: 1 });
-    expect(severityCounts(PROBLEMS, query({ text: "ouvert" }))).toEqual({ error: 1, warning: 1, info: 0 });
+    expect(severityCounts(PROBLEMS, query({ text: "open" }))).toEqual({ error: 1, warning: 1, info: 0 });
     expect(severityCounts(PROBLEMS, query({ rule: "orphan-transition" }))).toEqual({ error: 0, warning: 0, info: 1 });
   });
 });
 
 describe("offeredRules", () => {
-  it("propose les règles présentes, une fois chacune", () => {
+  it("offers the present rules, each one once", () => {
     expect(offeredRules([...PROBLEMS, ...PROBLEMS], DEFAULT_QUERY)).toEqual([
       "duplicate-role",
       "isolated-state",
@@ -110,7 +110,7 @@ describe("offeredRules", () => {
     ]);
   });
 
-  it("garde la règle choisie quand elle n'a plus d'anomalie", () => {
+  it("keeps the chosen rule when it no longer has problems", () => {
     expect(offeredRules([], query({ rule: "duplicate-id" }))).toEqual(["duplicate-id"]);
   });
 });
@@ -119,53 +119,53 @@ describe("groupProblems", () => {
   const summary = (groupBy: Parameters<typeof groupProblems>[1], problems = PROBLEMS) =>
     groupProblems(problems, groupBy).map(({ label, problems }) => [label, rules(problems)]);
 
-  it("par sévérité, de la plus grave à la moins grave", () => {
+  it("by severity, from the most to the least severe", () => {
     expect(summary("severity")).toEqual([
-      ["Erreur", ["undeclared-permission"]],
-      ["Avertissement", ["missing-permission-map", "isolated-state", "duplicate-role"]],
+      ["Error", ["undeclared-permission"]],
+      ["Warning", ["missing-permission-map", "isolated-state", "duplicate-role"]],
       ["Information", ["orphan-transition"]],
     ]);
   });
 
-  it("par règle, dans l'ordre d'apparition", () => {
+  it("by rule, in order of appearance", () => {
     expect(summary("rule").map(([label]) => label)).toEqual(rules(PROBLEMS));
   });
 
-  it("par élément, en gardant l'ordre dans chaque groupe", () => {
+  it("by element, keeping the order within each group", () => {
     expect(summary("element")).toEqual([
       ["Workflow", ["missing-permission-map"]],
-      ["État gelé", ["isolated-state"]],
-      ["État ouvert", ["undeclared-permission", "duplicate-role"]],
-      ["Transition fermer", ["orphan-transition"]],
+      ["State gelé", ["isolated-state"]],
+      ["State open", ["undeclared-permission", "duplicate-role"]],
+      ["Transition close", ["orphan-transition"]],
     ]);
   });
 
-  it("par permission, avec « Sans permission » à la fin", () => {
+  it("by permission, with “No permission” at the end", () => {
     expect(summary("permission")).toEqual([
       ["View", ["missing-permission-map", "duplicate-role"]],
       ["Modify", ["undeclared-permission"]],
-      ["Sans permission", ["isolated-state", "orphan-transition"]],
+      ["No permission", ["isolated-state", "orphan-transition"]],
     ]);
   });
 
-  it("distingue un nom de permission vide de l'absence de permission", () => {
+  it("tells an empty permission name apart from the absence of a permission", () => {
     const unnamed: ProblemView = { ...PROBLEMS[2]!, permission: "" };
     const groups = groupProblems([PROBLEMS[1]!, unnamed], "permission");
-    expect(groups.map(({ label }) => label)).toEqual(["(nom vide)", "Sans permission"]);
+    expect(groups.map(({ label }) => label)).toEqual(["(empty name)", "No permission"]);
     expect(new Set(groups.map(({ key }) => key)).size).toBe(2);
   });
 
-  it("ne fait aucun groupe sans anomalie", () => {
+  it("makes no group without problems", () => {
     expect(groupProblems([], "severity")).toEqual([]);
   });
 });
 
-describe("sur article127_workflow", () => {
+describe("on article127_workflow", () => {
   const document = load("real/article127_workflow/definition.xml");
   const problems = problemViews(validate(document, buildWorkflow(document)));
 
   it.each(["severity", "rule", "element", "permission"] as const)(
-    "range chaque anomalie dans un seul groupe, par %s",
+    "puts each problem in a single group, by %s",
     (groupBy) => {
       const groups = groupProblems(problems, groupBy);
       expect(groups.flatMap((group) => group.problems)).toHaveLength(problems.length);
@@ -173,21 +173,21 @@ describe("sur article127_workflow", () => {
     },
   );
 
-  // En fenêtre étroite, la colonne Permission est masquée.
+  // In a narrow window, the Permission column is hidden.
   it.each(fixtureFiles.filter((path) => !path.endsWith("workflows.xml")))(
-    "nomme dans le message la permission de chaque anomalie (%s)",
+    "names the permission of each problem in the message (%s)",
     (path) => {
       const other = load(path);
       for (const { permission, message } of validate(other, buildWorkflow(other))) {
         if (permission !== undefined) {
-          expect(message).toContain(`« ${permission} »`);
+          expect(message).toContain(`“${permission}”`);
         }
       }
     },
   );
 
-  it("retrouve la permission mal orthographiée de l'état abandoned", () => {
+  it("finds the misspelled permission of state abandoned", () => {
     const found = filterProblems(problems, query({ text: "codt_codt", rule: "undeclared-permission" }));
-    expect(found.map(({ ref }) => elementLabel(ref))).toEqual(["État abandoned"]);
+    expect(found.map(({ ref }) => elementLabel(ref))).toEqual(["State abandoned"]);
   });
 });

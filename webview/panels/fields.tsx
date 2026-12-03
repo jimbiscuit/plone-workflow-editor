@@ -1,15 +1,15 @@
-// Champs d'édition. La saisie reste locale jusqu'à sa validation (sortie du
-// champ, Entrée), qui envoie une édition. Tant qu'il n'est pas modifié, le champ
-// suit le XML ; Échap abandonne la saisie.
+// Edit fields. The input stays local until it is committed (leaving the field,
+// Enter), which sends an edit. As long as it is not modified, the field follows
+// the XML; Escape discards the input.
 
 import { createContext, type KeyboardEvent, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import type { ListDiff } from "../../src/core/diff/types";
 import { beforeText, ChangeMark, RemovedValues } from "../ChangeMark";
 
 export const FormContext = createContext({
-  /** Vrai quand le XML est invalide. */
+  /** True when the XML is invalid. */
   disabled: false,
-  /** Change à chaque modèle reçu : après un refus, les champs reprennent la valeur du XML. */
+  /** Changes at each model received: after a refusal, the fields get the XML value back. */
   revision: 0,
 });
 
@@ -26,7 +26,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 function useDraft<T>(value: T, onCommit: (next: T) => void, normalize: (draft: T) => T = (draft) => draft): Draft<T> {
   const { disabled, revision } = useContext(FormContext);
   const [draft, setDraft] = useState(value);
-  /** La saisie en cours, lisible sans attendre un nouveau rendu. */
+  /** The input in progress, readable without waiting for a new render. */
   const current = useRef(value);
   const dirty = useRef(false);
   const latest = useRef({ value, onCommit, disabled });
@@ -56,7 +56,7 @@ function useDraft<T>(value: T, onCommit: (next: T) => void, normalize: (draft: T
     }
   };
 
-  // Un clic sur le graphe peut retirer le panneau sans que le champ perde le focus.
+  // A click on the graph can remove the panel without the field losing focus.
   const commitOnRemoval = useRef(commit);
   commitOnRemoval.current = commit;
   useEffect(() => () => commitOnRemoval.current(), []);
@@ -77,9 +77,9 @@ function useDraft<T>(value: T, onCommit: (next: T) => void, normalize: (draft: T
 }
 
 /**
- * Entrée valide (Ctrl+Entrée sur plusieurs lignes), Échap abandonne. Ctrl+S
- * valide aussi : sinon une saisie en cours resterait hors du document sans que
- * rien ne le montre.
+ * Enter commits (Ctrl+Enter on multiple lines), Escape discards. Ctrl+S also
+ * commits: otherwise an input in progress would stay out of the document without
+ * anything showing it.
  */
 function keys(field: Pick<Draft<unknown>, "commit" | "revert">, multiline: boolean) {
   return (event: KeyboardEvent) => {
@@ -90,7 +90,7 @@ function keys(field: Pick<Draft<unknown>, "commit" | "revert">, multiline: boole
       event.preventDefault();
       field.commit();
     } else if (event.key.toLowerCase() === "s" && (event.ctrlKey || event.metaKey)) {
-      // L'événement poursuit sa route : VS Code doit toujours le recevoir.
+      // The event continues on its way: VS Code must still receive it.
       field.commit();
     } else if (event.key === "Escape") {
       field.revert();
@@ -98,7 +98,7 @@ function keys(field: Pick<Draft<unknown>, "commit" | "revert">, multiline: boole
   };
 }
 
-/** La marque d'un champ modifié ; l'infobulle donne son ancienne valeur. */
+/** The mark of a modified field; the tooltip gives its former value. */
 const fieldMark = (before: string | undefined) =>
   before !== undefined && <ChangeMark kind="modified" detail={beforeText(before)} />;
 
@@ -130,7 +130,7 @@ interface TextProps {
   onCommit: (value: string) => void;
   multiline?: boolean;
   hint?: string;
-  /** La valeur au dernier commit, si elle a changé. */
+  /** The value at the last commit, if it changed. */
   before?: string;
 }
 
@@ -163,7 +163,7 @@ export interface Option {
   label: string;
 }
 
-/** Ajoute la valeur courante aux choix si elle n'y est pas, pour ne pas la perdre. */
+/** Adds the current value to the choices if it is not there, so as not to lose it. */
 export const withCurrent = (options: Option[], current: string, label: string): Option[] =>
   options.some(({ value }) => value === current) ? options : [...options, { value: current, label }];
 
@@ -232,7 +232,7 @@ export function CheckboxField({
 
 const filled = (values: string[]) => values.map((value) => value.trim()).filter(Boolean);
 
-/** Liste de valeurs : une ligne par valeur. Une ligne vide n'est pas écrite. */
+/** List of values: one row per value. An empty row is not written. */
 export function ListField({
   label,
   values,
@@ -245,7 +245,7 @@ export function ListField({
   diff?: ListDiff;
 }) {
   const field = useDraft(values, onCommit, filled);
-  /** Vrai le temps de donner le focus à la ligne ajoutée. */
+  /** True just long enough to give focus to the added row. */
   const added = useRef(false);
 
   return (
@@ -275,8 +275,8 @@ export function ListField({
           <button
             type="button"
             className="icon"
-            title="Retirer"
-            aria-label={`Retirer ${label} ${value}`}
+            title="Remove"
+            aria-label={`Remove ${label} ${value}`}
             disabled={field.disabled}
             onClick={() => {
               field.change(field.draft.filter((_, at) => at !== index));
@@ -296,7 +296,7 @@ export function ListField({
           field.change([...field.draft, ""]);
         }}
       >
-        + Ajouter
+        + Add
       </button>
       <RemovedValues values={diff?.removed ?? []} />
     </div>

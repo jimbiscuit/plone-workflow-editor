@@ -1,5 +1,5 @@
-// L'onglet Erreurs : toutes les anomalies du workflow ouvert, filtrées et
-// regroupées. Choisir une ligne montre son entité dans le panneau de droite.
+// The Problems tab: all the problems of the open workflow, filtered and grouped.
+// Choosing a row shows its entity in the right panel.
 
 import type { ProblemView, Severity } from "../src/core/validate/rules";
 import {
@@ -19,11 +19,11 @@ import type { EntityRef } from "../src/core/view/workflowView";
 import { SeveritySymbol } from "./Alert";
 import { sameRef } from "./problems";
 
-/** Chaque colonne et sa classe, quand la feuille de style la vise dans son en-tête. */
+/** Each column and its class, when the stylesheet targets it in its header. */
 const COLUMNS: [label: string, className?: string][] = [
-  ["Sévérité"],
-  ["Règle"],
-  ["Élément"],
+  ["Severity"],
+  ["Rule"],
+  ["Element"],
   ["Permission", "permission-column"],
   ["Message"],
 ];
@@ -38,7 +38,7 @@ interface Props {
 
 export function ProblemsTab({ problems, query, onQuery, selection, onSelect }: Props) {
   const change = (changed: Partial<ProblemsQuery>) => onQuery({ ...query, ...changed });
-  // Le regroupement n'est pas un filtre : il reste.
+  // Grouping is not a filter: it stays.
   const clearFilters = () =>
     change({ text: DEFAULT_QUERY.text, hidden: DEFAULT_QUERY.hidden, rule: DEFAULT_QUERY.rule });
   const toggleSeverity = (severity: Severity) =>
@@ -68,7 +68,7 @@ export function ProblemsTab({ problems, query, onQuery, selection, onSelect }: P
         onClick={() => onSelect(ref)}
       >
         <td className="severity-cell" title={SEVERITY_LABELS[severity]}>
-          {/* Le libellé écrit suffit aux lecteurs d'écran. */}
+          {/* The written label is enough for screen readers. */}
           <span aria-hidden="true">
             <SeveritySymbol severity={severity} label={SEVERITY_LABELS[severity]} />
           </span>{" "}
@@ -78,7 +78,7 @@ export function ProblemsTab({ problems, query, onQuery, selection, onSelect }: P
           <code>{ruleId}</code>
         </td>
         <td className="element-cell">
-          {/* Pour le clavier : son clic remonte à la ligne. */}
+          {/* For the keyboard: its click bubbles up to the row. */}
           <button type="button" className="link">
             {elementLabel(ref)}
           </button>
@@ -94,12 +94,12 @@ export function ProblemsTab({ problems, query, onQuery, selection, onSelect }: P
       <div className="problems-toolbar">
         <input
           type="search"
-          aria-label="Rechercher dans les erreurs"
-          placeholder="Rechercher…"
+          aria-label="Search in the problems"
+          placeholder="Search…"
           value={query.text}
           onChange={(event) => change({ text: event.target.value })}
         />
-        <div className="severities" role="group" aria-label="Sévérités affichées">
+        <div className="severities" role="group" aria-label="Displayed severities">
           {SEVERITY_ORDER.map((severity) => (
             <button
               type="button"
@@ -115,9 +115,9 @@ export function ProblemsTab({ problems, query, onQuery, selection, onSelect }: P
           ))}
         </div>
         <label>
-          Règle
+          Rule
           <select value={query.rule ?? ""} onChange={(event) => change({ rule: event.target.value || null })}>
-            <option value="">Toutes</option>
+            <option value="">All</option>
             {offeredRules(problems, query).map((rule) => (
               <option key={rule} value={rule}>
                 {rule}
@@ -126,10 +126,10 @@ export function ProblemsTab({ problems, query, onQuery, selection, onSelect }: P
           </select>
         </label>
         <label>
-          Grouper par
+          Group by
           <select
             value={query.groupBy}
-            // Les clés des groupes repliés ne valent que pour un regroupement.
+            // The keys of collapsed groups only apply to one grouping.
             onChange={(event) => change({ groupBy: event.target.value as GroupBy, collapsed: [] })}
           >
             {GROUPINGS.map(([name, label]) => (
@@ -144,13 +144,13 @@ export function ProblemsTab({ problems, query, onQuery, selection, onSelect }: P
         </span>
         {filtered && (
           <button type="button" className="link" onClick={clearFilters}>
-            Effacer les filtres
+            Clear filters
           </button>
         )}
       </div>
       {shown.length === 0 ? (
         <p className="placeholder">
-          {problems.length === 0 ? "Aucune anomalie." : "Aucune ligne ne correspond aux filtres."}
+          {problems.length === 0 ? "No problems." : "No row matches the filters."}
         </p>
       ) : (
         <div className="problems-scroll">

@@ -19,7 +19,7 @@ export function TransitionPanel({ view, transition, onSelect }: PanelProps & { t
   const changes = useContext(ChangesContext);
   const diff = changes?.transitions[transition.key];
   const before = diff?.fields ?? {};
-  // Seule la première transition d'un identifiant a des flèches.
+  // Only the first transition of an id has arrows.
   const first = view.transitions.find(({ id }) => id === transition.id)?.key === transition.key;
   const removedSources = !first
     ? []
@@ -41,10 +41,10 @@ export function TransitionPanel({ view, transition, onSelect }: PanelProps & { t
         change={diff}
       >
         <ActionButton onClick={() => sendOperation({ type: "renameTransition", key: transition.key })}>
-          Renommer
+          Rename
         </ActionButton>
         <ActionButton onClick={() => sendOperation({ type: "deleteTransition", key: transition.key })}>
-          Supprimer
+          Delete
         </ActionButton>
       </PanelHeader>
       <TextField
@@ -66,7 +66,7 @@ export function TransitionPanel({ view, transition, onSelect }: PanelProps & { t
         value={newState}
         before={before.newState}
         options={withCurrent(
-          [{ value: "", label: "(reste dans le même état)" }, ...stateOptions(view)],
+          [{ value: "", label: "(stays in the same state)" }, ...stateOptions(view)],
           newState,
           `${newState} (introuvable)`,
         )}
@@ -76,7 +76,7 @@ export function TransitionPanel({ view, transition, onSelect }: PanelProps & { t
         label="trigger"
         value={trigger}
         before={before.trigger}
-        options={withCurrent(TRIGGERS, trigger, trigger || "(non renseigné)")}
+        options={withCurrent(TRIGGERS, trigger, trigger || "(not set)")}
         onCommit={(value) => change({ trigger: value })}
       />
       <TextField
@@ -91,8 +91,8 @@ export function TransitionPanel({ view, transition, onSelect }: PanelProps & { t
         before={before.afterScript}
         onCommit={(afterScript) => change({ afterScript })}
       />
-      <Section title={`États qui la proposent (${sources.length})`}>
-        {sources.length === 0 && removedSources.length === 0 && <p className="empty">Aucun</p>}
+      <Section title={`States offering it (${sources.length})`}>
+        {sources.length === 0 && removedSources.length === 0 && <p className="empty">None</p>}
         <ul>
           {sources.map(({ key, source }) => (
             <li key={key} className={changes?.edges[key] === "added" ? "change-bar added" : undefined}>
@@ -110,9 +110,9 @@ export function TransitionPanel({ view, transition, onSelect }: PanelProps & { t
         </ul>
       </Section>
       <Section title="Action">
-        {!action && <p className="empty">Pas d'action : la première valeur saisie la crée.</p>}
+        {!action && <p className="empty">No action: the first value typed creates it.</p>}
         <TextField
-          label="libellé"
+          label="label"
           value={action?.text ?? ""}
           before={before["action.text"]}
           onCommit={(text) => changeAction({ text })}

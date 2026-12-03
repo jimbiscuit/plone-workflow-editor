@@ -1,5 +1,5 @@
-// Lecture des permissions d'une vue, presse-papiers et collages. Pur : la webview
-// s'en sert pour la matrice, les panneaux et les menus.
+// Reading of the permissions of a view, clipboard and pastes. Pure: the webview
+// uses it for the matrix, the panels and the menus.
 
 import type { CellRef, CellValue, MapValue } from "../edit/permissions";
 import type { Operation } from "../edit/operations";
@@ -8,20 +8,20 @@ import type { StateView, WorkflowView } from "./workflowView";
 
 export type { CellRef, CellValue, MapValue };
 
-/** Ce qui a été copié. Sérialisable : l'extension le partage entre les éditeurs. */
+/** What was copied. Serializable: the extension shares it between editors. */
 export type PermissionClipboard =
   | {
       kind: "state";
       sourceId: string;
       maps: { permission: string; value: MapValue }[];
-      /** Permissions gérées par le workflow source. */
+      /** Permissions managed by the source workflow. */
       declared: string[];
     }
-  /** Aussi la copie d'une seule case. `null` : pas de map. */
+  /** Also the copy of a single cell. `null`: no map. */
   | { kind: "permission"; sourceId: string; permission: string; value: MapValue | null }
-  /** `permissions` : celles où la source a le rôle. */
+  /** `permissions`: those where the source has the role. */
   | { kind: "role"; sourceId: string; role: string; permissions: string[] }
-  /** Un rectangle de la matrice, ligne par ligne. */
+  /** A rectangle of the matrix, row by row. */
   | { kind: "cells"; values: (MapValue | null)[][] };
 
 export type PasteOperation = Extract<Operation, { type: "setPermissionMaps" | "changePermissionMaps" }>;
@@ -31,7 +31,7 @@ export interface PermissionRow {
   declared: boolean;
 }
 
-/** Les permissions gérées, puis celles qui ne sont que mappées. */
+/** The managed permissions, then those that are only mapped. */
 export function permissionRows(view: WorkflowView): PermissionRow[] {
   const declared = new Set(view.permissions);
   const mapped = view.states.flatMap((state) => state.permissionMaps.map(({ name }) => name));
@@ -44,7 +44,7 @@ export function permissionRows(view: WorkflowView): PermissionRow[] {
   ];
 }
 
-/** Les filtres de la matrice, tels que saisis. */
+/** The matrix filters, as typed. */
 export interface MatrixFilter {
   permissions: string;
   states: string;
@@ -53,8 +53,8 @@ export interface MatrixFilter {
 export const NO_FILTER: MatrixFilter = { permissions: "", states: "" };
 
 /**
- * Ce qu'un filtre retient : les textes dont un champ contient un des termes,
- * séparés par des virgules, sans casse ni accents. `null` s'il n'y a aucun terme.
+ * What a filter keeps: the texts of which a field contains one of the terms,
+ * separated by commas, ignoring case and accents. `null` if there is no term.
  */
 export function textFilter(text: string): ((...fields: string[]) => boolean) | null {
   const terms = text
@@ -66,7 +66,7 @@ export function textFilter(text: string): ((...fields: string[]) => boolean) | n
     : (...fields) => fields.some((field) => terms.some((term) => fold(field).includes(term)));
 }
 
-/** Les lignes et les colonnes que montre la matrice. */
+/** The rows and columns the matrix shows. */
 export interface MatrixAxes {
   rows: PermissionRow[];
   stateKeys: string[];
@@ -87,19 +87,19 @@ const unique = (values: readonly string[]) => [...new Set(values)];
 const stateOf = (view: WorkflowView, key: string): StateView | undefined =>
   view.states.find((state) => state.key === key);
 
-/** Les lignes d'un état : une permission non déclarée n'y figure que s'il la mappe. */
+/** The rows of a state: an undeclared permission only appears if the state maps it. */
 export function stateRows(view: WorkflowView, key: string): PermissionRow[] {
   const mapped = new Set(stateOf(view, key)?.permissionMaps.map(({ name }) => name));
   return permissionRows(view).filter(({ permission, declared }) => declared || mapped.has(permission));
 }
 
-/** La première map de la permission, ou `null`. Les rôles en double ne sont donnés qu'une fois. */
+/** The first map of the permission, or `null`. Duplicate roles are only given once. */
 export function cellValue(state: StateView, permission: string): MapValue | null {
   const map = state.permissionMaps.find(({ name }) => name === permission);
   return map ? { acquired: map.acquired, roles: unique(map.roles) } : null;
 }
 
-/** Les rôles que le fichier cite, dans les maps et les guards. */
+/** The roles the file refers to, in maps and guards. */
 export function knownRoles(view: WorkflowView): string[] {
   const guards = [...view.transitions, ...view.variables].flatMap(({ guard }) => guard?.roles ?? []);
   const maps = view.states.flatMap((state) => state.permissionMaps.flatMap(({ roles }) => roles));
@@ -143,7 +143,7 @@ export function copyRole(view: WorkflowView, key: string, role: string): Permiss
   return permissions.length > 0 ? { kind: "role", sourceId: state.id, role, permissions } : null;
 }
 
-/** Une sélection rectangulaire de la matrice. */
+/** A rectangular selection of the matrix. */
 export interface CellRange {
   permissions: string[];
   stateKeys: string[];
@@ -164,9 +164,9 @@ export function copyCells(view: WorkflowView, { permissions, stateKeys }: CellRa
 }
 
 /**
- * Le rectangle entre deux cases, dans l'ordre de la matrice, ou `null` si l'une
- * d'elles n'y est plus. Il ne couvre que les axes montrés : rien de masqué n'est
- * copié ni modifié.
+ * The rectangle between two cells, in matrix order, or `null` if one of them is
+ * no longer there. It only covers the shown axes: nothing hidden is copied or
+ * modified.
  */
 export function rangeBetween(axes: MatrixAxes, anchor: CellRef, focus: CellRef): CellRange | null {
   const between = (all: string[], a: string, b: string): string[] | null => {
@@ -186,7 +186,7 @@ export function rangeBetween(axes: MatrixAxes, anchor: CellRef, focus: CellRef):
 export const cellsOf = ({ permissions, stateKeys }: CellRange): CellRef[] =>
   stateKeys.flatMap((stateKey) => permissions.map((permission) => ({ stateKey, permission })));
 
-/** Ctrl+V sur la matrice : des cases copiées, vers la sélection. */
+/** Ctrl+V on the matrix: copied cells, into the selection. */
 export function pasteOnRange(
   clipboard: PermissionClipboard,
   range: CellRange,
@@ -206,15 +206,15 @@ export function pasteOnRange(
     return {
       error:
         clipboard.kind === "state"
-          ? "Le presse-papiers contient un état entier : collez-le par le menu de l'en-tête d'un état."
-          : "Le presse-papiers contient un rôle : ajoutez-le ou retirez-le par le menu ou le panneau d'un état.",
+          ? "The clipboard holds a whole state: paste it using the menu of a state header."
+          : "The clipboard holds a role: add or remove it using the menu or the panel of a state.",
     };
   }
   const rows = clipboard.values.length;
   const columns = clipboard.values[0]!.length;
   if (rows !== range.permissions.length || columns !== range.stateKeys.length) {
     return {
-      error: `La plage copiée fait ${rows} × ${columns} cases (lignes × colonnes) : sélectionnez une plage de même taille.`,
+      error: `The copied range is ${rows} × ${columns} cells (rows × columns): select a range of the same size.`,
     };
   }
   return set((row, column) => clipboard.values[row]![column]!);
@@ -225,7 +225,7 @@ export interface PasteAction {
   operation: PasteOperation;
 }
 
-/** Ce que le presse-papiers permet de coller sur des états entiers. */
+/** What the clipboard allows pasting onto whole states. */
 export function pasteActions(
   view: WorkflowView,
   clipboard: PermissionClipboard | null,
@@ -235,19 +235,19 @@ export function pasteActions(
   if (!clipboard || states.length === 0) {
     return [];
   }
-  const where = states.length > 1 ? ` sur ${states.length} états` : "";
+  const where = states.length > 1 ? ` onto ${states.length} states` : "";
   switch (clipboard.kind) {
     case "state":
       return [
         {
-          label: `Coller les permissions de « ${clipboard.sourceId} »${where}`,
+          label: `Paste the permissions of “${clipboard.sourceId}”${where}`,
           operation: { type: "setPermissionMaps", cells: states.flatMap((state) => replaced(view, state, clipboard)) },
         },
       ];
     case "permission":
       return [
         {
-          label: `Coller « ${clipboard.permission} » de « ${clipboard.sourceId} »${where}`,
+          label: `Paste “${clipboard.permission}” from “${clipboard.sourceId}”${where}`,
           operation: {
             type: "setPermissionMaps",
             cells: states.map(({ key }) => ({
@@ -260,14 +260,14 @@ export function pasteActions(
       ];
     case "role": {
       const cells = cellsOf({ permissions: clipboard.permissions, stateKeys: states.map(({ key }) => key) });
-      const like = `comme dans « ${clipboard.sourceId} »${where}`;
+      const like = `as in “${clipboard.sourceId}”${where}`;
       return [
         {
-          label: `Ajouter le rôle « ${clipboard.role} » ${like}`,
+          label: `Add role “${clipboard.role}” ${like}`,
           operation: { type: "changePermissionMaps", cells, addRoles: [clipboard.role] },
         },
         {
-          label: `Retirer le rôle « ${clipboard.role} » ${like}`,
+          label: `Remove role “${clipboard.role}” ${like}`,
           operation: { type: "changePermissionMaps", cells, removeRoles: [clipboard.role] },
         },
       ];
@@ -277,7 +277,7 @@ export function pasteActions(
   }
 }
 
-/** Les cases à écrire pour que l'état ait les maps de l'état copié. */
+/** The cells to write so that the state has the maps of the copied state. */
 function replaced(
   view: WorkflowView,
   state: StateView,
@@ -287,7 +287,7 @@ function replaced(
   const managed = new Set(view.permissions);
   const handled = new Set(declared);
   const dropped = unique(state.permissionMaps.map(({ name }) => name)).filter(
-    // Entre deux workflows, les permissions que la source ne gère pas sont gardées.
+    // Between two workflows, the permissions the source does not manage are kept.
     (name) => !copied.has(name) && !(managed.has(name) && !handled.has(name)),
   );
   return [

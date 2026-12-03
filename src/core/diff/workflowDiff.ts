@@ -9,14 +9,14 @@ import { deletedAmong } from "./deleted";
 import { findRenames, type Renames } from "./renames";
 import { type CellDiff, cellKey, type EntityDiff, type NodeRef, type PresentKind, type WorkflowDiff } from "./types";
 
-/** Une version d'un `definition.xml`. La vue est celle de `buildView`. */
+/** A version of a `definition.xml`. The view is the one from `buildView`. */
 export interface DiffSide {
   document: XmlDocument;
   workflow: Workflow;
   view: WorkflowView;
 }
 
-/** Une entité, vue et modèle. */
+/** An entity, view and model. */
 export interface Entry<V, M> {
   view: V;
   model: M;
@@ -38,10 +38,10 @@ const isEmpty = ({ fields, lists, raw, guardRaw, renamedFrom }: EntityDiff): boo
 
 type Scalar = string | boolean;
 
-/** Les booléens s'écrivent comme dans le XML. */
+/** Booleans are written as in the XML. */
 const written = (value: Scalar): string => (typeof value === "string" ? value : value ? "True" : "False");
 
-/** `renamed` : la valeur qu'un renommage a donnée à l'ancienne n'est pas un changement. */
+/** `renamed`: the value a rename gave to the old one is not a change. */
 function compare(
   diff: EntityDiff,
   before: Record<string, Scalar>,
@@ -68,7 +68,7 @@ function compareSets(diff: EntityDiff, name: string, before: readonly string[], 
   }
 }
 
-/** Sans `<guard>`, comme avec un `<guard>` vide. */
+/** Without a `<guard>`, same as with an empty `<guard>`. */
 function compareGuards(
   diff: EntityDiff,
   base: DiffSide,
@@ -91,7 +91,7 @@ function compareGuards(
   );
 }
 
-/** Une map sans tenir compte de l'ordre ni des doublons de ses rôles. */
+/** A map, ignoring the order and duplicates of its roles. */
 const canonicalMap = (document: XmlDocument, map: PermissionMap): string =>
   JSON.stringify([
     map.name,
@@ -100,7 +100,7 @@ const canonicalMap = (document: XmlDocument, map: PermissionMap): string =>
     map.raw.map((element) => canonical(document, element)).sort(),
   ]);
 
-/** La première map de chaque permission, la seule affichée, puis les autres. */
+/** The first map of each permission, the only one displayed, then the others. */
 function splitMaps(maps: readonly PermissionMap[]) {
   const first = new Map<string, PermissionMap>();
   const others: PermissionMap[] = [];
@@ -118,7 +118,7 @@ export type StateEntry = Entry<StateView, State>;
 export type TransitionEntry = Entry<TransitionView, Transition>;
 type VariableEntry = Entry<VariableView, Variable>;
 
-/** Les propriétés d'un état et ses permissions. Ses sorties sont des flèches. */
+/** The properties of a state and its permissions. Its exits are arrows. */
 export function diffState(
   base: DiffSide,
   before: StateEntry,
@@ -156,7 +156,7 @@ export function diffState(
   return { diff, cells };
 }
 
-/** Les maps en double, que l'éditeur ne montre pas, ne marquent que leur état. */
+/** Duplicate maps, which the editor does not show, only mark their state. */
 const hiddenMaps = (document: XmlDocument, state: State): string =>
   JSON.stringify(
     splitMaps(state.permissionMaps)
@@ -224,7 +224,7 @@ const emptyDiff = (): WorkflowDiff => ({
   deleted: { states: [], transitions: [], variables: [], edges: [], rows: [] },
 });
 
-/** Un fichier absent du dernier commit : tout est ajouté. */
+/** A file absent from the last commit: everything is added. */
 function allAdded({ view }: DiffSide): WorkflowDiff {
   const every = <T>(keys: readonly string[], value: () => T) =>
     Object.fromEntries(keys.map((key) => [key, value()]));
@@ -240,9 +240,9 @@ function allAdded({ view }: DiffSide): WorkflowDiff {
 }
 
 /**
- * Ce qui a changé depuis `base` (`null` : le fichier n'y était pas), ou `null` si
- * rien n'a changé. Les éléments sont appariés par leur identifiant : ni leur ordre
- * ni la mise en forme ne comptent.
+ * What changed since `base` (`null`: the file was not there), or `null` if
+ * nothing changed. Elements are matched by their id: neither their order nor
+ * the formatting counts.
  */
 export function diffWorkflow(base: DiffSide | null, current: DiffSide): WorkflowDiff | null {
   if (!base) {
@@ -269,7 +269,7 @@ export function diffWorkflow(base: DiffSide | null, current: DiffSide): Workflow
   return changed ? result : null;
 }
 
-/** Les entités de `base`, sous leur clé courante. */
+/** The entities of `base`, under their current key. */
 const underNewKeys = <T>(map: Map<string, T>, renames: ReadonlyMap<string, string>) =>
   new Map([...map].map(([key, value]) => [renames.get(key) ?? key, value]));
 
@@ -340,8 +340,8 @@ function diffVariables(result: WorkflowDiff, base: DiffSide, current: DiffSide):
 }
 
 /**
- * Les flèches de `base` sous leur clé courante, calculée comme `listExits`. Une
- * sortie restée sur l'ancien identifiant le garde.
+ * The arrows of `base` under their current key, computed like `listExits`. An
+ * exit left on the old id keeps it.
  */
 function baseEdgeKeys(base: WorkflowView, current: WorkflowView, renames: Renames): string[] {
   const exits = new Set(current.edges.map(({ source, transitionId }) => JSON.stringify([source, transitionId])));
@@ -355,7 +355,7 @@ function baseEdgeKeys(base: WorkflowView, current: WorkflowView, renames: Rename
   );
 }
 
-/** Une flèche est modifiée si sa cible ou sa transition l'est. */
+/** An arrow is modified if its target or its transition is. */
 function diffEdges(result: WorkflowDiff, base: DiffSide, current: DiffSide, renames: Renames): void {
   const keys = baseEdgeKeys(base.view, current.view, renames);
   const before = new Map(base.view.edges.map((edge, index) => [keys[index]!, edge]));
@@ -365,7 +365,7 @@ function diffEdges(result: WorkflowDiff, base: DiffSide, current: DiffSide, rena
       result.edges[edge.key] = "added";
       continue;
     }
-    // Les clés de fantômes ne changent qu'avec le nom manquant.
+    // Ghost keys only change when the missing name does.
     const target = renames.states.get(old.target) ?? old.target;
     if (
       target !== edge.target ||
@@ -427,7 +427,7 @@ function diffProperties(result: WorkflowDiff, base: DiffSide, current: DiffSide,
     document: current.document,
     elements: current.workflow.raw,
   });
-  // Le panneau du workflow porte aussi ses permissions gérées et ses variables.
+  // The workflow panel also holds its managed permissions and its variables.
   if (
     !isEmpty(diff) ||
     result.permissions.added.length > 0 ||

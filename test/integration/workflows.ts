@@ -23,24 +23,24 @@ import type { EditorHost, RenderedEvent } from "../../src/extension/webviewHtml"
 import { WorkflowsEditorProvider } from "../../src/extension/workflowsEditor";
 import { scripted } from "./operations";
 
-/** Compilé dans dist/test/. */
+/** Compiled into dist/test/. */
 const FIXTURES = resolve(__dirname, "..", "..", "test/fixtures/real");
 const BOM = "\uFEFF";
-const OTHER = "$(edit) Autre identifiant…";
-const NONE = "$(circle-slash) Sans workflow";
-const SKELETON = "$(file) Squelette vide";
+const OTHER = "$(edit) Other id…";
+const NONE = "$(circle-slash) No workflow";
+const SKELETON = "$(file) Empty skeleton";
 
 const assign = (key: string, from: string | null, to: string | null) =>
   ({ type: "assignType", key, from, to }) as const;
 
-/** Le texte que donne le cœur pour une suite d'opérations, sans mémoire des formes. */
+/** The text the core gives for a sequence of operations, without memory of shapes. */
 const planned = (text: string, ...operations: WorkflowsOperation[]) =>
   operations.reduce((current, operation) => {
     const parsed = parseXml(current);
     return applyEdits(current, planWorkflowsOperation(parsed, buildWorkflowTool(parsed), operation).edits);
   }, text);
 
-/** Les lignes retirées et ajoutées entre deux textes, comme les montrerait `git diff`. */
+/** The lines removed and added between two texts, as `git diff` would show them. */
 function lineDiff(before: string, after: string): { removed: string[]; added: string[] } {
   const a = before.split("\n");
   const b = after.split("\n");
@@ -69,7 +69,7 @@ async function write(file: string, content: string): Promise<vscode.Uri> {
   return vscode.Uri.file(file);
 }
 
-/** Un profil : le vrai `workflows.xml`, avec la définition de `ticket_workflow` à côté. */
+/** A profile: the real `workflows.xml`, with the definition of `ticket_workflow` next to it. */
 async function profile(directory: string, name: string, transform = (text: string) => text) {
   const root = join(directory, "workflows-xml", name);
   const original = transform(await readFile(join(FIXTURES, "workflows.xml"), "utf8"));
@@ -101,7 +101,7 @@ export async function checkWorkflows(api: ExtensionApi, directory: string): Prom
   await checkShow(directory);
 }
 
-/** Un contexte à réponses préparées ; la mémoire des formes dure comme celle d'un éditeur. */
+/** A context with prepared answers; the memory of shapes lasts like that of an editor. */
 function contextFor(uri: vscode.Uri) {
   const shapes = new Map<string, string>();
   return (...answers: (string | boolean | undefined)[]) => {
@@ -125,9 +125,9 @@ async function checkEditAndUndo(api: ExtensionApi, directory: string): Promise<v
   });
   try {
     await vscode.commands.executeCommand("vscode.openWith", uri, WORKFLOWS_VIEW_TYPE);
-    await waitFor(() => renders.length > 0, "la vue");
+    await waitFor(() => renders.length > 0, "the view");
     assert.deepEqual([renders[0]!.nodes, renders[0]!.edges], [32, 32]);
-    console.log("ok - la vue de workflows.xml reçoit les 32 types et leur workflow");
+    console.log("ok - the workflows.xml view receives the 32 types and their workflow");
 
     const script = contextFor(uri)();
     await runWorkflowsOperation(document, assign("Ticket", "ticket_workflow", null), script.context);
@@ -135,22 +135,22 @@ async function checkEditAndUndo(api: ExtensionApi, directory: string): Promise<v
     const expected = planned(original, assign("Ticket", "ticket_workflow", null));
     assert.equal(document.getText(), expected);
     assert.ok(document.isDirty);
-    assert.equal(await readFile(file, "utf8"), original, "le fichier ne doit pas être sauvegardé");
-    await waitFor(() => renders.at(-1)!.edges === 31, "la nouvelle vue");
+    assert.equal(await readFile(file, "utf8"), original, "the file must not be saved");
+    await waitFor(() => renders.at(-1)!.edges === 31, "the new view");
 
     await vscode.commands.executeCommand("undo");
-    assert.equal(document.getText(), original, "une seule annulation doit tout restaurer");
+    assert.equal(document.getText(), original, "a single undo must restore everything");
     await vscode.commands.executeCommand("redo");
     assert.equal(document.getText(), expected);
     await vscode.commands.executeCommand("undo");
-    console.log("ok - workflows.xml : un déplacement, une annulation, aucune sauvegarde");
+    console.log("ok - workflows.xml: one move, one undo, no save");
   } finally {
     subscription.dispose();
     await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
   }
 }
 
-/** Ce que verrait `git diff` : les octets du fichier sauvegardé. */
+/** What `git diff` would see: the bytes of the saved file. */
 async function checkSavedDiff(directory: string): Promise<void> {
   const variants: [string, (text: string) => string][] = [
     ["lf", (text) => text],
@@ -171,7 +171,7 @@ async function checkSavedDiff(directory: string): Promise<void> {
       added: added.map((line) => line.trim()),
     });
 
-    // `RoadDecree` s'écrit `/>` quand la plupart des autres ont ` />`.
+    // `RoadDecree` is written `/>` whereas most others have ` />`.
     assert.deepEqual(trimmed(await apply(assign("RoadDecree", "roaddecree_workflow", "cu2_workflow"))), {
       removed: ['<bound-workflow workflow_id="roaddecree_workflow"/>'],
       added: ['<bound-workflow workflow_id="cu2_workflow"/>'],
@@ -182,11 +182,11 @@ async function checkSavedDiff(directory: string): Promise<void> {
     });
     await apply(assign("RoadDecree", null, "ticket_workflow"));
     await apply(assign("RoadDecree", "ticket_workflow", "roaddecree_workflow"));
-    assert.equal(await bytes(file), original, `${name} : un aller-retour ne doit laisser aucun diff`);
+    assert.equal(await bytes(file), original, `${name}: a round trip must leave no diff`);
     await vscode.window.showTextDocument(document);
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
   }
-  console.log("ok - fichier sauvegardé : une ligne par déplacement, aucun diff après un aller-retour (LF, CRLF + BOM)");
+  console.log("ok - saved file: one line per move, no diff after a round trip (LF, CRLF + BOM)");
 }
 
 async function checkRequests(directory: string): Promise<void> {
@@ -213,7 +213,7 @@ async function checkRequests(directory: string): Promise<void> {
   }
 
   const first = await run(move, "cu2_workflow");
-  // Les workflows cités et ceux du profil sont proposés, pas celui d'aujourd'hui.
+  // The referenced workflows and those of the profile are offered, not today's one.
   assert.match(first.asked[0]!, /activation_workflow/);
   assert.doesNotMatch(first.asked[0]!, /[[ ]ticket_workflow[,\]]/);
   assert.equal(document.getText(), planned(original, assign("Ticket", "ticket_workflow", "cu2_workflow")));
@@ -222,11 +222,11 @@ async function checkRequests(directory: string): Promise<void> {
   await run({ type: "moveType", key: "Ticket", from: null }, "ticket_workflow");
   assert.equal(document.getText(), original);
 
-  // La même demande une seconde fois : le XML a changé, rien ne bouge.
+  // The same request a second time: the XML changed, nothing moves.
   await run(assign("Ticket", "ticket_workflow", "cu2_workflow"));
   const moved = document.getText();
   const stale = await run(assign("Ticket", "ticket_workflow", null));
-  assert.match(stale.errors[0]!, /n'existe plus/);
+  assert.match(stale.errors[0]!, /no longer exists/);
   assert.equal(document.getText(), moved);
   await run(assign("Ticket", "cu2_workflow", "ticket_workflow"));
 
@@ -244,7 +244,7 @@ async function checkRequests(directory: string): Promise<void> {
   const unsetDefault = { type: "setDefault", from: "ticket_workflow", to: null } as const;
   await step(unsetDefault, unsetDefault);
   const removal = await step({ type: "removeType", key: "News Item" }, { type: "removeType", key: "News Item" }, true);
-  assert.match(removal.asked[0]!, /Supprimer le type « News Item »[\s\S]*Aucun workflow lié\./);
+  assert.match(removal.asked[0]!, /Delete type “News Item”[\s\S]*No bound workflow\./);
   await step(
     { type: "addType", workflowId: "cu2_workflow" },
     { type: "addType", typeId: "N", workflowId: "cu2_workflow" },
@@ -252,9 +252,9 @@ async function checkRequests(directory: string): Promise<void> {
   );
   await step({ type: "removeType", key: "N" }, { type: "removeType", key: "N" }, true);
   assert.equal(expected, original);
-  console.log("ok - déplacer, ajouter, supprimer : chaque demande ne change que les lignes visées");
+  console.log("ok - move, add, delete: each request only changes the targeted lines");
 
-  // Le XML change pendant la confirmation.
+  // The XML changes during the confirmation.
   const script = context();
   script.context.prompts.confirm = async () => {
     const edit = new vscode.WorkspaceEdit();
@@ -268,7 +268,7 @@ async function checkRequests(directory: string): Promise<void> {
     return true;
   };
   await runWorkflowsOperation(document, { type: "removeType", key: "Ticket" }, script.context);
-  assert.match(script.errors[0]!, /a changé pendant la confirmation/);
+  assert.match(script.errors[0]!, /changed during the confirmation/);
   assert.ok(document.getText().includes('type_id="Ticket"'));
 
   const invalid = new vscode.WorkspaceEdit();
@@ -277,10 +277,10 @@ async function checkRequests(directory: string): Promise<void> {
   const broken = document.getText();
   for (const request of [{ type: "addType" }, { type: "createWorkflow" }] as const) {
     const failing = await run(request);
-    assert.match(failing.errors[0]!, /^XML invalide ligne \d+ : corrigez-le avant de modifier les workflows\./);
+    assert.match(failing.errors[0]!, /^Invalid XML at line \d+: fix it before editing the workflows\./);
   }
   assert.equal(document.getText(), broken);
-  console.log("ok - workflows.xml : refus si le XML a changé ou n'est pas valide");
+  console.log("ok - workflows.xml: refused if the XML changed or is not valid");
 
   await vscode.window.showTextDocument(document);
   await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
@@ -304,12 +304,12 @@ async function checkCreation(directory: string): Promise<void> {
   assert.deepEqual(await readdir(workflows), ["ticket_workflow"]);
   assert.equal(document.getText(), original);
 
-  // La saisie refuse un identifiant déclaré, un dossier occupé et un chemin.
+  // The input refuses a declared id, a busy folder and a path.
   const refusals = context();
   refusals.context.prompts.input = async (_title, _value, validate) => {
-    assert.match(validate("cu2_workflow")!, /déjà déclaré/);
-    assert.match(validate("..")!, /Identifiant/);
-    assert.match(validate("a/b")!, /Identifiant/);
+    assert.match(validate("cu2_workflow")!, /already declared/);
+    assert.match(validate("..")!, /Id: /);
+    assert.match(validate("a/b")!, /Id: /);
     assert.equal(validate("nouveau_workflow"), undefined);
     return undefined;
   };
@@ -317,18 +317,18 @@ async function checkCreation(directory: string): Promise<void> {
 
   const skeleton = await create("nouveau_workflow", SKELETON);
   assert.deepEqual([skeleton.errors, skeleton.outcome], [[], { created: "nouveau_workflow" }]);
-  assert.match(skeleton.asked[1]!, /Squelette vide, \$\(copy\) Copie de ticket_workflow/);
+  assert.match(skeleton.asked[1]!, /Empty skeleton, \$\(copy\) Copy of ticket_workflow/);
   assert.equal(await bytes(definition("nouveau_workflow")), skeletonDefinition("nouveau_workflow", "\n"));
   const declared = planned(original, { type: "declareWorkflow", workflowId: "nouveau_workflow" });
   assert.equal(document.getText(), declared);
   assert.ok(document.isDirty);
-  assert.equal(await bytes(file), original, "workflows.xml ne doit pas être sauvegardé");
+  assert.equal(await bytes(file), original, "workflows.xml must not be saved");
   assert.ok(await document.save());
   assert.deepEqual(lineDiff(original, await bytes(file)), {
     removed: [],
     added: [' <object name="nouveau_workflow" meta_type="Workflow"/>'],
   });
-  console.log("ok - créer un workflow : le fichier est écrit, et une seule ligne s'ajoute à workflows.xml");
+  console.log("ok - creating a workflow: the file is written, and a single line is added to workflows.xml");
 
   await openWorkflow(
     await findDefinitions(uri, async () => []),
@@ -339,56 +339,56 @@ async function checkCreation(directory: string): Promise<void> {
   assert.ok(input instanceof vscode.TabInputCustom && input.viewType === DEFINITION_VIEW_TYPE);
   await vscode.commands.executeCommand("workbench.action.closeAllEditors");
 
-  // Une copie, d'un dossier qui contient aussi des scripts.
+  // A copy, from a folder that also contains scripts.
   await mkdir(join(workflows, "ticket_workflow", "scripts"));
   const source = await bytes(local.fsPath);
-  const copied = await create("copie_workflow", "$(copy) Copie de ticket_workflow");
+  const copied = await create("copie_workflow", "$(copy) Copy of ticket_workflow");
   assert.deepEqual(copied.errors, []);
   assert.equal(await bytes(definition("copie_workflow")), copyDefinition(source, "copie_workflow"));
-  assert.match(copied.notices[0]!, /Seul definition\.xml a été copié.*scripts/);
+  assert.match(copied.notices[0]!, /Only definition\.xml was copied.*scripts/);
   assert.deepEqual(await readdir(join(workflows, "copie_workflow")), ["definition.xml"]);
-  assert.equal(await bytes(local.fsPath), source, "la source ne doit pas changer");
+  assert.equal(await bytes(local.fsPath), source, "the source must not change");
 
-  // Une source ouverte et modifiée est copiée telle que l'éditeur la montre.
+  // A source that is open and modified is copied as the editor shows it.
   const opened = await vscode.workspace.openTextDocument(local);
   const change = new vscode.WorkspaceEdit();
-  change.insert(local, new vscode.Position(1, 0), "<!-- pas encore sauvegardé -->\n");
+  change.insert(local, new vscode.Position(1, 0), "<!-- not saved yet -->\n");
   assert.ok(await vscode.workspace.applyEdit(change));
-  await create("brouillon_workflow", "$(copy) Copie de ticket_workflow");
+  await create("brouillon_workflow", "$(copy) Copy of ticket_workflow");
   assert.equal(await bytes(definition("brouillon_workflow")), copyDefinition(opened.getText(), "brouillon_workflow"));
   await vscode.window.showTextDocument(opened);
   await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
-  console.log("ok - copier un workflow : seule la racine change, et les fichiers non copiés sont signalés");
+  console.log("ok - copying a workflow: only the root changes, and files not copied are reported");
 
-  // Rien n'est écrasé, même si le fichier apparaît pendant les saisies.
+  // Nothing is overwritten, even if the file appears during the inputs.
   const before = document.getText();
   const race = context("course_workflow");
   race.context.prompts.pick = async (_title, choices) => {
-    await write(definition("course_workflow"), "à garder");
+    await write(definition("course_workflow"), "to keep");
     return choices[0]!.value;
   };
   await runWorkflowsOperation(document, { type: "createWorkflow" }, race.context);
-  assert.match(race.errors[0]!, /existe déjà : rien n'est écrasé/);
-  assert.equal(await bytes(definition("course_workflow")), "à garder");
+  assert.match(race.errors[0]!, /already exists: nothing is overwritten/);
+  assert.equal(await bytes(definition("course_workflow")), "to keep");
   assert.equal(document.getText(), before);
 
-  // La déclaration échoue : ce qui vient d'être créé disparaît.
+  // The declaration fails: what has just been created disappears.
   const failing = context("echec_workflow", SKELETON);
   failing.context.apply = async () => {
-    throw new Error("écriture refusée");
+    throw new Error("write refused");
   };
   assert.deepEqual(await runWorkflowsOperation(document, { type: "createWorkflow" }, failing.context), {});
-  assert.match(failing.errors[0]!, /écriture refusée/);
+  assert.match(failing.errors[0]!, /write refused/);
   assert.equal(await present(join(workflows, "echec_workflow")), false);
   assert.ok(await present(definition("ticket_workflow")));
 
-  // Une source illisible : aucun fichier.
+  // An unreadable source: no file.
   await write(definition("casse_workflow"), "<dc-workflow>");
-  const broken = await create("depuis_casse", "$(copy) Copie de casse_workflow");
-  assert.match(broken.errors[0]!, /casse_workflow\/definition\.xml n'est pas un workflow lisible \(ligne 1\)/);
+  const broken = await create("depuis_casse", "$(copy) Copy of casse_workflow");
+  assert.match(broken.errors[0]!, /casse_workflow\/definition\.xml is not a readable workflow \(line 1\)/);
   assert.equal(await present(join(workflows, "depuis_casse")), false);
   assert.equal(document.getText(), before);
-  console.log("ok - création refusée ou en échec : rien n'est écrasé et rien ne reste");
+  console.log("ok - refused or failed creation: nothing is overwritten and nothing remains");
 
   await vscode.window.showTextDocument(document);
   await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
@@ -399,7 +399,7 @@ async function checkLocator(directory: string): Promise<void> {
   const copy = await elsewhere("autre", "ticket_workflow");
   const first = await elsewhere("autre", "address_workflow");
   const second = await elsewhere("testing", "address_workflow");
-  // Sans dossier ouvert, la recherche de VS Code ne trouverait rien : elle est simulée.
+  // Without an open folder, the VS Code search would find nothing: it is simulated.
   const definitions = await findDefinitions(uri, async () => [second, local, copy, first]);
   assert.deepEqual(
     ["ticket_workflow", "address_workflow", "activation_workflow", "..", "../default/workflows/ticket_workflow"].map(
@@ -416,7 +416,7 @@ async function checkLocator(directory: string): Promise<void> {
     assert.equal(input.viewType, DEFINITION_VIEW_TYPE);
     return input.uri.toString();
   };
-  // Le fichier du même profil prime, sans rien demander.
+  // The file of the same profile wins, without asking anything.
   await openWorkflow(definitions, "ticket_workflow", scripted().context.prompts);
   assert.equal(activeFile(), local.toString());
   await vscode.commands.executeCommand("workbench.action.closeAllEditors");
@@ -429,12 +429,12 @@ async function checkLocator(directory: string): Promise<void> {
 
   const missing = scripted();
   await openWorkflow(definitions, "activation_workflow", missing.context.prompts);
-  assert.match(missing.notices[0]!, /Aucun definition\.xml trouvé pour « activation_workflow »/);
+  assert.match(missing.notices[0]!, /No definition\.xml found for “activation_workflow”/);
   assert.equal(vscode.window.tabGroups.activeTabGroup.activeTab, undefined);
-  console.log("ok - un workflow s'ouvre depuis son profil, sinon depuis le dossier ouvert");
+  console.log("ok - a workflow opens from its profile, otherwise from the open folder");
 }
 
-/** Les messages envoyés à la webview, et la surveillance des définitions. */
+/** The messages sent to the webview, and the watching of definitions. */
 async function checkSession(directory: string): Promise<void> {
   const { uri, local, document } = await profile(directory, "session");
   const sent: ExtensionToWebview[] = [];
@@ -466,7 +466,7 @@ async function checkSession(directory: string): Promise<void> {
   };
   try {
     received.fire({ type: "ready" });
-    await waitFor(() => statuses() !== undefined, "la disponibilité des définitions");
+    await waitFor(() => statuses() !== undefined, "the availability of definitions");
     assert.deepEqual(
       sent.map((message) => message.type),
       ["init", "workflowsModel", "definitions"],
@@ -476,42 +476,42 @@ async function checkSession(directory: string): Promise<void> {
 
     const added = join(dirname(uri.fsPath), "workflows", "address_workflow", "definition.xml");
     await write(added, await readFile(local.fsPath, "utf8"));
-    await waitFor(() => statuses()!.address_workflow === "profile", "la définition créée");
+    await waitFor(() => statuses()!.address_workflow === "profile", "the created definition");
     await rm(added);
-    await waitFor(() => statuses()!.address_workflow === "missing", "la définition supprimée");
-    console.log("ok - la disponibilité des définitions suit les fichiers du profil");
+    await waitFor(() => statuses()!.address_workflow === "missing", "the deleted definition");
+    console.log("ok - the availability of definitions follows the files of the profile");
 
-    // Une création demandée par la webview : seules les saisies sont simulées.
+    // A creation requested by the webview: only the inputs are simulated.
     const { input, pick } = vscodePrompts;
     vscodePrompts.input = async () => "depuis_la_vue";
     vscodePrompts.pick = async (_title, choices) => choices[0]!.value;
     const start = sent.length;
     try {
       received.fire({ type: "workflowsOp", request: { type: "createWorkflow" } });
-      await waitFor(() => sent.slice(start).some(({ type }) => type === "showWorkflow"), "le bloc à montrer");
-      await waitFor(() => statuses()!.depuis_la_vue === "profile", "la définition du nouveau workflow");
+      await waitFor(() => sent.slice(start).some(({ type }) => type === "showWorkflow"), "the block to show");
+      await waitFor(() => statuses()!.depuis_la_vue === "profile", "the definition of the new workflow");
     } finally {
       Object.assign(vscodePrompts, { input, pick });
     }
     const after = sent.slice(start).filter(({ type }) => type !== "definitions");
-    // La vue qui contient le nouveau bloc précède la demande de le montrer.
+    // The view containing the new block precedes the request to show it.
     const shown = after.findIndex(({ type }) => type === "showWorkflow");
     const model = after.slice(0, shown).filter((message) => message.type === "workflowsModel").at(-1);
     assert.ok(model?.view.declared.includes("depuis_la_vue"));
     assert.deepEqual(after[shown], { type: "showWorkflow", workflowId: "depuis_la_vue" });
-    console.log("ok - après une création, la webview reçoit la vue puis le bloc à montrer");
+    console.log("ok - after a creation, the webview receives the view then the block to show");
 
     const edit = new vscode.WorkspaceEdit();
     edit.insert(document.uri, new vscode.Position(1, 0), "<cassé>");
     assert.ok(await vscode.workspace.applyEdit(edit));
-    await waitFor(() => sent.at(-1)?.type === "parseError", "l'erreur de lecture");
+    await waitFor(() => sent.at(-1)?.type === "parseError", "the read error");
     const from = sent.length;
-    // Une webview recréée sur un XML invalide reçoit le dernier tableau valide.
+    // A webview recreated on invalid XML receives the last valid table.
     received.fire({ type: "ready" });
-    await waitFor(() => sent.slice(from).some((message) => message.type === "definitions"), "les définitions");
+    await waitFor(() => sent.slice(from).some((message) => message.type === "definitions"), "the definitions");
     const types = sent.slice(from).map((message) => message.type);
     assert.deepEqual(types.filter((kind) => kind !== "definitions"), ["init", "workflowsModel", "parseError"]);
-    console.log("ok - la webview recréée sur un XML invalide garde la dernière vue");
+    console.log("ok - the webview recreated on invalid XML keeps the last view");
   } finally {
     disposed.fire();
     await vscode.window.showTextDocument(document);
@@ -519,11 +519,11 @@ async function checkSession(directory: string): Promise<void> {
   }
 }
 
-/** Depuis une définition : le `workflows.xml` à ouvrir. */
+/** From a definition: the `workflows.xml` to open. */
 async function checkWorkflowsLocator(directory: string): Promise<void> {
   const { root, uri, local, elsewhere } = await profile(directory, "retour");
   const orphan = await elsewhere("surcharge", "ticket_workflow");
-  const never = async (): Promise<vscode.Uri[]> => assert.fail("la recherche est inutile");
+  const never = async (): Promise<vscode.Uri[]> => assert.fail("the search is useless");
   const same = await findWorkflowsXml(local, scripted().context.prompts, never);
   assert.equal(same?.toString(), uri.toString());
 
@@ -538,11 +538,11 @@ async function checkWorkflowsLocator(directory: string): Promise<void> {
 
   const missing = scripted();
   assert.equal(await findWorkflowsXml(orphan, missing.context.prompts, async () => []), undefined);
-  assert.match(missing.notices[0]!, /Aucun workflows\.xml trouvé/);
-  console.log("ok - une définition retrouve workflows.xml dans son profil, sinon dans le dossier ouvert");
+  assert.match(missing.notices[0]!, /No workflows\.xml found/);
+  console.log("ok - a definition finds workflows.xml in its profile, otherwise in the open folder");
 }
 
-/** Le bloc à montrer, que l'éditeur soit fermé, prêt ou masqué. */
+/** The block to show, whether the editor is closed, ready or hidden. */
 async function checkShow(directory: string): Promise<void> {
   const { uri, document } = await profile(directory, "montrer");
   const sent: ExtensionToWebview[] = [];
@@ -568,19 +568,19 @@ async function checkShow(directory: string): Promise<void> {
   const ready = async () => {
     const from = sent.length;
     received.fire({ type: "ready" });
-    await waitFor(() => sent.slice(from).some(({ type }) => type === "definitions"), "la webview prête");
+    await waitFor(() => sent.slice(from).some(({ type }) => type === "definitions"), "the ready webview");
     return sent.slice(from).map(({ type }) => type);
   };
   const { info } = vscodePrompts;
   const notices: string[] = [];
   vscodePrompts.info = (message) => void notices.push(message);
   try {
-    // Éditeur pas encore ouvert : la demande attend la première vue.
+    // Editor not open yet: the request waits for the first view.
     await provider.show(uri, "ticket_workflow");
     provider.resolveCustomTextEditor(document, panel as unknown as vscode.WebviewPanel);
     assert.equal(shown().length, 0);
     const first = await ready();
-    await waitFor(() => shown().length === 1, "le bloc demandé avant l'ouverture");
+    await waitFor(() => shown().length === 1, "the block requested before opening");
     assert.ok(first.indexOf("workflowsModel") < first.indexOf("showWorkflow"));
     assert.deepEqual(shown()[0], { type: "showWorkflow", workflowId: "ticket_workflow" });
 
@@ -588,7 +588,7 @@ async function checkShow(directory: string): Promise<void> {
     assert.deepEqual(shown().at(-1), { type: "showWorkflow", workflowId: "address_workflow" });
     assert.equal(shown().length, 2);
 
-    // Masquée, la webview ne recevrait rien : la demande attend qu'elle soit recréée.
+    // Hidden, the webview would receive nothing: the request waits for it to be recreated.
     panel.visible = false;
     viewState.fire();
     await provider.show(uri, "ticket_workflow");
@@ -596,19 +596,19 @@ async function checkShow(directory: string): Promise<void> {
     panel.visible = true;
     viewState.fire();
     await ready();
-    await waitFor(() => shown().length === 3, "le bloc demandé pendant le masquage");
+    await waitFor(() => shown().length === 3, "the block requested while hidden");
     await ready();
     assert.equal(shown().length, 3);
 
     assert.deepEqual(notices, []);
     await provider.show(uri, "workflow_absent");
     assert.equal(shown().length, 3);
-    assert.deepEqual(notices, ["« workflow_absent » n'est cité nulle part dans workflows.xml."]);
-    console.log("ok - le bloc du workflow est montré à un éditeur fermé, prêt ou masqué");
+    assert.deepEqual(notices, ["“workflow_absent” is not referenced anywhere in workflows.xml."]);
+    console.log("ok - the workflow block is shown to a closed, ready or hidden editor");
   } finally {
     vscodePrompts.info = info;
     disposed.fire();
-    // `show` a ouvert le fichier dans le vrai éditeur.
+    // `show` opened the file in the real editor.
     await vscode.commands.executeCommand("workbench.action.closeAllEditors");
   }
 }

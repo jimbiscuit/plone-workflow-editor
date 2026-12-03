@@ -3,8 +3,8 @@ import { postMessage } from "./vscodeApi";
 interface Props {
   line: number;
   message: string;
-  shown: "graphe" | "tableau" | "classement";
-  /** Une version plus ancienne reste affichée. */
+  shown: "graph" | "table" | "list";
+  /** An older version stays displayed. */
   stale: boolean;
 }
 
@@ -12,12 +12,12 @@ export function InvalidBanner({ line, message, shown, stale }: Props) {
   return (
     <div className="banner" role="alert">
       <span>
-        <strong>XML invalide ligne {line}</strong> : {message}
-        {stale && ` Le ${shown} montre la dernière version valide.`}
+        <strong>Invalid XML at line {line}</strong>: {message}
+        {stale && ` The ${shown} shows the last valid version.`}
       </span>
-      {/* Sur un XML invalide, l'extension montre la ligne en erreur. */}
+      {/* On invalid XML, the extension shows the line in error. */}
       <button type="button" onClick={() => postMessage({ type: "revealInXml", ref: { kind: "workflow" } })}>
-        Voir la ligne
+        Go to line
       </button>
     </div>
   );

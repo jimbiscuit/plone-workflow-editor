@@ -1,13 +1,13 @@
-// Différences entre la version du dernier commit et le texte courant. Sérialisable :
-// l'extension les calcule, la webview les affiche. Les éléments supprimés restent
-// ici, à part : les ajouter à la vue fausserait les chemins, les listes et la matrice.
+// Differences between the last committed version and the current text. Serializable:
+// the extension computes them, the webview displays them. Deleted elements stay
+// here, apart: adding them to the view would distort paths, lists and the matrix.
 
 import type { MapValue } from "../edit/permissions";
 import type { StateView, TransitionView, VariableView } from "../view/workflowView";
 import type { ChainView, TypeView } from "../view/workflowsView";
 
 export type ChangeKind = "added" | "modified" | "deleted";
-/** L'état d'un élément encore présent. */
+/** The status of an element that is still present. */
 export type PresentKind = Exclude<ChangeKind, "deleted">;
 
 export interface ListDiff {
@@ -15,48 +15,48 @@ export interface ListDiff {
   removed: string[];
 }
 
-/** Éléments non gérés (`raw`) : ils ne sont qu'ajoutés ou retirés. */
+/** Unmanaged elements (`raw`): they can only be added or removed. */
 export interface RawDiff {
-  /** Index dans le `raw` de la vue. */
+  /** Index in the `raw` of the view. */
   added: number[];
-  /** Extraits de la version du commit. */
+  /** Excerpts of the committed version. */
   removed: string[];
 }
 
-/** Un élément ajouté n'est marqué que dans son ensemble : le reste est alors vide. */
+/** An added element is only marked as a whole: the rest is then empty. */
 export interface EntityDiff {
   kind: PresentKind;
-  /** Champ modifié (`title`, `action.url`, `guard.expression`…) → valeur au commit. */
+  /** Modified field (`title`, `action.url`, `guard.expression`…) → committed value. */
   fields: Record<string, string>;
-  /** Listes comparées comme des ensembles : `guard.roles`… */
+  /** Lists compared as sets: `guard.roles`… */
   lists: Record<string, ListDiff>;
   raw: RawDiff;
   guardRaw: RawDiff;
-  /** Identifiant au commit, si l'élément a seulement été renommé. */
+  /** Committed id, if the element has only been renamed. */
   renamedFrom: string | null;
 }
 
-/** Une permission d'un état. */
+/** A permission of a state. */
 export interface CellDiff {
   stateKey: string;
   permission: string;
   kind: ChangeKind;
-  /** La map au commit, ou `null` sans map. */
+  /** The committed map, or `null` without a map. */
   before: MapValue | null;
 }
 
 export interface Deleted<T> {
   item: T;
-  /** Clé courante du plus proche élément précédent encore présent : là où l'afficher. */
+  /** Current key of the closest preceding element still present: where to display it. */
   after: string | null;
 }
 
 export interface DeletedEntity<T> extends Deleted<T> {
-  /** Clé au commit. */
+  /** Committed key. */
   key: string;
 }
 
-/** Un bout de flèche supprimée, désigné sans dépendre des clés de nœuds fantômes. */
+/** One end of a deleted arrow, designated without relying on ghost node keys. */
 export type NodeRef =
   | { kind: "state"; key: string; id: string }
   | { kind: "ghost"; missing: "state" | "transition"; name: string };
@@ -69,42 +69,42 @@ export interface DeletedEdge {
 }
 
 export interface WorkflowDiff {
-  /** Propriétés du workflow, permissions gérées, variables et éléments non gérés. */
+  /** Workflow properties, managed permissions, variables and unmanaged elements. */
   workflow: EntityDiff | null;
   permissions: {
-    /** Noms des permissions gérées ajoutées. */
+    /** Names of the added managed permissions. */
     added: string[];
     deleted: Deleted<string>[];
   };
-  /** Indexés par les clés de la vue courante. */
+  /** Indexed by the keys of the current view. */
   states: Record<string, EntityDiff>;
   transitions: Record<string, EntityDiff>;
   variables: Record<string, EntityDiff>;
   edges: Record<string, PresentKind>;
-  /** Indexées par `cellKey`. Rien pour un état ajouté. */
+  /** Indexed by `cellKey`. Nothing for an added state. */
   cells: Record<string, CellDiff>;
   deleted: {
     states: DeletedEntity<StateView>[];
-    /** `orphan` : au commit, aucune flèche ne la montrait. */
+    /** `orphan`: at the commit, no arrow showed it. */
     transitions: (DeletedEntity<TransitionView> & { orphan: boolean })[];
     variables: DeletedEntity<VariableView>[];
     edges: DeletedEdge[];
-    /** Lignes de la matrice qui n'existent plus. */
+    /** Matrix rows that no longer exist. */
     rows: Deleted<string>[];
   };
 }
 
 export interface ChainDiff {
   kind: PresentKind;
-  /** La chaîne au commit ; `null` pour un ajout. */
+  /** The committed chain; `null` for an addition. */
   before: ChainView | null;
 }
 
 export interface WorkflowsDiff {
-  /** Par nom d'`<object>` déclaré. */
+  /** By name of declared `<object>`. */
   declarations: Record<string, PresentKind>;
   deletedDeclarations: string[];
-  /** Par clé de type. */
+  /** By type key. */
   types: Record<string, ChainDiff>;
   deletedTypes: TypeView[];
   defaultChain: { kind: ChangeKind; before: ChainView | null } | null;

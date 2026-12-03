@@ -31,7 +31,7 @@ export function StatePanel({
     if (ghost) {
       return (
         <span className="broken-text">
-          {ghost.missing === "state" ? "état" : "transition"} « {ghost.name} » introuvable
+          {ghost.missing === "state" ? "state" : "transition"} “{ghost.name}” not found
         </span>
       );
     }
@@ -44,15 +44,15 @@ export function StatePanel({
 
   return (
     <>
-      <PanelHeader kind="État" name={state.id} xml={{ kind: "state", key: state.key }} change={diff}>
-        <ActionButton onClick={() => sendOperation({ type: "renameState", key: state.key })}>Renommer</ActionButton>
-        <ActionButton onClick={() => sendOperation(duplicateRequest(state.key))}>Dupliquer</ActionButton>
+      <PanelHeader kind="State" name={state.id} xml={{ kind: "state", key: state.key }} change={diff}>
+        <ActionButton onClick={() => sendOperation({ type: "renameState", key: state.key })}>Rename</ActionButton>
+        <ActionButton onClick={() => sendOperation(duplicateRequest(state.key))}>Duplicate</ActionButton>
         <ActionButton disabled={initial} onClick={() => sendOperation({ type: "setInitialState", key: state.key })}>
-          Définir comme initial
+          Set as initial
         </ActionButton>
-        <ActionButton onClick={() => sendOperation({ type: "deleteState", key: state.key })}>Supprimer</ActionButton>
+        <ActionButton onClick={() => sendOperation({ type: "deleteState", key: state.key })}>Delete</ActionButton>
       </PanelHeader>
-      <p className="empty">État initial : {yesNo(initial)}</p>
+      <p className="empty">Initial state: {yesNo(initial)}</p>
       <TextField
         label="title"
         value={state.title}
@@ -67,7 +67,7 @@ export function StatePanel({
         before={diff?.fields.description}
         onCommit={(description) => change({ description })}
       />
-      <Section title={`Transitions de sortie (${exits.length})`}>
+      <Section title={`Exit transitions (${exits.length})`}>
         <ul className="exits">
           {exits.map(({ key, transitionId, transitionKey, target }) => (
             <li key={key} className={changes?.edges[key] && `change-bar ${changes.edges[key]}`}>
@@ -88,8 +88,8 @@ export function StatePanel({
               <button
                 type="button"
                 className="icon"
-                title="Supprimer la flèche"
-                aria-label={`Supprimer la flèche ${transitionId}`}
+                title="Delete the arrow"
+                aria-label={`Delete arrow ${transitionId}`}
                 disabled={disabled}
                 onClick={() => sendOperation({ type: "deleteExit", edge: key })}
               >

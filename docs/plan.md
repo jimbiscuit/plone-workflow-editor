@@ -1,61 +1,61 @@
-# Plan : éditeur nodal de workflows Plone (extension VS Code)
+# Plan: Plone workflow node editor (VS Code extension)
 
-## Contexte
+## Context
 
-La spec `docs/Éditeur nodal de workflows Plone (extension VS Code).md` (issue du brainstorming du 27/11/2026) décrit une extension VS Code qui affiche un `definition.xml` DCWorkflow sous forme de graphe éditable. Chaque modification ne doit changer que les lignes concernées. Le dépôt ne contient que cette spec : le projet part de zéro.
+The spec `docs/Plone workflow node editor (VS Code extension).md` (from the brainstorming of 2026-11-27) describes a VS Code extension that displays a DCWorkflow `definition.xml` as an editable graph. Each change must only touch the relevant lines. The repository only contains this spec: the project starts from scratch.
 
-Décisions prises pour ce plan :
-- **Portée** : tout le projet, découpé en jalons livrables.
-- **Parseur** : tokenizer maison sans perte (pas de `@xml-tools/parser`).
-- **Fixtures** : les vrais fichiers (quatre `definition.xml`, dont `article127_workflow`, et un `workflows.xml`) sont dans `test/fixtures/real/`, copiés de `docs/exemple/`. Une petite fixture écrite à la main couvre ce qu'ils ne contiennent pas.
+Decisions made for this plan:
+- **Scope**: the whole project, split into deliverable milestones.
+- **Parser**: homemade lossless tokenizer (no `@xml-tools/parser`).
+- **Fixtures**: the real files (four `definition.xml`, including `article127_workflow`, and one `workflows.xml`) are in `test/fixtures/real/`, copied from `docs/exemple/`. A small handwritten fixture covers what they do not contain.
 
-Principe d'architecture (tiré de la spec) : `CustomTextEditorProvider`. Le texte du `TextDocument` est la **seule source de vérité**. Chaque action dans le graphe produit des `TextEdit` ciblés, appliqués via un seul `WorkspaceEdit`. On obtient ainsi sans effort supplémentaire l'annuler/rétablir, l'indicateur « non sauvegardé », le diff git et l'ouverture du XML brut à côté. Le XML n'est jamais re-sérialisé.
+Architecture principle (from the spec): `CustomTextEditorProvider`. The text of the `TextDocument` is the **only source of truth**. Each action in the graph produces targeted `TextEdit`s, applied through a single `WorkspaceEdit`. This gives, without extra effort, undo/redo, the “unsaved” indicator, the git diff and opening the raw XML side by side. The XML is never re-serialized.
 
-## Structure du dépôt
+## Repository structure
 
 ```
-package.json            # manifeste de l'extension (customEditors, commandes, réglages)
+package.json            # extension manifest (customEditors, commands, settings)
 tsconfig.json, esbuild.mjs, vitest.config.ts
 src/
-  core/                 # TypeScript pur, aucune dépendance à vscode : testable avec vitest
-    xml/tokenizer.ts    # texte → jetons avec offsets
-    xml/tree.ts         # jetons → arbre sans perte
-    model/dcworkflow.ts # arbre → modèle Workflow (états, transitions, permissions…)
-    model/workflows.ts  # arbre → modèle de workflows.xml (types ↔ workflows)
+  core/                 # pure TypeScript, no dependency on vscode: testable with vitest
+    xml/tokenizer.ts    # text → tokens with offsets
+    xml/tree.ts         # tokens → lossless tree
+    model/dcworkflow.ts # tree → Workflow model (states, transitions, permissions…)
+    model/workflows.ts  # tree → model of workflows.xml (types ↔ workflows)
     edit/primitives.ts  # setAttr, setText, insertChild, removeElement → TextEdit[]
-    edit/operations.ts  # opérations métier → TextEdit[] (via les primitives)
-    edit/permissions.ts # permission-maps et permissions gérées
-    edit/shared.ts      # utilitaires communs aux opérations
-    edit/workflowsOperations.ts # éditions de workflows.xml (types et déclarations)
-    edit/newWorkflow.ts # definition.xml d'un nouveau workflow : squelette ou copie
-    validate/rules.ts   # règles → Problem[] (avec plages de texte et corrections)
-    view/workflowView.ts # modèle → vue envoyée à la webview (clés, flèches, fantômes)
-    view/permissions.ts # matrice, presse-papiers et règles de collage
-    view/paths.ts       # chemins entre deux états
-    view/problemsTable.ts # filtres et regroupement du tableau des erreurs
-    view/workflowsView.ts # workflows.xml → vue envoyée à la webview, classée par workflow
-    view/graphSearch.ts   # recherche dans le graphe et nœuds à cadrer
-    view/text.ts          # comparaison de textes sans casse ni accents
-    i18n/               # lecture des .po et recherche des traductions
-    diff/               # différences avec le dernier commit, et leur fusion pour l'affichage
-    layout/             # placement, definition.layout.json et géométrie des flèches
-    protocol.ts         # messages webview ↔ extension (types partagés)
+    edit/operations.ts  # business operations → TextEdit[] (through the primitives)
+    edit/permissions.ts # permission-maps and managed permissions
+    edit/shared.ts      # utilities common to the operations
+    edit/workflowsOperations.ts # edits of workflows.xml (types and declarations)
+    edit/newWorkflow.ts # definition.xml of a new workflow: skeleton or copy
+    validate/rules.ts   # rules → Problem[] (with text ranges and fixes)
+    view/workflowView.ts # model → view sent to the webview (keys, arrows, ghosts)
+    view/permissions.ts # matrix, clipboard and paste rules
+    view/paths.ts       # paths between two states
+    view/problemsTable.ts # filters and grouping of the problems table
+    view/workflowsView.ts # workflows.xml → view sent to the webview, sorted by workflow
+    view/graphSearch.ts   # search in the graph and nodes to frame
+    view/text.ts          # text comparison ignoring case and accents
+    i18n/               # reading of .po files and lookup of translations
+    diff/               # differences with the last commit, and their merge for display
+    layout/             # placement, definition.layout.json and arrow geometry
+    protocol.ts         # webview ↔ extension messages (shared types)
   extension/
-    extension.ts        # activate : enregistre les providers, les commandes et les diagnostics
-    workflowEditor.ts   # CustomTextEditorProvider pour definition.xml
-    workflowsEditor.ts  # CustomTextEditorProvider pour workflows.xml
-    layoutStore.ts      # modes A/B/C pour la position des nœuds
-    applyOperation.ts   # saisies, confirmations et WorkspaceEdit d'une édition
-    applyWorkflowsOperation.ts # les mêmes, pour workflows.xml
-    createWorkflow.ts   # écriture d'un nouveau definition.xml et sa déclaration
-    definitionLocator.ts # recherche et ouverture des definition.xml
-    permissionClipboard.ts # presse-papiers partagé entre les éditeurs
-    translationStore.ts # dossiers locales des documents ouverts : lecture et surveillance
-    gitBaseline.ts      # version du fichier au dernier commit, et surveillance du dépôt
-    changeFeed.ts       # différences à envoyer à une webview, quand elles changent
-    revealInXml.ts      # « Voir dans le XML »
-    diagnostics.ts      # DiagnosticCollection, rafraîchissement et corrections rapides
-webview/                # React + @xyflow/react + elkjs, bundle Vite → dist/webview
+    extension.ts        # activate: registers providers, commands and diagnostics
+    workflowEditor.ts   # CustomTextEditorProvider for definition.xml
+    workflowsEditor.ts  # CustomTextEditorProvider for workflows.xml
+    layoutStore.ts      # modes A/B/C for node positions
+    applyOperation.ts   # inputs, confirmations and WorkspaceEdit of an edit
+    applyWorkflowsOperation.ts # the same, for workflows.xml
+    createWorkflow.ts   # writing of a new definition.xml and its declaration
+    definitionLocator.ts # search and opening of definition.xml files
+    permissionClipboard.ts # clipboard shared between editors
+    translationStore.ts # locales folders of open documents: reading and watching
+    gitBaseline.ts      # version of the file at the last commit, and repository watching
+    changeFeed.ts       # differences to send to a webview, when they change
+    revealInXml.ts      # “Show in the XML”
+    diagnostics.ts      # DiagnosticCollection, refresh and quick fixes
+webview/                # React + @xyflow/react + elkjs, Vite bundle → dist/webview
   App.tsx, Graph.tsx, graphElements.tsx, layoutWithElk.ts, editing.ts, ContextMenu.tsx,
   panels/{Details,StatePanel,StatePermissions,CellPanel,TransitionPanel,WorkflowPanel,VariableFields,fields,common}.tsx,
   MatrixTab.tsx, Matrix.tsx, RoleGrid.tsx, OrphanList.tsx, InvalidBanner.tsx, Alert.tsx, problems.ts,
@@ -63,292 +63,292 @@ webview/                # React + @xyflow/react + elkjs, bundle Vite → dist/we
   ProblemsTab.tsx, GraphSearch.tsx, showInGraph.ts,
   WorkflowsApp.tsx, WorkflowBlock.tsx  # workflows.xml
 test/
-  fixtures/synthetic.xml         # constructions absentes des vrais fichiers
-  fixtures/real/                 # vrais fichiers
+  fixtures/synthetic.xml         # constructs absent from the real files
+  fixtures/real/                 # real files
   core/*.test.ts                 # vitest
   integration/                   # @vscode/test-electron (smoke tests)
 ```
 
-## Jalons
+## Milestones
 
-### J0 : squelette du projet
-- `package.json` : `engines.vscode`, scripts `build` (esbuild pour l'extension, Vite pour la webview), `test` (vitest) et `test:integration`.
-- Dépendances : `typescript`, `esbuild`, `vite`, `@vitejs/plugin-react`, `react`, `@xyflow/react`, `elkjs`, `vitest`, `@vscode/test-electron`, `@types/vscode`.
-- Contribution `customEditors` :
-  - `ploneWorkflow.definition`, selector `**/workflows/*/definition.xml` ;
+### J0: project skeleton
+- `package.json`: `engines.vscode`, scripts `build` (esbuild for the extension, Vite for the webview), `test` (vitest) and `test:integration`.
+- Dependencies: `typescript`, `esbuild`, `vite`, `@vitejs/plugin-react`, `react`, `@xyflow/react`, `elkjs`, `vitest`, `@vscode/test-electron`, `@types/vscode`.
+- `customEditors` contribution:
+  - `ploneWorkflow.definition`, selector `**/workflows/*/definition.xml`;
   - `ploneWorkflow.workflows`, selector `**/workflows.xml`.
-  - Les deux en `priority: "option"`. Une commande « Ouvrir dans l'éditeur de workflow » apparaît dans le titre de l'éditeur XML, et l'action inverse dans la webview.
+  - Both with `priority: "option"`. An “Open in Workflow Editor” command appears in the title bar of the XML editor, and the reverse action in the webview.
 
-### J1 : parseur sans perte et modèle (risque principal, à faire en premier)
-- **`tokenizer.ts`** : balises ouvrantes, fermantes et auto-fermantes, attributs (nom, valeur, plage de la valeur, type de guillemet), texte, commentaires, `<?xml?>`, DOCTYPE, CDATA. Chaque jeton garde `[start, end)`. En cas d'erreur, on lève `{offset, line, message}`.
-- **`tree.ts`** : `Element { name, attrs, start, end, openTag: Range, closeTag: Range|null, selfClosing, lineIndent, children, textRanges }`. `lineIndent` contient les espaces en début de ligne de la balise ouvrante. Les vrais fichiers n'ont pas de pas d'indentation unique (contenu d'`obsolete` décalé d'un espace, `<guard>` à +2 dans `ticket_workflow`) : `usualIndent` le déduit par couple parent-enfant.
-- **`dcworkflow.ts`** : construit un modèle typé qui garde une référence à l'`Element` source de chaque entité :
-  - Workflow : `workflow_id`, `title`, `description`, `state_variable`, `initial_state`, `manager_bypass`, permissions gérées, variables ;
-  - State : id, title, exit-transitions, permission-maps (`acquired`, rôles) ;
-  - Transition : id, `new_state`, `title`, `trigger`, `before_script`/`after_script`, action, guard complet ;
-  - `<worklist>`, `<script>` et tout élément inconnu sont conservés en `raw` (lecture seule).
-- **Primitives d'édition** (`primitives.ts`) :
-  - `setAttr` remplace uniquement la plage de la valeur et ajoute l'attribut avant `>` s'il n'existe pas ;
-  - `setText` ;
-  - `insertChild(parent, xml, position)` prend l'indentation la plus fréquente des frères de même nom, ou à défaut celle du parent plus l'écart habituel pour ce couple parent-enfant. Les commentaires voisins ne bougent pas ;
-  - `removeElement` supprime les lignes entières, retour à la ligne compris, si l'élément est seul sur ses lignes.
-  - Si une édition ne change rien, la primitive renvoie `[]`.
-- **Tests** :
-  - aller-retour : `parse(text)` puis reconstitution à partir des jetons doit redonner le texte à l'octet près, sur chaque fichier de `fixtures/**` (CRLF, BOM, lignes ne contenant que des espaces dans `<default>`, `<guard>` vide sur deux lignes) ;
-  - chaque primitive : le diff produit ne touche que les lignes attendues.
-- **Fixture `synthetic.xml`** : `<worklist>`, `<script>`, élément inconnu, commentaires, CDATA, entités, apostrophes, balise sur plusieurs lignes et `<guard/>`. Les variantes CRLF et BOM sont générées par les tests.
+### J1: lossless parser and model (main risk, to be done first)
+- **`tokenizer.ts`**: opening, closing and self-closing tags, attributes (name, value, value range, quote type), text, comments, `<?xml?>`, DOCTYPE, CDATA. Each token keeps `[start, end)`. On error, `{offset, line, message}` is thrown.
+- **`tree.ts`**: `Element { name, attrs, start, end, openTag: Range, closeTag: Range|null, selfClosing, lineIndent, children, textRanges }`. `lineIndent` contains the spaces at the start of the line of the opening tag. The real files do not have a single indentation step (content of `obsolete` shifted by one space, `<guard>` at +2 in `ticket_workflow`): `usualIndent` infers it per parent-child pair.
+- **`dcworkflow.ts`**: builds a typed model that keeps a reference to the source `Element` of each entity:
+  - Workflow: `workflow_id`, `title`, `description`, `state_variable`, `initial_state`, `manager_bypass`, managed permissions, variables;
+  - State: id, title, exit-transitions, permission-maps (`acquired`, roles);
+  - Transition: id, `new_state`, `title`, `trigger`, `before_script`/`after_script`, action, full guard;
+  - `<worklist>`, `<script>` and any unknown element are kept as `raw` (read-only).
+- **Editing primitives** (`primitives.ts`):
+  - `setAttr` only replaces the value range, and adds the attribute before `>` if it does not exist;
+  - `setText`;
+  - `insertChild(parent, xml, position)` takes the most frequent indentation among siblings of the same name, or failing that that of the parent plus the usual step for this parent-child pair. Neighboring comments do not move;
+  - `removeElement` removes whole lines, line break included, if the element is alone on its lines.
+  - If an edit changes nothing, the primitive returns `[]`.
+- **Tests**:
+  - round trip: `parse(text)` then reconstruction from the tokens must give back the text byte for byte, on each file of `fixtures/**` (CRLF, BOM, lines containing only spaces in `<default>`, empty `<guard>` on two lines);
+  - each primitive: the resulting diff only touches the expected lines.
+- **`synthetic.xml` fixture**: `<worklist>`, `<script>`, unknown element, comments, CDATA, entities, apostrophes, multi-line tag and `<guard/>`. The CRLF and BOM variants are generated by the tests.
 
-### J2 : extension et graphe en lecture seule
-- **`workflowEditor.ts`** :
-  - `resolveCustomTextEditor` parse le document et envoie `layout`, puis `model` à la webview ;
-  - écoute `onDidChangeTextDocument` (avec un debounce de 150 ms) et renvoie le modèle à chaque changement ;
-  - si le XML est invalide, envoie `{type:"parseError", line, message}`. La webview garde alors le dernier modèle valide et affiche le bandeau « XML invalide ligne X ». Une webview recréée reçoit à nouveau ce dernier modèle.
-- **`core/view/workflowView.ts`** : la webview reçoit une vue dédiée, sans les `source` du modèle, qui enverraient plusieurs fois l'arbre XML. `revealInXml` désigne une entité par sa clé, pas par des offsets qui pourraient être périmés.
-- **Clés** : les identifiants ne sont pas forcément uniques (`envclassone_workflow` a deux états `abandoned`). La clé est `id`, puis `id#2`. Une cible ou une transition en double est lue à sa première occurrence.
-- **Webview** :
-  - nœuds = états, avec un badge pour l'état initial, disposés par ELK de haut en bas (nettement plus lisible que de gauche à droite sur les vrais fichiers) ;
-  - flèches = couples (état source, transition), donc une transition partagée comme `abandon` produit plusieurs flèches ;
-  - une transition ou un `new_state` introuvable mène à un **nœud fantôme** en pointillés ;
-  - un `new_state` vide donne une boucle ;
-  - icône sur la flèche quand le guard contient une expression ;
-  - liste latérale des transitions qu'aucune flèche ne montre ;
-  - panneaux en lecture seule.
-- **`layoutStore.ts`**, réglage `ploneWorkflow.layout.mode` = `workspaceState` (défaut) | `auto` | `file` :
-  - `auto` : ELK à chaque ouverture ;
-  - `file` : `definition.layout.json` à côté du XML, écrit au premier déplacement avec tous les nœuds. Un fichier illisible n'est jamais écrasé ;
-  - `workspaceState` : `context.workspaceState`, avec l'URI comme clé.
-  - Dans les modes `file` et `workspaceState`, les nœuds sans position sont placés par ELK.
-- **Protocole** (`protocol.ts`) :
-  - de la webview vers l'extension : `ready`, `openAsXml`, `moveNodes`, `revealInXml`, `rendered` (pour les tests) ;
-  - de l'extension vers la webview : `init`, `model`, `parseError`, `layout`.
-  - `op` a été ajouté en J3, `diagnostics` en J4, `copy` et `clipboard` en J5.
-- **BOM et fins de ligne**, vérifié avec VS Code 1.147.0 et 1.100.0 (`test/integration/encoding.ts`) :
-  - en LF ou CRLF, avec ou sans BOM, une édition des primitives puis une sauvegarde ne changent que la valeur visée. `getText()` retire le BOM, que la sauvegarde conserve ;
-  - **des fins de ligne mélangées sont uniformisées** (observé avec une majorité de CRLF).
+### J2: extension and read-only graph
+- **`workflowEditor.ts`**:
+  - `resolveCustomTextEditor` parses the document and sends `layout`, then `model` to the webview;
+  - listens to `onDidChangeTextDocument` (with a 150 ms debounce) and sends the model back at each change;
+  - if the XML is invalid, sends `{type:"parseError", line, message}`. The webview then keeps the last valid model and displays the “Invalid XML at line X” banner. A recreated webview receives this last model again.
+- **`core/view/workflowView.ts`**: the webview receives a dedicated view, without the model's `source` fields, which would send the XML tree several times. `revealInXml` designates an entity by its key, not by offsets that could be stale.
+- **Keys**: ids are not necessarily unique (`envclassone_workflow` has two `abandoned` states). The key is `id`, then `id#2`. A duplicated target or transition is read at its first occurrence.
+- **Webview**:
+  - nodes = states, with a badge for the initial state, laid out by ELK from top to bottom (clearly more readable than left to right on the real files);
+  - arrows = (source state, transition) pairs, so a shared transition such as `abandon` produces several arrows;
+  - a transition or `new_state` that cannot be found leads to a dashed **ghost node**;
+  - an empty `new_state` gives a loop;
+  - icon on the arrow when the guard contains an expression;
+  - side list of the transitions that no arrow shows;
+  - read-only panels.
+- **`layoutStore.ts`**, setting `ploneWorkflow.layout.mode` = `workspaceState` (default) | `auto` | `file`:
+  - `auto`: ELK at each opening;
+  - `file`: `definition.layout.json` next to the XML, written at the first move with all the nodes. An unreadable file is never overwritten;
+  - `workspaceState`: `context.workspaceState`, with the URI as key.
+  - In the `file` and `workspaceState` modes, nodes without a position are placed by ELK.
+- **Protocol** (`protocol.ts`):
+  - from the webview to the extension: `ready`, `openAsXml`, `moveNodes`, `revealInXml`, `rendered` (for the tests);
+  - from the extension to the webview: `init`, `model`, `parseError`, `layout`.
+  - `op` was added in J3, `diagnostics` in J4, `copy` and `clipboard` in J5.
+- **BOM and line endings**, checked with VS Code 1.147.0 and 1.100.0 (`test/integration/encoding.ts`):
+  - in LF or CRLF, with or without BOM, an edit by the primitives followed by a save only changes the targeted value. `getText()` strips the BOM, which saving keeps;
+  - **mixed line endings are made uniform** (observed with a majority of CRLF).
 
-### J3 : édition
-- **`edit/operations.ts`** : `planOperation(document, workflow, operation)` est pure et renvoie des `TextEdit` ciblés (`coalesce`), les clés de nœuds qui changent et l'entité à sélectionner. `impact` donne le texte des confirmations. Le résultat est relu avant d'être rendu. Les opérations composées (guard) s'appliquent étape par étape, puis se réduisent à un remplacement (`diffEdit`) qui ne coupe jamais un `\r\n`.
-- **Portée** : J3 initiale, plus la modification de `new_state` et des descriptions, la suppression d'une `<transition>` et l'édition des `<variable>` existantes (leur création et leur suppression sont venues après J6 : voir « Variables »).
-  - Propriétés : seuls les champs modifiés sont envoyés. Un attribut absent vaut `""` et un booléen équivalent n'est pas réécrit.
-  - Description : mise à jour là où elle est écrite (attribut ou élément), sinon un `<description>` est créé.
-  - Guard : seules les valeurs modifiées, ajoutées ou retirées bougent. Ordre : permission, role, group, expression.
-  - `<default>` : les lignes de blancs sont gardées. Un contenu inconnu reste en lecture seule et un commentaire n'est jamais effacé.
-- **États** :
-  - un état créé est vide, après le dernier `<state>` ;
-  - une copie y va aussi, commentaires compris. Son `title` suit le nouvel id s'il était égal à l'ancien ;
-  - la suppression retire le seul `<state>`, après confirmation si des `new_state` le ciblent ou s'il est initial.
-- **Flèches** : en supprimer une retire l'`<exit-transition>`. En tirer une de A vers B (ou A vers A) propose les transitions qui mènent à B, ou d'en créer une ; s'il n'y en a aucune, seul l'identifiant est demandé. Une transition créée suit le modèle des exports (`trigger="USER"`, action de catégorie `workflow`, guard vide).
-- **Renommage** : toutes les références changent en une seule annulation, y compris les `<match>` des worklists sur la variable d'état. Le `title` ne change pas. Les expressions, URL, scripts et fichiers `.py` restent hors périmètre.
-- **Doublons** : une opération vise l'élément désigné par sa clé ; les références désignent la première occurrence. Seule celle-ci entraîne ses références (renommage). En supprimant une transition qui a un homonyme, les `<exit-transition>` sont gardés. Relier vers un état en double non premier est refusé.
-- **Extension** (`applyOperation.ts`) :
-  - les saisies et confirmations sont natives (injectées dans les tests) ;
-  - puis un seul `WorkspaceEdit` est calculé sur le texte du moment. **Jamais de sauvegarde** ;
-  - les éditions d'un éditeur passent une à une ;
-  - un XML invalide ou une cible disparue donnent un message, sans modification.
-- **Fins de ligne mélangées** : VS Code les uniformise dès l'ouverture. Décision : comparer avec les octets du fichier et **avertir une fois** par document et par session, avant la première édition.
-- **Positions** : au renommage d'un état, la position est copiée vers la nouvelle clé et l'ancienne est gardée pour l'annulation. Un nouvel état se place au clic droit, une copie dans une place libre à côté de la source. Une édition ne crée jamais `definition.layout.json`.
-- **Webview** :
-  - panneaux en formulaires (`panels/fields.tsx`) : validation à la sortie du champ, avec Entrée (Ctrl+Entrée sur plusieurs lignes) ou Ctrl+S ; Échap annule ;
-  - menus du clic droit (`ContextMenu.tsx`) sur un état, une flèche et le fond ;
-  - poignée au survol d'un état ; la touche Suppr reste désactivée ;
-  - sur un XML invalide, tout est désactivé.
-- **Protocole** : `op`, puis `nodePositions` (avant le modèle) et `select` (après).
-- La copie et le collage des permissions ont rejoint le menu des états en J5.
-- **Limites connues** :
-  - après le renommage du premier de deux états homonymes, le second change de clé. Si l'on annule, les deux nœuds peuvent se superposer ;
-  - un `<guard/>` ou un état écrit sur une ligne est développé au premier ajout et ne se referme pas ensuite.
+### J3: editing
+- **`edit/operations.ts`**: `planOperation(document, workflow, operation)` is pure and returns targeted `TextEdit`s (`coalesce`), the node keys that change and the entity to select. `impact` gives the text of confirmations. The result is re-read before being returned. Compound operations (guard) are applied step by step, then reduced to one replacement (`diffEdit`) that never splits a `\r\n`.
+- **Scope**: initial J3, plus changing `new_state` and descriptions, deleting a `<transition>` and editing existing `<variable>` elements (their creation and deletion came after J6: see “Variables”).
+  - Properties: only the modified fields are sent. A missing attribute is `""` and an equivalent boolean is not rewritten.
+  - Description: updated where it is written (attribute or element), otherwise a `<description>` is created.
+  - Guard: only the modified, added or removed values move. Order: permission, role, group, expression.
+  - `<default>`: whitespace lines are kept. Unknown content stays read-only and a comment is never erased.
+- **States**:
+  - a created state is empty, after the last `<state>`;
+  - a copy goes there too, comments included. Its `title` follows the new id if it was equal to the old one;
+  - deletion removes only the `<state>`, after confirmation if some `new_state` target it or if it is initial.
+- **Arrows**: deleting one removes the `<exit-transition>`. Drawing one from A to B (or A to A) offers the transitions that lead to B, or to create one; if there are none, only the id is asked. A created transition follows the model of the exports (`trigger="USER"`, action in the `workflow` category, empty guard).
+- **Renaming**: all references change in a single undo, including the `<match>` elements of worklists on the state variable. The `title` does not change. Expressions, URLs, scripts and `.py` files remain out of scope.
+- **Duplicates**: an operation targets the element designated by its key; references designate the first occurrence. Only that one takes its references along (renaming). When deleting a transition that has a namesake, the `<exit-transition>` elements are kept. Linking to a duplicated state that is not the first one is refused.
+- **Extension** (`applyOperation.ts`):
+  - inputs and confirmations are native (injected in the tests);
+  - then a single `WorkspaceEdit` is computed on the current text. **Never any save**;
+  - the edits of an editor go one at a time;
+  - invalid XML or a disappeared target give a message, without modification.
+- **Mixed line endings**: VS Code makes them uniform as soon as the file is opened. Decision: compare with the bytes of the file and **warn once** per document and per session, before the first edit.
+- **Positions**: when a state is renamed, the position is copied to the new key and the old one is kept for undo. A new state is placed at the right click, a copy in a free spot next to the source. An edit never creates `definition.layout.json`.
+- **Webview**:
+  - panels as forms (`panels/fields.tsx`): commit on leaving the field, with Enter (Ctrl+Enter on multiple lines) or Ctrl+S; Escape cancels;
+  - right-click menus (`ContextMenu.tsx`) on a state, an arrow and the background;
+  - handle when hovering a state; the Delete key remains disabled;
+  - on invalid XML, everything is disabled.
+- **Protocol**: `op`, then `nodePositions` (before the model) and `select` (after).
+- Copying and pasting permissions joined the state menu in J5.
+- **Known limitations**:
+  - after renaming the first of two namesake states, the second one changes key. If undone, the two nodes may overlap;
+  - a `<guard/>` or a state written on one line is expanded at the first addition and does not close up afterwards.
 
-### J4 : validation
-- **`validate/rules.ts`** : `validate(document, workflow, settings)` est pure. Chaque anomalie a un id, une sévérité, un message, la plage à souligner, l'entité concernée (`ref`, et `edgeKey` si une seule flèche est en cause) et parfois une correction (`fix`) :
-  - `unknown-transition` (erreur) : une `<exit-transition>` référence une transition inexistante ;
-  - `unknown-state` (erreur) : `new_state` ou `initial_state` désigne un état inexistant. Un `new_state` vide est valide, pas un `initial_state` vide ;
-  - `undeclared-permission` (erreur) : une map porte sur une permission non déclarée ;
-  - `missing-permission-map` (avertissement) : une permission gérée n'a pas de map dans un état ;
-  - `isolated-state` (avertissement) : aucune `<exit-transition>`, et aucune flèche d'un autre état n'y mène. Ignoré s'il n'y a qu'un état ;
-  - `orphan-transition` (avertissement) : transition utilisée par aucun état ;
-  - `duplicate-role` (avertissement) : même rôle deux fois dans une map ;
-  - `duplicate-id` (erreur) : deux états ou deux transitions de même identifiant, signalés à partir du second. Les références désignent le premier.
-  - `duplicate-permission-map` (erreur) : deux maps d'un état pour la même permission, signalées à partir de la deuxième. Une correction retire la map seulement si elle répète la première (`acquired` et ensemble des rôles) et ne contient ni commentaire ni élément non géré. Entre deux maps différentes, aucune : celle que Plone applique n'a pas été vérifiée.
-- **Maps manquantes** : une permission mappée dans **aucun** état (`Manage portal` dans codt et envclassone) donne un seul avertissement, sur sa ligne `<permission>`. Sinon, un avertissement par état concerné.
-- **Suggestion de permission** : la plus proche (Levenshtein), si elle est seule à cette distance et à 20 % au plus de la longueur du nom écrit. Au-delà, les fixtures donnent de mauvaises propositions. Si l'état a déjà une map pour elle, il n'y a pas de correction.
-- Réglage `ploneWorkflow.validation.rules` : `{ "<ruleId>": "error" | "warning" | "info" | "off" }`. Une valeur inconnue est ignorée.
-- **`extension/diagnostics.ts`** :
-  - tout `definition.xml` du disque ouvert, avec ou sans graphe (`activationEvents: onLanguage:xml`). Les fichiers jamais ouverts ne sont pas validés ;
-  - sur un XML invalide, une seule erreur à la ligne fautive ;
-  - corrections rapides (retirer le rôle en double, corriger le nom de la permission), sans sauvegarde ni avertissement sur les fins de ligne mélangées : toute frappe dans l'éditeur de texte a le même effet.
-- **Webview** : message `diagnostics` après chaque `model`, et seul quand le réglage change. Alertes sur les nœuds, les flèches, les transitions orphelines et « Workflow » ; les messages sont dans l'infobulle et en tête du panneau. Les anomalies ne relancent pas la disposition.
+### J4: validation
+- **`validate/rules.ts`**: `validate(document, workflow, settings)` is pure. Each problem has an id, a severity, a message, the range to underline, the entity concerned (`ref`, and `edgeKey` if a single arrow is at fault) and sometimes a fix (`fix`):
+  - `unknown-transition` (error): an `<exit-transition>` references a missing transition;
+  - `unknown-state` (error): `new_state` or `initial_state` designates a missing state. An empty `new_state` is valid, an empty `initial_state` is not;
+  - `undeclared-permission` (error): a map applies to an undeclared permission;
+  - `missing-permission-map` (warning): a managed permission has no map in a state;
+  - `isolated-state` (warning): no `<exit-transition>`, and no arrow from another state leads there. Ignored if there is only one state;
+  - `orphan-transition` (warning): transition used by no state;
+  - `duplicate-role` (warning): same role twice in a map;
+  - `duplicate-id` (error): two states or two transitions with the same id, reported from the second one. References designate the first one.
+  - `duplicate-permission-map` (error): two maps of a state for the same permission, reported from the second one. A fix removes the map only if it repeats the first one (`acquired` and set of roles) and contains neither a comment nor an unmanaged element. Between two different maps, there is none: which one Plone applies has not been checked.
+- **Missing maps**: a permission mapped in **no** state (`Manage portal` in codt and envclassone) gives a single warning, on its `<permission>` line. Otherwise, one warning per state concerned.
+- **Permission suggestion**: the closest one (Levenshtein), if it is the only one at that distance and within at most 20% of the length of the written name. Beyond that, the fixtures give bad suggestions. If the state already has a map for it, there is no fix.
+- Setting `ploneWorkflow.validation.rules`: `{ "<ruleId>": "error" | "warning" | "info" | "off" }`. An unknown value is ignored.
+- **`extension/diagnostics.ts`**:
+  - every open `definition.xml` from disk, with or without a graph (`activationEvents: onLanguage:xml`). Files never opened are not validated;
+  - on invalid XML, a single error at the faulty line;
+  - quick fixes (remove the duplicate role, correct the permission name), without saving or warning about mixed line endings: any keystroke in the text editor has the same effect.
+- **Webview**: `diagnostics` message after each `model`, and alone when the setting changes. Alerts on nodes, arrows, orphan transitions and “Workflow”; the messages are in the tooltip and at the top of the panel. Problems do not restart the layout.
 
-### J5 : permissions et vue matrice
-- **Opérations** (`edit/permissions.ts`) :
-  - `setPermissionMaps` donne leur contenu à des cases (`null` retire la map) : tous les collages ;
-  - `changePermissionMaps` est relative (rôles ajoutés ou retirés, `acquired`) et calculée sur le texte courant : deux clics rapides ne s'écrasent pas ;
-  - `addPermission` et `removePermission`, avec ou sans les permission-maps ;
-  - tout est calculé sur le document d'origine, sans le relire entre deux cases. Les insertions au même endroit sont groupées.
-- **Écriture** :
-  - une case identique (`acquired` et ensemble des rôles, sans tenir compte de l'ordre ni des doublons) ne produit aucun diff ;
-  - les rôles gardés ne bougent pas. Un ajout prend sa place dans une liste triée, sinon va à la fin ;
-  - une nouvelle map suit celle de la permission déclarée précédente, sinon précède la suivante ;
-  - sans map, DCWorkflow acquiert la permission sans rôle : une map créée par un ajout de rôle ou de permission est en `acquired="True"` ;
-  - aucune map n'est créée pour une permission non déclarée (message), mais celles qui existent sont modifiables ;
-  - refus : deux maps pour la permission visée, ou un commentaire qui serait perdu.
-- **Copier-coller sur trois niveaux** (`view/permissions.ts`, pur) :
-  1. état complet : la cible devient identique, les maps en trop sont retirées. Entre deux workflows, les permissions que la source ne gère pas sont gardées ;
-  2. une permission, collable sur une sélection multiple d'états ;
-  3. un rôle : deux actions, l'ajouter ou le retirer sur les permissions où la source l'a.
-- Le **presse-papiers** est gardé par l'extension (`permissionClipboard.ts`) et partagé entre les éditeurs ouverts : on copie dans un workflow et on colle dans un autre. Messages `copy` et `clipboard`.
-- **Permissions gérées** : à l'ajout, une modale propose de créer les maps manquantes ; à la suppression, de retirer les maps (les `guard-permission` sont conservés et cités). Un seul `WorkspaceEdit`.
-- **Sélection multiple d'états** : Ctrl/Cmd/Maj+clic sur les nœuds ou les en-têtes de la matrice.
-- **Vue matrice** (onglet de la webview ; le graphe reste monté, masqué) :
-  - états en colonnes, permissions en lignes (déclarées, puis seulement mappées) ;
-  - un clic sur une case ouvre l'éditeur de rôles **dans le panneau de droite** : le focus reste utilisable pour la sélection et le clavier. Le même éditeur sert dans le panneau d'un état ;
-  - sélection rectangulaire à la souris ou avec Maj+flèches, Ctrl/Cmd+C et V entre plages de même taille ou d'une case vers N cases. Coller une case sans map retire la map ;
-  - les cases et les en-têtes sont marqués à partir des diagnostics (`permission` ajoutée à `Problem`).
-  - Ces raccourcis sont une proposition par défaut ; la spec laisse ce point ouvert.
-- **Grille des rôles** d'un seul état (`RoleGrid.tsx`), dans le même onglet : un sélecteur « Tous les états » / « Un état » (`MatrixTab.tsx`) :
-  - permissions en lignes (celles de l'état), `acquired` puis les rôles en colonnes, une case à cocher par croisement. Une ligne sans map est hachurée, avec `acquired` coché ;
-  - les colonnes sont les rôles du fichier, triés, puis ceux ajoutés par « + », dans leur ordre d'ajout. Une colonne reste affichée après le retrait de son dernier usage, tant que la webview vit ;
-  - menu d'un en-tête de rôle : le copier, le cocher ou le décocher partout ; d'`acquired` : cocher ou décocher partout ; d'une permission : la copier, coller ici une permission copiée. Chaque action fait une seule édition ;
-  - pas de sélection rectangulaire ;
-  - elle montre le dernier état sélectionné et suit ses renommages. « Voir les permissions par rôle » l'ouvre depuis le menu d'un état, un en-tête de la matrice ou le panneau d'un état. Le mode et l'état sont gardés dans l'état de la webview.
-- **Boutons « + »** :
-  - après la dernière ligne des deux vues (`AddPermissionRow.tsx`) : ajouter une permission, avec la demande `addPermission` ;
-  - après la dernière colonne de la grille des rôles : un champ ouvre une colonne pour un rôle. Le XML ne change qu'à la première case cochée. Un rôle déjà affiché est seulement amené dans la vue.
-- Sur un XML invalide, seules la copie et la consultation restent possibles.
-- **Limite connue** : quand un état a deux maps pour la même permission, les panneaux et la matrice ne montrent que la première, avec un avertissement dans l'éditeur de rôles. La règle `duplicate-permission-map` le signale.
+### J5: permissions and matrix view
+- **Operations** (`edit/permissions.ts`):
+  - `setPermissionMaps` gives cells their content (`null` removes the map): every paste;
+  - `changePermissionMaps` is relative (roles added or removed, `acquired`) and computed on the current text: two quick clicks do not overwrite each other;
+  - `addPermission` and `removePermission`, with or without the permission-maps;
+  - everything is computed on the original document, without re-reading it between two cells. Insertions at the same place are grouped.
+- **Writing**:
+  - an identical cell (`acquired` and set of roles, ignoring order and duplicates) produces no diff;
+  - kept roles do not move. An addition takes its place in a sorted list, otherwise goes at the end;
+  - a new map follows that of the previous declared permission, otherwise precedes the next one;
+  - without a map, DCWorkflow acquires the permission without any role: a map created by adding a role or a permission has `acquired="True"`;
+  - no map is created for an undeclared permission (message), but the existing ones can be modified;
+  - refusal: two maps for the targeted permission, or a comment that would be lost.
+- **Copy-paste at three levels** (`view/permissions.ts`, pure):
+  1. whole state: the target becomes identical, extra maps are removed. Between two workflows, the permissions the source does not manage are kept;
+  2. one permission, pastable onto a multiple selection of states;
+  3. one role: two actions, add it or remove it on the permissions where the source has it.
+- The **clipboard** is kept by the extension (`permissionClipboard.ts`) and shared between open editors: you copy in one workflow and paste into another. Messages `copy` and `clipboard`.
+- **Managed permissions**: on addition, a modal offers to create the missing maps; on deletion, to remove the maps (the `guard-permission` elements are kept and listed). A single `WorkspaceEdit`.
+- **Multiple selection of states**: Ctrl/Cmd/Shift+click on nodes or matrix headers.
+- **Matrix view** (tab of the webview; the graph stays mounted, hidden):
+  - states as columns, permissions as rows (declared ones, then those only mapped);
+  - a click on a cell opens the role editor **in the right panel**: the focus remains usable for selection and keyboard. The same editor is used in the panel of a state;
+  - rectangular selection with the mouse or with Shift+arrows, Ctrl/Cmd+C and V between ranges of the same size or from one cell to N cells. Pasting a cell without a map removes the map;
+  - cells and headers are marked from the diagnostics (`permission` added to `Problem`).
+  - These shortcuts are a default proposal; the spec leaves this point open.
+- **Role grid** of a single state (`RoleGrid.tsx`), in the same tab: an “All states” / “One state” selector (`MatrixTab.tsx`):
+  - permissions as rows (those of the state), `acquired` then the roles as columns, one checkbox per intersection. A row without a map is hatched, with `acquired` checked;
+  - the columns are the roles of the file, sorted, then those added with “+”, in the order they were added. A column stays displayed after its last use is removed, as long as the webview lives;
+  - menu of a role header: copy it, check or uncheck it everywhere; of `acquired`: check or uncheck everywhere; of a permission: copy it, paste a copied permission here. Each action makes a single edit;
+  - no rectangular selection;
+  - it shows the last selected state and follows its renames. “Show permissions by role” opens it from the menu of a state, a matrix header or the panel of a state. The mode and the state are kept in the webview state.
+- **“+” buttons**:
+  - after the last row of both views (`AddPermissionRow.tsx`): add a permission, with the `addPermission` request;
+  - after the last column of the role grid: a field opens a column for a role. The XML only changes at the first checked box. A role already displayed is only brought into view.
+- On invalid XML, only copying and viewing remain possible.
+- **Known limitation**: when a state has two maps for the same permission, the panels and the matrix only show the first one, with a warning in the role editor. The `duplicate-permission-map` rule reports it.
 
-### J6 : workflows.xml
-- **Un `portal_type` n'a qu'un seul workflow**, partagé ou non avec d'autres types (règle donnée par l'utilisateur ; le vrai fichier la respecte : 32 types, 8 workflows partagés). Un premier tableau « type → chaîne de workflows » a été abandonné pour cette raison.
-- **`model/workflows.ts`** : les `<object>` déclarés, le premier `<bindings>`, son `<default>` et les `<type type_id>` avec leurs `<bound-workflow>`. Il lit le fichier tel qu'il est, même s'il y en a plusieurs. Une autre racine qu'`<object>` est une erreur ; l'inconnu reste en `raw`.
-- Observé dans les vrais fichiers :
-  - le dossier `codt_uniquelicence_workflow` contient `workflow_id="buildlicence_workflow"` : les deux noms peuvent différer, et `workflows.xml` emploie celui du **dossier** ;
-  - `activation_workflow` est lié à des types sans être déclaré dans `workflows.xml` : un workflow peut venir d'ailleurs ;
-  - `<default>` est facultatif, et le fichier contient des commentaires `##code-section`.
-- **Exigence : `git diff` ne montre que les modifications demandées.** Rien n'est re-sérialisé, et **le classement n'existe qu'à l'écran** : aucun élément n'est trié ni déplacé dans le fichier.
-  - Changer le workflow d'un type ou de `<default>` ne modifie que la valeur de `workflow_id` (une ligne). Retirer ou remettre un workflow retire ou ajoute une ligne.
-  - **Aller-retour sans diff** : retirer ou ajouter un `<bound-workflow>` change la forme d'un `<type>` (`/>` ou ` />`, `<type/>`, une ligne). L'éditeur mémorise le texte avant et après (`Shapes`) ; au changement inverse, il repart du texte d'origine, si le `<type>` n'a pas été retouché.
-  - Un élément nouveau prend l'indentation de ses voisins, et les guillemets et la fermeture les plus fréquents pour son nom. Une déclaration suit la dernière, donc reste dans sa section `##code-section`.
-- **Édition** (`edit/workflowsOperations.ts`) : `assignType`, `setDefault`, `addType`, `removeType`, `declareWorkflow`. Les changements portent le workflow attendu : si le XML a changé, ils sont refusés. Une suppression n'efface jamais un commentaire placé dans l'élément. Un `type_id` ne se renomme pas, et une déclaration ne se supprime pas.
-  - Un `<type>` ou `<default>` avec **d'autres attributs** (`remove`, `default_chain`…) est verrouillé, car leur effet n'est pas interprété. Un type à **plusieurs workflows** se corrige dans le XML. Les deux restent supprimables.
-  - Comme pour `definition.xml` : saisies et confirmations natives, un seul `WorkspaceEdit`, jamais de sauvegarde, avertissement sur les fins de ligne mélangées.
-- **Vue** (`WorkflowsApp.tsx`) : un bloc par workflow, déclaré ou lié, par ordre alphabétique, même sans type ; puis « Sans workflow ». Un bloc à part réunit les types à plusieurs workflows, s'il y en a.
-  - Un type se **glisse** d'un bloc à l'autre (HTML natif ; la liste défile près des bords). « Changer de workflow… » fait la même chose par une liste, au clavier ou quand le filtre masque la cible.
-  - Menu d'un bloc : ouvrir, nouveau type ici, définir ou retirer comme workflow par défaut, voir la déclaration.
-  - Marques, pour information et sans diagnostic VS Code : « par défaut », « en double » (`type_id`), « non déclaré », « autre profil » (définition ailleurs dans le dossier ouvert), « introuvable ».
-  - Le filtre et le défilement sont gardés quand la webview est recréée.
-- **Nouveau workflow** (`createWorkflow.ts`, `edit/newWorkflow.ts`) : l'identifiant, puis le modèle.
-  - Squelette au format des exports : état `creation`, `state_variable="review_state"`, les cinq variables standard, sans permission ni transition.
-  - Ou copie d'un `definition.xml` trouvé (le texte de l'éditeur s'il n'est pas sauvegardé) : seul `workflow_id` change, et `title` s'il le répétait. Les autres fichiers du dossier source (scripts) ne sont pas copiés ; un message les cite.
-  - **`definition.xml` est écrit sur le disque** à côté de `workflows.xml`, sans jamais écraser ; la déclaration `<object>` est ajoutée sans sauvegarder. Si cet ajout échoue, ce qui vient d'être créé est retiré. **Annuler retire la déclaration, pas le fichier.**
-- **Ouverture** (`definitionLocator.ts`) : un clic sur un workflow cherche `workflows/<id>/definition.xml` (espaces → `_`) à côté du fichier, sinon avec `workspace.findFiles` (choix s'il y en a plusieurs), puis l'ouvre dans l'éditeur nodal. La recherche est gardée jusqu'à la création ou la suppression d'un `definition.xml`, ou la recréation de la webview.
-- **Protocole** : `workflowsOp`, `openWorkflow` et `revealChain` ; en retour `workflowsModel`, puis `definitions`, et `showWorkflow` après une création. La page indique son éditeur (`data-view-type`), et `main.tsx` choisit `App` ou `WorkflowsApp` sans attendre `init`.
-- **Limites connues** :
-  - la vue décrit le XML tel qu'il est écrit. Le code d'import de Plone **n'a pas pu être lu** : on n'a pas vérifié qu'un `<type>` sans `<bound-workflow>` (« Sans workflow ») ne reçoit pas le workflow par défaut, ni ce que font un `type_id` en double, `remove` et `default_chain` ;
-  - la mémoire des formes dure tant que l'éditeur est ouvert ; ensuite, seule l'annulation est exacte. Retirer puis recréer `<default>` ne retrouve pas une position ou une forme inhabituelle ;
-  - des réglages VS Code qui reformatent à la sauvegarde (espaces de fin de ligne, formateur XML) peuvent modifier d'autres lignes ; les `definition.xml` contiennent des lignes de blancs ;
-  - hors du dossier ouvert, seule la définition du même profil est trouvée ;
-  - `findFiles` suit `files.exclude` : une définition d'un dossier exclu est « introuvable » ;
-  - la surveillance peut manquer la suppression d'un dossier entier.
+### J6: workflows.xml
+- **A `portal_type` has only one workflow**, shared or not with other types (rule given by the user; the real file respects it: 32 types, 8 shared workflows). A first “type → workflow chain” table was abandoned for this reason.
+- **`model/workflows.ts`**: the declared `<object>` elements, the first `<bindings>`, its `<default>` and the `<type type_id>` elements with their `<bound-workflow>`. It reads the file as it is, even if there are several. A root other than `<object>` is an error; unknown content stays as `raw`.
+- Observed in the real files:
+  - the `codt_uniquelicence_workflow` folder contains `workflow_id="buildlicence_workflow"`: the two names may differ, and `workflows.xml` uses that of the **folder**;
+  - `activation_workflow` is bound to types without being declared in `workflows.xml`: a workflow may come from elsewhere;
+  - `<default>` is optional, and the file contains `##code-section` comments.
+- **Requirement: `git diff` only shows the requested changes.** Nothing is re-serialized, and **the grouping only exists on screen**: no element is sorted or moved in the file.
+  - Changing the workflow of a type or of `<default>` only modifies the value of `workflow_id` (one line). Removing or putting back a workflow removes or adds a line.
+  - **Round trip without diff**: removing or adding a `<bound-workflow>` changes the shape of a `<type>` (`/>` or ` />`, `<type/>`, one line). The editor remembers the text before and after (`Shapes`); on the reverse change, it starts again from the original text, if the `<type>` has not been retouched.
+  - A new element takes the indentation of its neighbors, and the quotes and closing most frequent for its name. A declaration follows the last one, so it stays in its `##code-section`.
+- **Editing** (`edit/workflowsOperations.ts`): `assignType`, `setDefault`, `addType`, `removeType`, `declareWorkflow`. The changes carry the expected workflow: if the XML has changed, they are refused. A deletion never erases a comment placed inside the element. A `type_id` cannot be renamed, and a declaration cannot be deleted.
+  - A `<type>` or `<default>` with **other attributes** (`remove`, `default_chain`…) is locked, because their effect is not interpreted. A type with **several workflows** is fixed in the XML. Both can still be deleted.
+  - As for `definition.xml`: native inputs and confirmations, a single `WorkspaceEdit`, never any save, warning about mixed line endings.
+- **View** (`WorkflowsApp.tsx`): one block per workflow, declared or bound, in alphabetical order, even without a type; then “No workflow”. A separate block gathers the types with several workflows, if any.
+  - A type is **dragged** from one block to another (native HTML; the list scrolls near the edges). “Change workflow…” does the same through a list, with the keyboard or when the filter hides the target.
+  - Menu of a block: open, new type here, set or unset as default workflow, show the declaration.
+  - Marks, for information and without VS Code diagnostics: “default”, “duplicate” (`type_id`), “undeclared”, “other profile” (definition elsewhere in the open folder), “not found”.
+  - The filter and the scroll are kept when the webview is recreated.
+- **New workflow** (`createWorkflow.ts`, `edit/newWorkflow.ts`): the id, then the template.
+  - Skeleton in the format of the exports: `creation` state, `state_variable="review_state"`, the five standard variables, without permission or transition.
+  - Or a copy of a found `definition.xml` (the editor text if it is not saved): only `workflow_id` changes, and `title` if it repeated it. The other files of the source folder (scripts) are not copied; a message lists them.
+  - **`definition.xml` is written to disk** next to `workflows.xml`, without ever overwriting; the `<object>` declaration is added without saving. If this addition fails, what has just been created is removed. **Undo removes the declaration, not the file.**
+- **Opening** (`definitionLocator.ts`): a click on a workflow looks for `workflows/<id>/definition.xml` (spaces → `_`) next to the file, otherwise with `workspace.findFiles` (choice if there are several), then opens it in the node editor. The search is kept until a `definition.xml` is created or deleted, or the webview is recreated.
+- **Protocol**: `workflowsOp`, `openWorkflow` and `revealChain`; in return `workflowsModel`, then `definitions`, and `showWorkflow` after a creation. The page indicates its editor (`data-view-type`), and `main.tsx` chooses `App` or `WorkflowsApp` without waiting for `init`.
+- **Known limitations**:
+  - the view describes the XML as written. The Plone import code **could not be read**: it has not been checked that a `<type>` without a `<bound-workflow>` (“No workflow”) does not receive the default workflow, nor what a duplicate `type_id`, `remove` and `default_chain` do;
+  - the memory of shapes lasts as long as the editor is open; afterwards, only undo is exact. Removing then recreating `<default>` does not restore an unusual position or shape;
+  - VS Code settings that reformat on save (trailing whitespace, XML formatter) may modify other lines; `definition.xml` files contain whitespace lines;
+  - outside the open folder, only the definition of the same profile is found;
+  - `findFiles` follows `files.exclude`: a definition in an excluded folder is “not found”;
+  - watching may miss the deletion of a whole folder.
 
-### Chemins entre deux états
-- Avec **deux** états marqués (Ctrl/Cmd/Maj+clic) : bouton « Chemins A → B » du panneau de droite, ou menu d'un des deux états. A est le premier choisi. « Inverser » donne B → A ; « Quitter » ou Échap sort du mode. Le collage des permissions sur les états marqués ne change pas.
-- Un chemin est une suite d'états sans répétition. Les flèches parallèles d'une étape sont **regroupées** (`t1 | t2`) et les boucles ignorées.
-- Seule la forme du graphe compte : **les gardes ne sont pas évalués**. Un chemin affiché n'est donc pas forcément permis à un utilisateur donné.
-- `core/view/paths.ts` : algorithme de Yen, qui produit les chemins par longueur croissante. Au-delà de 250, seuls les plus courts sont listés ; les flèches de **tous** les plus courts restent renforcées (deux parcours en largeur).
-- La webview calcule tout depuis `WorkflowView` : aucun message nouveau. Le mode n'est pas conservé quand la webview est recréée.
+### Paths between two states
+- With **two** marked states (Ctrl/Cmd/Shift+click): “Paths A → B” button of the right panel, or menu of one of the two states. A is the first one chosen. “Swap” gives B → A; “Exit” or Escape leaves the mode. Pasting permissions onto the marked states does not change.
+- A path is a sequence of states without repetition. The parallel arrows of a step are **grouped** (`t1 | t2`) and loops are ignored.
+- Only the shape of the graph counts: **guards are not evaluated**. A displayed path is therefore not necessarily allowed to a given user.
+- `core/view/paths.ts`: Yen's algorithm, which produces paths by increasing length. Beyond 250, only the shortest ones are listed; the arrows of **all** the shortest ones remain highlighted (two breadth-first traversals).
+- The webview computes everything from `WorkflowView`: no new message. The mode is not kept when the webview is recreated.
 
-### Déviation des flèches
-- Glisser la capsule d'une flèche (au-delà de 3 px) la dévie ; un clic la sélectionne toujours. C'est purement visuel : **le XML n'est jamais touché**, et on peut le faire même s'il est invalide.
-- On mémorise le **décalage** par rapport à la place de la capsule sur la flèche non déviée : la déviation suit les déplacements des états. Elle suit aussi le renommage d'un état ou d'une transition (`Plan.edgeKeys`), mais une copie d'état n'en hérite pas.
-- La mémorisation suit `ploneWorkflow.layout.mode`. Les décalages sont dans la table des positions, sous `bendKey(clé de flèche)` : même message `moveNodes`, même stockage. Dans `definition.layout.json`, ils forment une section `edges`, absente sans flèche déviée.
-- « Redresser la flèche » (clic droit) enregistre un décalage nul, que le fichier n'écrit pas.
-- Tracé (`edgePath.ts`) : la courbe est coupée à la capsule, puis ce point et ses deux voisins de contrôle sont décalés. La flèche passe toujours par la capsule, sans angle ni saut au début du geste.
+### Bending arrows
+- Dragging the capsule of an arrow (beyond 3 px) bends it; a click still selects it. It is purely visual: **the XML is never touched**, and it can be done even if it is invalid.
+- What is stored is the **offset** from the place of the capsule on the unbent arrow: the bend follows the moves of the states. It also follows the renaming of a state or a transition (`Plan.edgeKeys`), but a state copy does not inherit it.
+- Storage follows `ploneWorkflow.layout.mode`. The offsets are in the position table, under `bendKey(arrow key)`: same `moveNodes` message, same storage. In `definition.layout.json`, they form an `edges` section, absent without a bent arrow.
+- “Straighten the arrow” (right click) stores a zero offset, which the file does not write.
+- Path (`edgePath.ts`): the curve is cut at the capsule, then this point and its two neighboring control points are shifted. The arrow always goes through the capsule, without an angle or a jump at the start of the gesture.
 
-### Traductions PO
-- Le msgid est le `title`, comparé **tel quel** (ni approximation, ni repli sur l'identifiant). Avec un title vide, c'est l'identifiant qui est cherché.
-- Recherche de `locales/<langue>/LC_MESSAGES/*.po` dans le dossier du XML puis dans ses parents, jusqu'au dossier de travail inclus (hors dossier de travail : 8 parents). La proximité prime ; dans un même `locales`, `plone.po` puis les domaines par ordre alphabétique.
-- Ignorés : `msgstr` vide, `fuzzy`, `msgctxt`, pluriels, entrées obsolètes. Une entrée mal formée est sautée.
-- Règle de validation `missing-translation` (`error` par défaut) : une anomalie par état ou transition introuvable dans la langue affichée, ou une seule sur le workflow s'il n'y a aucun `.po`. Elle est à part de `validate`, car les `.po` se chargent après le XML. Rien n'est signalé avant, ni sur un document sans titre ou une version `git:`.
-- Langue : liste de l'en-tête, mémorisée dans `workspaceState` et commune aux éditeurs ; à défaut `fr`, puis `fr_*`, puis la première. Sans chaînage de `fr_BE` vers `fr`.
-- Interrupteur « Traductions » (état de la webview, désactivé par défaut) : les nœuds, les flèches et la liste des chemins montrent la traduction, ou l'identifiant s'il n'y en a pas. La matrice, les orphelines et les listes déroulantes gardent les identifiants. Les panneaux État et Transition montrent toujours la traduction, son msgid et son fichier. **Elle n'est jamais écrite dans le XML.**
-- Messages `translations` (après chaque `model`, et à chaque changement des `.po` ou de la langue) et `setLanguage`. Le modèle n'est pas renvoyé quand un `.po` change.
-- Les `.po` sont surveillés : `locales` dans chaque parent consulté, puis le contenu de chaque `locales` trouvé. Seul le contenu enregistré est lu.
-- **Limites connues** : le texte de `<action>`, que le menu de Plone peut afficher, n'est pas cherché ; les traductions de paquets installés ailleurs ou situés au-dessus du dossier ouvert ne sont pas trouvées ; deux entités au même title ont la même traduction.
+### PO translations
+- The msgid is the `title`, compared **as is** (no approximation, no fallback on the id). With an empty title, the id is looked up.
+- Search for `locales/<language>/LC_MESSAGES/*.po` in the folder of the XML then in its parents, up to the workspace folder included (outside the workspace folder: 8 parents). Proximity wins; within one `locales`, `plone.po` then the domains in alphabetical order.
+- Ignored: empty `msgstr`, `fuzzy`, `msgctxt`, plurals, obsolete entries. A malformed entry is skipped.
+- `missing-translation` validation rule (`error` by default): one problem per state or transition not found in the displayed language, or a single one on the workflow if there is no `.po`. It is separate from `validate`, because the `.po` files load after the XML. Nothing is reported before that, nor on an untitled document or a `git:` version.
+- Language: list in the header, stored in `workspaceState` and common to the editors; by default `fr`, then `fr_*`, then the first one. No chaining from `fr_BE` to `fr`.
+- “Translations” switch (webview state, off by default): nodes, arrows and the path list show the translation, or the id if there is none. The matrix, the orphans and the drop-down lists keep the ids. The State and Transition panels always show the translation, its msgid and its file. **It is never written in the XML.**
+- Messages `translations` (after each `model`, and at each change of the `.po` files or of the language) and `setLanguage`. The model is not sent again when a `.po` changes.
+- The `.po` files are watched: `locales` in each parent searched, then the content of each `locales` found. Only saved content is read.
+- **Known limitations**: the text of `<action>`, which the Plone menu may display, is not looked up; the translations of packages installed elsewhere or located above the open folder are not found; two entities with the same title have the same translation.
 
-### Différences avec le dernier commit
-- Dans les deux éditeurs, comme la gouttière Git : **bleu** = modifié, **vert** = ajouté, **rouge** = supprimé, avec un badge carré `~`, `+` ou `−`. La référence est **`HEAD`** : les marques restent après un enregistrement et disparaissent après un commit ; l'indexation ne change rien. Fichier absent de `HEAD` ou dépôt sans commit : tout est ajouté. Hors dépôt, fichier ignoré, git absent ou désactivé (`git.enabled`), XML invalide au commit : aucune marque, sans message à l'écran.
-- **Le sens est comparé, pas le texte** (`core/diff/`) : ni mise en forme, ni commentaires, ni ordre (sauf celui des workflows d'un même type). Les éléments sont appariés par identifiant. Un déplacement de nœud ou de flèche n'est pas une différence.
-- **Renommage** d'un état ou d'une transition : reconnu si tout le reste est identique et sans autre candidat. Un seul élément « Renommé », et les références mises à jour ne sont pas marquées. Sinon : une suppression et un ajout.
-- Les éléments **supprimés** sont montrés à leur place, sans action. Ils restent hors de `WorkflowView` : chemins, listes déroulantes, validation, sélection et collages de la matrice ne les voient pas. Dans le graphe, leurs nœuds sont à part : ni mémorisés, ni disposés par ELK, ni comptés par `rendered`.
-- Une flèche modifiée (cible ou transition) n'a qu'un badge sur son libellé : le trait bleu désigne déjà la sélection et les chemins. Ajouter ou retirer une flèche ne marque pas l'état.
-- **Git** (`gitBaseline.ts`) : la commande `git` (réglage `git.path`), et non l'API de l'extension Git, qui peut ignorer un dépôt parent ou imbriqué (d'après ses réglages par défaut, non vérifié à l'exécution). `core.fsmonitor=false` et pas de `--filters`, pour qu'un dépôt ne fasse rien exécuter ; l'extension est désactivée dans un dossier non approuvé. `HEAD`, `index`, `logs/HEAD` et `packed-refs` sont surveillés ; le dépôt est aussi relu au retour sur la fenêtre ou sur l'onglet.
-- Messages `changes` et `workflowsChanges`, envoyés seulement quand les différences changent (aucun hors d'un dépôt). Elles sont calculées sur le dernier modèle valide.
-- **Limites connues** :
-  - un `git diff` peut exister sans aucune marque (commentaires, attributs non lus, ordre, doublons de rôles) ;
-  - avec des identifiants en double, retirer le premier peut attribuer les différences à la mauvaise copie ;
-  - un état supprimé puis recréé à l'identique sous un autre nom passe pour un renommage ;
-  - un fichier déplacé et non commité est tout en vert ; Git LFS et les filtres ne sont pas gérés ;
-  - un nœud supprimé sans position mémorisée est placé près de ses anciens voisins ; s'il arrive après le premier cadrage, il peut être hors de l'écran.
+### Differences with the last commit
+- In both editors, like the Git gutter: **blue** = modified, **green** = added, **red** = deleted, with a square `~`, `+` or `−` badge. The reference is **`HEAD`**: the marks remain after a save and disappear after a commit; staging changes nothing. File absent from `HEAD` or repository without commits: everything is added. Outside a repository, ignored file, git missing or disabled (`git.enabled`), XML invalid at the commit: no marks, without an on-screen message.
+- **The meaning is compared, not the text** (`core/diff/`): neither formatting, nor comments, nor order (except that of the workflows of a same type). Elements are matched by id. Moving a node or an arrow is not a difference.
+- **Renaming** a state or a transition: recognized if everything else is identical and there is no other candidate. A single “Renamed” element, and the updated references are not marked. Otherwise: a deletion and an addition.
+- **Deleted** elements are shown at their place, without any action. They stay out of `WorkflowView`: paths, drop-down lists, validation, matrix selection and pastes do not see them. In the graph, their nodes are apart: neither stored, nor laid out by ELK, nor counted by `rendered`.
+- A modified arrow (target or transition) only has a badge on its label: the blue stroke already designates the selection and the paths. Adding or removing an arrow does not mark the state.
+- **Git** (`gitBaseline.ts`): the `git` command (`git.path` setting), and not the API of the Git extension, which may ignore a parent or nested repository (based on its default settings, not checked at runtime). `core.fsmonitor=false` and no `--filters`, so that a repository does not make anything run; the extension is disabled in an untrusted folder. `HEAD`, `index`, `logs/HEAD` and `packed-refs` are watched; the repository is also re-read when coming back to the window or to the tab.
+- Messages `changes` and `workflowsChanges`, sent only when the differences change (none outside a repository). They are computed on the last valid model.
+- **Known limitations**:
+  - a `git diff` may exist without any mark (comments, attributes not read, order, duplicate roles);
+  - with duplicate ids, removing the first one may attribute the differences to the wrong copy;
+  - a state deleted then recreated identically under another name passes for a rename;
+  - a moved and uncommitted file is all green; Git LFS and filters are not handled;
+  - a deleted node without a stored position is placed near its former neighbors; if it arrives after the first framing, it may be off screen.
 
-### Variables : création et suppression
-- Panneau du workflow : « + Ajouter une variable… » et, dans chaque bloc, « Supprimer la variable ». Pas de renommage.
-- **Création** : seul l'identifiant est demandé. Il est refusé s'il est pris par une autre variable ou égal à `state_variable`. La `<variable>` suit la dernière, avec `for_catalog="False"`, `for_status="True"`, `update_always="True"`, une description, un `<default>` et un `<guard>` vides. Son bloc est ouvert et amené à l'écran (message `showVariable`, après `select`).
-- **Suppression** : toujours confirmée. Le message cite les worklists dont un `<match>` porte sur la variable et signale les cinq variables standard. Seule la `<variable>` est retirée ; les expressions et les scripts ne sont pas vérifiés.
-- Un `<default>` qui ne contient que des blancs n'est plus affiché comme un élément non géré.
-- **Limites connues** : l'import par Plone d'une description et d'un `<default>` vides n'a pas été vérifié ; modifier `state_variable` n'est pas contrôlé face aux variables existantes.
+### Variables: creation and deletion
+- Workflow panel: “+ Add a variable…” and, in each block, “Delete the variable”. No renaming.
+- **Creation**: only the id is asked. It is refused if it is taken by another variable or equal to `state_variable`. The `<variable>` follows the last one, with `for_catalog="False"`, `for_status="True"`, `update_always="True"`, an empty description, `<default>` and `<guard>`. Its block is opened and brought on screen (`showVariable` message, after `select`).
+- **Deletion**: always confirmed. The message lists the worklists with a `<match>` on the variable and points out the five standard variables. Only the `<variable>` is removed; expressions and scripts are not checked.
+- A `<default>` containing only whitespace is no longer displayed as an unmanaged element.
+- **Known limitations**: the import by Plone of an empty description and `<default>` has not been checked; changing `state_variable` is not checked against the existing variables.
 
-### Tableau des erreurs
-- 3ᵉ onglet de l'éditeur de `definition.xml`, « Erreurs (n) » : **le workflow ouvert seulement**. n compte toutes les anomalies, avertissements et infos compris, sans tenir compte des filtres ; une règle sur `off` reste absente.
-- Colonnes : sévérité, règle (`ruleId`, comme dans les réglages), élément, permission, message, dans l'ordre du XML.
-- Filtres cumulables : recherche (message, règle, élément, permission, sans casse ni accents), sévérités à bascule (leur nombre tient compte des deux autres filtres) et règle. La règle choisie reste proposée quand elle n'a plus d'anomalie.
-- « Grouper par » : aucun, sévérité (de la plus grave à la moins grave), règle, élément ou permission (par première apparition, « Sans permission » à la fin). Les groupes se replient ; changer de regroupement déplie tout.
-- Un clic sur une ligne, ou Entrée sur son élément, sélectionne l'entité sans quitter l'onglet : le panneau de droite permet de corriger et de voir le XML. La sélection vaut aussi dans le graphe et la matrice.
-- Filtres, regroupement et groupes repliés sont gardés dans l'état de la webview.
-- Sous 1150 px, la sévérité se réduit à son symbole et la règle passe à la ligne. Sous 920 px, la colonne Permission est masquée : chaque message cite sa permission, ce qu'un test vérifie sur les fixtures.
-- Ni l'extension ni le protocole n'ont changé : tout vient du message `diagnostics`. La logique est dans `core/view/problemsTable.ts`.
-- Non prévu : tri par colonne, corrections rapides depuis le tableau, anomalies des autres workflows. Le centrage du graphe passe par « Voir dans le graphe » (voir « Recherche et centrage »).
+### Problems table
+- 3rd tab of the `definition.xml` editor, “Problems (n)”: **the open workflow only**. n counts all problems, warnings and infos included, ignoring the filters; a rule set to `off` stays absent.
+- Columns: severity, rule (`ruleId`, as in the settings), element, permission, message, in XML order.
+- Cumulative filters: search (message, rule, element, permission, ignoring case and accents), severity toggles (their count takes the two other filters into account) and rule. The chosen rule is still offered when it no longer has problems.
+- “Group by”: none, severity (from the most to the least severe), rule, element or permission (by first appearance, “No permission” at the end). Groups can be collapsed; changing the grouping expands everything.
+- A click on a row, or Enter on its element, selects the entity without leaving the tab: the right panel allows fixing it and showing the XML. The selection also applies in the graph and the matrix.
+- Filters, grouping and collapsed groups are kept in the webview state.
+- Below 1150 px, the severity shrinks to its symbol and the rule wraps. Below 920 px, the Permission column is hidden: each message names its permission, which a test checks on the fixtures.
+- Neither the extension nor the protocol changed: everything comes from the `diagnostics` message. The logic is in `core/view/problemsTable.ts`.
+- Not planned: sorting by column, quick fixes from the table, problems of other workflows. Centering the graph goes through “Show in the graph” (see “Search and centering”).
 
-### Retour vers workflows.xml
-- Bouton « ← workflows.xml » dans l'en-tête de l'éditeur de `definition.xml`, disponible même sur un XML invalide. Message `openWorkflows`.
-- La cible est le `workflows.xml` du même profil (`../../../workflows.xml`). À défaut, `findFiles("**/workflows.xml")`, avec un choix s'il y en a plusieurs et un message s'il n'y en a aucun.
-- Elle s'ouvre dans l'éditeur nodal, filtre vidé, sur le bloc du workflow, surligné 3 s (message `showWorkflow`, comme après une création). Le workflow est désigné par le **dossier** de la définition (espaces ↔ `_`), pas par son `workflow_id`. S'il n'est cité nulle part, un message le dit.
-- `WorkflowsEditorProvider.show` : une webview masquée est détruite et ne reçoit rien. La demande attend son prochain `ready`. Un éditeur déjà visible reste dans sa colonne.
-- **Limite connue** : depuis un profil sans `workflows.xml`, hors du dossier ouvert, rien n'est trouvé.
+### Back to workflows.xml
+- “← workflows.xml” button in the header of the `definition.xml` editor, available even on invalid XML. `openWorkflows` message.
+- The target is the `workflows.xml` of the same profile (`../../../workflows.xml`). Failing that, `findFiles("**/workflows.xml")`, with a choice if there are several and a message if there are none.
+- It opens in the node editor, with the filter cleared, on the block of the workflow, highlighted for 3 s (`showWorkflow` message, as after a creation). The workflow is designated by the **folder** of the definition (spaces ↔ `_`), not by its `workflow_id`. If it is referenced nowhere, a message says so.
+- `WorkflowsEditorProvider.show`: a hidden webview is destroyed and receives nothing. The request waits for its next `ready`. An already visible editor stays in its column.
+- **Known limitation**: from a profile without `workflows.xml`, outside the open folder, nothing is found.
 
-### Réorganiser le graphe
-- Bouton des contrôles du graphe et menu du fond, même sur un XML invalide (le XML n'est pas touché). Toujours confirmé : les positions et les flèches déviées sont perdues, **sans annulation**.
-- `LayoutStore.reset` n'agit que sur le mode en cours. En `file`, `definition.layout.json` est supprimé, puis recréé au prochain déplacement ; un fichier illisible n'est jamais supprimé, et rien n'est alors redisposé. Des positions restées d'un autre mode sont gardées.
-- Messages `resetLayout`, puis `layout` avec `reset: true` : la webview relance ELK et recadre. Comme à la première ouverture, les nouvelles positions ne sont mémorisées qu'au premier déplacement.
+### Rearranging the graph
+- Button in the graph controls and background menu, even on invalid XML (the XML is not touched). Always confirmed: positions and bent arrows are lost, **with no undo**.
+- `LayoutStore.reset` only acts on the current mode. In `file`, `definition.layout.json` is deleted, then recreated at the next move; an unreadable file is never deleted, and nothing is then laid out again. Positions left over from another mode are kept.
+- Messages `resetLayout`, then `layout` with `reset: true`: the webview runs ELK again and reframes. As at the first opening, the new positions are only stored at the first move.
 
-### Recherche et centrage
-- Champ en haut à gauche du graphe ; Ctrl/Cmd+F y mène sur l'onglet Graphe. États puis transitions, par identifiant, `title` ou traduction chargée (même non affichée), sans casse ni accents. D'abord les identifiants qui commencent par le texte, puis ceux qui le contiennent, puis les autres.
-- Flèches, Entrée ou clic choisissent. Échap vide le champ puis le quitte, sans fermer les chemins.
-- Le résultat est sélectionné et cadré, à l'échelle 1 au plus : l'état, ou les états que relie la transition. Une transition sans flèche est seulement sélectionnée. Les éléments supprimés et les nœuds fantômes ne sont pas cherchés.
-- « Voir dans le graphe », dans les panneaux État et Transition, fait de même depuis la matrice ou le tableau des erreurs.
-- **`fitView` (@xyflow/react 13)** : un `padding` donné en nombre compte en pixels. Les marges sont donc écrites en pourcentage.
-- Non vérifié : Ctrl+F dans un vrai VS Code (essayé dans Chromium).
+### Search and centering
+- Field at the top left of the graph; Ctrl/Cmd+F leads there on the Graph tab. States then transitions, by id, `title` or loaded translation (even if not displayed), ignoring case and accents. First the ids starting with the text, then those containing it, then the others.
+- Arrows, Enter or click choose. Escape clears the field then leaves it, without closing the paths.
+- The result is selected and framed, at scale 1 at most: the state, or the states the transition links. A transition without arrows is only selected. Deleted elements and ghost nodes are not searched.
+- “Show in the graph”, in the State and Transition panels, does the same from the matrix or the problems table.
+- **`fitView` (@xyflow/react 13)**: a `padding` given as a number counts in pixels. Margins are therefore written as percentages.
+- Not checked: Ctrl+F in a real VS Code (tried in Chromium).
 
-### Filtre de la matrice
-- Champs « Permissions » et « États » (identifiant ou titre), sans casse ni accents ; les termes séparés par des virgules s'additionnent. La case d'angle compte « n sur m ».
-- La plage, le clavier, la copie, le collage et le panneau des cases utilisent les mêmes axes (`matrixAxes`, `rangeBetween`) : **aucune case masquée n'est modifiée**. Changer le filtre efface la sélection de cases.
-- Ctrl+C et Ctrl+V dans un champ de filtre restent ceux du navigateur.
-- Les lignes et colonnes supprimées suivent le même filtre. La ligne « + » reste.
-- « Un état » : seul le filtre des permissions vaut. Les actions d'une colonne ne visent alors que les lignes affichées, et leur libellé le dit. « Copier le rôle » prend toujours l'état entier.
-- Les menus d'un en-tête d'état gardent leur portée : l'état entier, et tous les états marqués, même masqués (le libellé donne leur nombre).
-- **Limite connue** : une permission ajoutée, ou un état créé ou renommé, qui ne répond pas au filtre n'apparaît pas ; seul le compte « n sur m » le montre.
+### Matrix filter
+- “Permissions” and “States” fields (id or title), ignoring case and accents; comma-separated terms add up. The corner cell counts “n of m”.
+- The range, the keyboard, copy, paste and the cell panel use the same axes (`matrixAxes`, `rangeBetween`): **no hidden cell is modified**. Changing the filter clears the cell selection.
+- Ctrl+C and Ctrl+V in a filter field remain those of the browser.
+- Deleted rows and columns follow the same filter. The “+” row remains.
+- “One state”: only the permission filter applies. The actions of a column then only target the displayed rows, and their label says so. “Copy role” always takes the whole state.
+- The menus of a state header keep their scope: the whole state, and all marked states, even hidden ones (the label gives their number).
+- **Known limitation**: an added permission, or a created or renamed state, that does not match the filter does not appear; only the “n of m” count shows it.
 
-## Fichiers critiques
-- `src/core/xml/tokenizer.ts` et `tree.ts` : la garantie de préservation du format en dépend.
-- `src/core/edit/primitives.ts` : déduction de l'indentation et suppression par lignes entières.
-- `src/extension/workflowEditor.ts` : synchronisation entre texte, modèle et webview, état d'erreur.
+## Critical files
+- `src/core/xml/tokenizer.ts` and `tree.ts`: the format preservation guarantee depends on them.
+- `src/core/edit/primitives.ts`: indentation inference and removal by whole lines.
+- `src/extension/workflowEditor.ts`: synchronization between text, model and webview, error state.
 
-## Vérification
-- `npm test` (vitest) :
-  - aller-retour octet par octet sur `test/fixtures/**` ;
-  - tests unitaires des primitives et des opérations, chacun vérifiant le diff exact ;
-  - règles de validation sur le vrai `article127_workflow` : les cinq anomalies de la spec sont détectées, ainsi que `invalidate_completion` (transition inexistante référencée par `complete`).
-- Les fichiers ajoutés dans `test/fixtures/real/` sont parcourus automatiquement par l'aller-retour et le balayage des primitives.
-- `npm run test:integration` (@vscode/test-electron) : ouvrir un vrai workflow avec le custom editor, appliquer une opération (renommer un état), vérifier le texte du document et qu'un undo restaure l'original.
-- Manuel (F5, Extension Development Host) :
-  - ouvrir un `definition.xml`, éditer dans le graphe puis vérifier avec `git diff` que seules les lignes visées changent ;
-  - modifier le XML brut à côté pour le rendre invalide : le bandeau apparaît, puis disparaît après correction ;
-  - ouvrir puis sauvegarder sans rien changer : aucun diff.
+## Verification
+- `npm test` (vitest):
+  - byte-for-byte round trip on `test/fixtures/**`;
+  - unit tests of the primitives and operations, each checking the exact diff;
+  - validation rules on the real `article127_workflow`: the five problems of the spec are detected, as well as `invalidate_completion` (missing transition referenced by `complete`).
+- Files added to `test/fixtures/real/` are automatically covered by the round trip and the sweep of the primitives.
+- `npm run test:integration` (@vscode/test-electron): open a real workflow with the custom editor, apply an operation (rename a state), check the document text and that an undo restores the original.
+- Manual (F5, Extension Development Host):
+  - open a `definition.xml`, edit in the graph then check with `git diff` that only the targeted lines change;
+  - modify the raw XML on the side to make it invalid: the banner appears, then disappears after the fix;
+  - open then save without changing anything: no diff.

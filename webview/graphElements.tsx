@@ -20,11 +20,11 @@ import { CHANGE_LABELS, ChangeMark, EntityMark, renameText } from "./ChangeMark"
 import type { Alert } from "./problems";
 import type { GraphLabel } from "./translations";
 
-/** En deçà, un geste sur une capsule est un clic, pas un déplacement. */
+/** Below this, a gesture on a capsule is a click, not a move. */
 const MIN_BEND_DRAG = 3;
 const STRAIGHT: Point = { x: 0, y: 0 };
 
-/** Tailles fixes : ELK et le placement les connaissent sans mesurer le DOM. */
+/** Fixed sizes: ELK and the placement know them without measuring the DOM. */
 export const NODE_SIZE: Size = { width: 200, height: 54 };
 
 export type StateNode = Node<
@@ -36,37 +36,37 @@ export type StateNode = Node<
     alert?: Alert | null;
     marked?: boolean;
     translation?: GraphLabel;
-    /** Départ ou arrivée des chemins affichés. */
+    /** Departure or arrival of the displayed paths. */
     endpoint?: "A" | "B";
-    /** Différence avec le dernier commit. */
+    /** Difference with the last commit. */
     change?: EntityDiff;
   },
   "state"
 >;
-/** La place d'une flèche dans les chemins affichés. */
+/** The place of an arrow in the displayed paths. */
 export type Emphasis = "path-strong" | "on-path" | "dimmed";
-/** `deleted` : l'élément manquant vient d'être supprimé. */
+/** `deleted`: the missing element has just been deleted. */
 export type GhostNode = Node<{ missing: "state" | "transition"; name: string; deleted?: boolean }, "ghost">;
-/** Un état du dernier commit que plus rien ne montre. Ne fait pas partie de la vue. */
+/** A state of the last commit that nothing shows anymore. Not part of the view. */
 export type RemovedNode = Node<{ kind: "state" | "ghost"; name: string }, "removed">;
 export type GraphNode = StateNode | GhostNode | RemovedNode;
 
 export type ArrowEdge = Edge<
   {
-    /** L'identifiant de la transition. */
+    /** The id of the transition. */
     label: string;
     translation?: GraphLabel;
     expression: string | null;
     broken: boolean;
     alert: Alert | null;
-    /** Rang parmi les flèches de même source et de même cible. */
+    /** Rank among the arrows with the same source and target. */
     rank: number;
-    /** Répété ici : les libellés sont en HTML, hors de l'élément de la flèche. */
+    /** Repeated here: labels are in HTML, outside the arrow element. */
     emphasis?: Emphasis;
     change?: PresentKind;
-    /** Pour une flèche supprimée : ce qu'en dit son infobulle. Elle n'a aucune action. */
+    /** For a deleted arrow: what its tooltip says. It has no action. */
     removed?: string;
-    /** Décalage de la capsule, que la flèche suit. */
+    /** Offset of the capsule, which the arrow follows. */
     bend?: Point;
     onBend: (bend: Point) => void;
     onPick: () => void;
@@ -75,7 +75,7 @@ export type ArrowEdge = Edge<
   "arrow"
 >;
 
-// Les flèches partent du bord des nœuds, mais React Flow exige des poignées.
+// Arrows start from the edge of nodes, but React Flow requires handles.
 const targetHandle = <Handle type="target" position={Position.Top} isConnectable={false} />;
 
 function StateBox({ data, selected, isConnectable }: NodeProps<StateNode>) {
@@ -92,7 +92,7 @@ function StateBox({ data, selected, isConnectable }: NodeProps<StateNode>) {
   const { translation } = data;
   const tooltip = [data.title ? `${data.id} : ${data.title}` : data.id];
   if (translation) {
-    tooltip.push(translation.text === null ? "Traduction introuvable" : `Traduction : ${translation.text}`);
+    tooltip.push(translation.text === null ? "Translation not found" : `Translation: ${translation.text}`);
   }
   if (change) {
     tooltip.push(renameText(change) ?? CHANGE_LABELS[change.kind]);
@@ -100,12 +100,12 @@ function StateBox({ data, selected, isConnectable }: NodeProps<StateNode>) {
   return (
     <div className={classes} title={tooltip.join("\n")}>
       {targetHandle}
-      {/* Visible au survol : on en tire une flèche vers un état. */}
+      {/* Visible on hover: drag from it to draw an arrow to a state. */}
       <Handle
         type="source"
         position={Position.Bottom}
         isConnectable={isConnectable}
-        title="Tirer vers un état pour créer une flèche"
+        title="Drag to a state to create an arrow"
       />
       {!translation ? (
         <>
@@ -118,7 +118,7 @@ function StateBox({ data, selected, isConnectable }: NodeProps<StateNode>) {
         <span className="node-translation">{translation.text}</span>
       )}
       {data.initial && <span className="badge initial-badge">initial</span>}
-      {data.duplicate && <span className="badge duplicate-badge">doublon</span>}
+      {data.duplicate && <span className="badge duplicate-badge">duplicate</span>}
       {data.endpoint && <span className="badge endpoint-badge">{data.endpoint}</span>}
       {data.alert && <AlertIcon alert={data.alert} className="node-alert" />}
       {change && <EntityMark diff={change} className="node-change" />}
@@ -127,11 +127,11 @@ function StateBox({ data, selected, isConnectable }: NodeProps<StateNode>) {
 }
 
 function GhostBox({ data }: NodeProps<GhostNode>) {
-  const missing = data.missing === "state" ? "État introuvable" : "Transition introuvable";
-  const removed = data.missing === "state" ? "État supprimé" : "Transition supprimée";
-  const what = data.deleted ? `${removed} (encore référencé${data.missing === "state" ? "" : "e"})` : missing;
+  const missing = data.missing === "state" ? "State not found" : "Transition not found";
+  const removed = data.missing === "state" ? "Deleted state" : "Deleted transition";
+  const what = data.deleted ? `${removed} (still referenced)` : missing;
   return (
-    <div className={data.deleted ? "node ghost removed" : "node ghost"} title={`${what} : ${data.name}`}>
+    <div className={data.deleted ? "node ghost removed" : "node ghost"} title={`${what}: ${data.name}`}>
       {targetHandle}
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
       <span className="node-id">{data.name}</span>
@@ -142,9 +142,9 @@ function GhostBox({ data }: NodeProps<GhostNode>) {
 }
 
 function RemovedBox({ data }: NodeProps<RemovedNode>) {
-  const what = data.kind === "state" ? "État supprimé" : "Cible introuvable supprimée";
+  const what = data.kind === "state" ? "Deleted state" : "Deleted missing target";
   return (
-    <div className="node removed" title={`${what} : ${data.name}`}>
+    <div className="node removed" title={`${what}: ${data.name}`}>
       {targetHandle}
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
       <span className="node-id removed-text">{data.name}</span>
@@ -157,8 +157,8 @@ function RemovedBox({ data }: NodeProps<RemovedNode>) {
 const boxOf = (node: InternalNode): Box => ({ ...node.internals.positionAbsolute, ...NODE_SIZE });
 
 /**
- * Glissement d'une capsule. `preview` suit le pointeur ; `onBend` reçoit le
- * décalage au relâchement. `onClick` ignore le clic qui termine un glissement.
+ * Dragging of a capsule. `preview` follows the pointer; `onBend` receives the
+ * offset on release. `onClick` ignores the click that ends a drag.
  */
 function useBendDrag(bend: Point, onBend: (bend: Point) => void, onPick: () => void) {
   const { getZoom } = useReactFlow();
@@ -212,12 +212,12 @@ function useBendDrag(bend: Point, onBend: (bend: Point) => void, onPick: () => v
         }
       },
       onPointerCancel: cancel,
-      // Après `pointerup`, le geste est déjà terminé.
+      // After `pointerup`, the gesture is already over.
       onLostPointerCapture: cancel,
       onClick: (event: MouseEvent) => {
         if (dragged.current) {
           dragged.current = false;
-          // Sans quoi `onEdgeClick` sélectionnerait la transition.
+          // Otherwise `onEdgeClick` would select the transition.
           event.stopPropagation();
           return;
         }
@@ -251,7 +251,7 @@ function Arrow({ source, target, data, selected, markerEnd }: EdgeProps<ArrowEdg
   ]
     .filter(Boolean)
     .join(" ");
-  const tooltip = [...(data.alert?.messages ?? []), data.expression ? `Guard : ${data.expression}` : data.label];
+  const tooltip = [...(data.alert?.messages ?? []), data.expression ? `Guard: ${data.expression}` : data.label];
   if (translation?.text) {
     tooltip.unshift(`${data.label} : ${translation.text}`);
   }
@@ -288,7 +288,7 @@ function Arrow({ source, target, data, selected, markerEnd }: EdgeProps<ArrowEdg
           onContextMenu={data.onMenu}
         >
           {data.expression && (
-            <span className="guard-icon" aria-label="guard avec expression">
+            <span className="guard-icon" aria-label="guard with expression">
               ƒ
             </span>
           )}

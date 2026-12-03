@@ -3,7 +3,7 @@ import { attributeValue, parseXml, textContent, usualIndent, walk } from "../../
 import { find, fixtureVariants, load } from "./helpers";
 
 describe("parseXml", () => {
-  it.each(fixtureVariants)("donne des plages cohérentes pour %s", (_, read) => {
+  it.each(fixtureVariants)("gives consistent ranges for %s", (_, read) => {
     const text = read();
     const document = parseXml(text);
     const lines = text.replace(/^﻿/, "").split("\n");
@@ -32,24 +32,24 @@ describe("parseXml", () => {
     }
   });
 
-  it("reste sérialisable en JSON", () => {
+  it("stays JSON-serializable", () => {
     const { root } = load("synthetic.xml");
     expect(JSON.parse(JSON.stringify(root))).toEqual(root);
   });
 
-  it("décode les attributs et les textes comme un parseur XML", () => {
+  it("decodes attributes and texts like an XML parser", () => {
     const document = parseXml('<a b="x\r\n\ty&#10;&#x26;amp;">1\r\n&lt;2<![CDATA[ &amp;\r\n]]></a>');
     expect(attributeValue(document.root, "b")).toBe("x  y\n&amp;");
     expect(textContent(document, document.root)).toBe("1\n<2 &amp;\n");
   });
 
-  it("reproduit l'indentation propre à chaque couple parent-enfant", () => {
+  it("reproduces the indentation specific to each parent-child pair", () => {
     const document = load("real/ticket_workflow/definition.xml");
     expect(usualIndent(document, "state", "permission-map")).toBe(" ");
     expect(usualIndent(document, "guard", "guard-permission")).toBe("  ");
-    // Couple absent du fichier : on suit les autres enfants de <guard>.
+    // Pair absent from the file: we follow the other children of <guard>.
     expect(usualIndent(document, "guard", "guard-expression")).toBe("  ");
-    // Parent absent du fichier : on suit le fichier entier.
+    // Parent absent from the file: we follow the whole file.
     expect(usualIndent(document, "worklist", "match")).toBe(" ");
     expect(find(document.root, "guard").lineIndent).toBe("  ");
   });

@@ -1,15 +1,15 @@
-// Lecture des fichiers gettext `.po`. Seules sont gardées les entrées que gettext
-// utiliserait pour un msgid sans contexte.
+// Reading of gettext `.po` files. Only the entries gettext would use for a msgid
+// without context are kept.
 
 export interface PoMessage {
   text: string;
-  /** Ligne du msgid, à partir de 1. */
+  /** Line of the msgid, starting at 1. */
   line: number;
 }
 
-/** Décode selon le `charset` de l'en-tête ; en UTF-8 s'il manque ou n'est pas reconnu. */
+/** Decodes according to the header `charset`; as UTF-8 if it is missing or not recognized. */
 export function decodePo(bytes: Uint8Array): string {
-  // L'en-tête est en ASCII : cette première lecture suffit à le trouver.
+  // The header is in ASCII: this first read is enough to find it.
   const charset = /"Content-Type:[^"\n]*charset=([\w.:-]+)/i.exec(new TextDecoder("latin1").decode(bytes))?.[1];
   return decoderFor(charset ?? "utf-8").decode(bytes);
 }
@@ -26,7 +26,7 @@ type Field = "context" | "id" | "plural" | "translation";
 
 interface Entry {
   fields: Partial<Record<Field, string>>;
-  /** Le champ que prolongent les chaînes suivantes. */
+  /** The field that the following strings extend. */
   last?: Field;
   line: number;
   fuzzy: boolean;
@@ -43,9 +43,9 @@ const KEYWORDS: Record<string, Field> = {
 };
 
 /**
- * Les traductions par msgid. Sont écartées les entrées sans traduction, `fuzzy`,
- * avec contexte, au pluriel, obsolètes ou mal formées, et l'en-tête. Pour un
- * msgid répété, la première entrée utilisable l'emporte.
+ * The translations by msgid. Discarded: entries without translation, `fuzzy`,
+ * with a context, plural, obsolete or malformed ones, and the header. For a
+ * repeated msgid, the first usable entry wins.
  */
 export function parsePo(text: string): Map<string, PoMessage> {
   const found = new Map<string, PoMessage>();
@@ -69,7 +69,7 @@ export function parsePo(text: string): Map<string, PoMessage> {
         return;
       }
       if (line.startsWith("#")) {
-        // Après une traduction, un commentaire ouvre l'entrée suivante.
+        // After a translation, a comment opens the next entry.
         if (entry.fields.translation !== undefined) {
           flush();
         }
@@ -93,7 +93,7 @@ export function parsePo(text: string): Map<string, PoMessage> {
         return;
       }
       const field = KEYWORDS[match[1]!]!;
-      // Les entrées ne sont pas toujours séparées par une ligne vide.
+      // Entries are not always separated by an empty line.
       if ((field === "id" || field === "context") && entry.fields.id !== undefined) {
         flush();
       }
@@ -113,7 +113,7 @@ export function parsePo(text: string): Map<string, PoMessage> {
 
 const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r", a: "\x07", b: "\b", f: "\f", v: "\v" };
 
-/** Le contenu d'une chaîne entre guillemets ; `undefined` si elle est mal formée. */
+/** The content of a quoted string; `undefined` if it is malformed. */
 function unquote(quoted: string): string | undefined {
   if (!/^"(?:[^"\\]|\\.)*"$/.test(quoted)) {
     return undefined;

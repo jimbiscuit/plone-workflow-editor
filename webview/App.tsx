@@ -36,9 +36,9 @@ type Message<T extends ExtensionToWebview["type"]> = Extract<ExtensionToWebview,
 type Tab = "graph" | "matrix" | "problems";
 
 const TABS: [Tab, string][] = [
-  ["graph", "Graphe"],
-  ["matrix", "Matrice"],
-  ["problems", "Erreurs"],
+  ["graph", "Graph"],
+  ["matrix", "Matrix"],
+  ["problems", "Problems"],
 ];
 
 export function App() {
@@ -58,28 +58,28 @@ export function App() {
   const [tab, setTab] = useState<Tab>(() => persistedState().tab ?? "graph");
   const [clipboard, setClipboard] = useState<PermissionClipboard | null>(null);
   const [marked, setMarked] = useState<string[]>([]);
-  /** Une variable créée, jusqu'à ce que le panneau du workflow l'ait montrée. */
+  /** A created variable, until the workflow panel has shown it. */
   const [createdVariable, setCreatedVariable] = useState<string | null>(null);
   const variableShown = useCallback(() => setCreatedVariable(null), []);
-  /** À part de la sélection multiple : on consulte des entités sans quitter les chemins. */
+  /** Apart from the multiple selection: entities can be viewed without leaving the paths. */
   const [paths, setPaths] = useState<PathQuery | null>(null);
   const [cursor, setCursor] = useState<MatrixCursor | null>(null);
-  /** Ce que le graphe doit cadrer, une seule fois. */
+  /** What the graph must frame, only once. */
   const [reveal, setReveal] = useState<EntityRef | null>(null);
   const revealed = useCallback(() => setReveal(null), []);
   const [matrixMode, setMatrixMode] = useState<MatrixMode>(() => persistedState().matrixMode ?? "all");
   const [matrixFilter, setMatrixFilter] = useState<MatrixFilter>(() => persistedState().matrixFilter ?? NO_FILTER);
-  /** Filtres et regroupement du tableau des erreurs. */
+  /** Filters and grouping of the problems table. */
   const [problemsQuery, setProblemsQuery] = useState<ProblemsQuery>(() => ({
     ...DEFAULT_QUERY,
     ...persistedState().problemsQuery,
   }));
   const [roleState, setRoleState] = useState<string | null>(() => persistedState().roleState ?? null);
-  /** Les rôles vus dans le fichier. Un rôle dont on retire le dernier usage y reste. */
+  /** The roles seen in the file. A role whose last use is removed stays there. */
   const [fileRoles, setFileRoles] = useState<string[]>([]);
-  /** Les colonnes ajoutées par « + », dans leur ordre d'ajout. */
+  /** The columns added with “+”, in the order they were added. */
   const [addedRoles, setAddedRoles] = useState<string[]>([]);
-  // Une colonne ajoutée reste à la fin, même une fois son rôle écrit dans le fichier.
+  // An added column stays at the end, even once its role is written in the file.
   const roles = useMemo(
     () => [...fileRoles.filter((role) => !addedRoles.includes(role)), ...addedRoles],
     [fileRoles, addedRoles],
@@ -90,12 +90,12 @@ export function App() {
     }
   };
 
-  // Choisir une entité quitte la sélection de cases : son panneau la remplace.
+  // Choosing an entity leaves the cell selection: its panel replaces it.
   const select = useCallback((ref: EntityRef) => {
     setCursor(null);
     setSelection(ref);
     persist({ selection: ref });
-    // La grille des rôles suit le dernier état choisi, et ses renommages.
+    // The role grid follows the last chosen state, and its renames.
     if (ref.kind === "state") {
       setRoleState(ref.key);
       persist({ roleState: ref.key });
@@ -112,7 +112,7 @@ export function App() {
     persist({ matrixMode: next });
   }, []);
 
-  // La sélection de cases ne survit pas à un filtre : une partie pourrait en être masquée.
+  // The cell selection does not survive a filter: part of it could be hidden.
   const filterMatrix = useCallback((next: MatrixFilter) => {
     setCursor(null);
     setMatrixFilter(next);
@@ -145,7 +145,7 @@ export function App() {
     (ref: EntityRef) => {
       select(ref);
       show("graph");
-      // Un nouvel objet : redemander le même élément le recadre.
+      // A new object: asking for the same element again reframes it.
       setReveal({ ...ref });
     },
     [select, show],
@@ -173,7 +173,7 @@ export function App() {
           setTranslations(message.translations);
           break;
         case "parseError":
-          // Le dernier graphe valide reste affiché.
+          // The last valid graph stays displayed.
           setError(message);
           break;
         case "layout":
@@ -196,18 +196,18 @@ export function App() {
 
   const editable = error === undefined;
   const form = useMemo(() => ({ disabled: !editable, revision }), [editable, revision]);
-  // Un état disparu du XML quitte la sélection multiple.
+  // A state gone from the XML leaves the multiple selection.
   const present = useMemo(
     () => marked.filter((key) => view?.states.some((state) => state.key === key)),
     [marked, view],
   );
-  // Les chemins se taisent tant qu'une de leurs extrémités manque (supprimée ou renommée).
+  // The paths stay silent as long as one of their ends is missing (deleted or renamed).
   const shownPaths = useMemo(
     () =>
       paths && [paths.from, paths.to].every((key) => view?.states.some((state) => state.key === key)) ? paths : null,
     [paths, view],
   );
-  // Les mêmes pour la matrice et pour le panneau de ses cases.
+  // The same ones for the matrix and for the panel of its cells.
   const axes = useMemo(() => view && matrixAxes(view, matrixFilter), [view, matrixFilter]);
   const range =
     tab === "matrix" && matrixMode === "all" && axes && cursor
@@ -225,12 +225,12 @@ export function App() {
                   <button
                     type="button"
                     className="back"
-                    title="Voir ce workflow dans workflows.xml"
+                    title="Show this workflow in workflows.xml"
                     onClick={() => postMessage({ type: "openWorkflows" })}
                   >
                     ← workflows.xml
                   </button>
-                  <h1>{init?.fileName ?? "Chargement…"}</h1>
+                  <h1>{init?.fileName ?? "Loading…"}</h1>
                   {view && (
                     <nav className="tabs" role="tablist">
                       {TABS.map(([name, label]) => (
@@ -242,7 +242,7 @@ export function App() {
                     </nav>
                   )}
                   <span className="clipboard-status" role="status">
-                    {clipboard && `Copié : ${describeClipboard(clipboard)}`}
+                    {clipboard && `Copied: ${describeClipboard(clipboard)}`}
                   </span>
                   {view && translations && (
                     <TranslationControls
@@ -260,14 +260,14 @@ export function App() {
                     />
                   )}
                   <button type="button" onClick={() => postMessage({ type: "openAsXml" })}>
-                    Ouvrir le XML
+                    Open the XML
                   </button>
                 </header>
                 {error && (
                   <InvalidBanner
                     line={error.line}
                     message={error.message}
-                    shown={tab === "problems" ? "tableau" : "graphe"}
+                    shown={tab === "problems" ? "table" : "graph"}
                     stale={view !== undefined}
                   />
                 )}
@@ -277,7 +277,7 @@ export function App() {
                       <OrphanList view={view} problems={problems} selection={selection} onSelect={select} />
                     )}
                     <div className="center">
-                      {/* Masqué mais monté : le graphe garde ses dimensions et ses positions. */}
+                      {/* Hidden but mounted: the graph keeps its dimensions and positions. */}
                       <div className={tab === "graph" ? "layer" : "layer hidden"} inert={tab !== "graph"}>
                         <Graph
                           view={view}

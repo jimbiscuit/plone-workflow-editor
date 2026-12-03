@@ -1,9 +1,9 @@
 # TODO
 
-- [x] Pouvoir ajouer des variable
-- [x] avoir un panneau qui affiche toute les erreur dans un tableau avec filtre et group by
-- [x] Une fleche depuis un definition.xml pour aller sur le workflow.xml
-- [x] Signaler deux permission-maps d'une même permission
-- [x] Réorganiser le graphe
-- [x] Chercher et centrer dans le graphe
-- [x] Filtrer la matrice
+- [x] Be able to add variables
+- [x] Have a panel showing all the problems in a table, with filter and group by
+- [x] An arrow from a definition.xml to go to workflow.xml
+- [x] Report two permission-maps for the same permission
+- [x] Rearrange the graph
+- [x] Search and center in the graph
+- [x] Filter the matrix

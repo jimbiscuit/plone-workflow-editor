@@ -1,16 +1,16 @@
-// Sans cela, un renommage s'afficherait comme une suppression et un ajout, avec
-// toutes les flèches de l'élément. N'est retenu qu'un renommage sans équivoque : tout
-// est identique sauf l'identifiant.
+// Without this, a rename would show up as a deletion plus an addition, along with
+// all the arrows of the element. Only unambiguous renames are kept: everything is
+// identical except the id.
 
 import { type DiffSide, diffState, diffTransition, entries, type StateEntry, type TransitionEntry } from "./workflowDiff";
 
-/** Clés au commit → clés courantes. Un élément renommé a pour clé son identifiant. */
+/** Committed keys → current keys. A renamed element has its id as key. */
 export interface Renames {
   states: Map<string, string>;
   transitions: Map<string, string>;
 }
 
-/** Les éléments dont l'identifiant, sans homonyme, n'existe que de ce côté. */
+/** Elements whose id, with no namesake, exists on this side only. */
 function alone<T extends { view: { id: string } }>(side: Map<string, T>, other: Map<string, T>): T[] {
   const counts = new Map<string, number>();
   for (const { view } of side.values()) {
@@ -20,7 +20,7 @@ function alone<T extends { view: { id: string } }>(side: Map<string, T>, other: 
   return [...side.values()].filter(({ view }) => counts.get(view.id) === 1 && !taken.has(view.id));
 }
 
-/** Ajoute à `renames` les paires qui n'ont qu'une correspondance possible. Vrai s'il y en a. */
+/** Adds to `renames` the pairs that have only one possible match. True if there are any. */
 function pair<T extends { view: { key: string } }>(
   renames: Map<string, string>,
   removed: readonly T[],
@@ -78,7 +78,7 @@ export function findRenames(base: DiffSide, current: DiffSide): Renames {
     );
   };
 
-  // Un renommage peut en révéler un autre : un état et la transition qui le vise.
+  // One rename can reveal another: a state and the transition that targets it.
   let found = true;
   while (found) {
     const states = pair(

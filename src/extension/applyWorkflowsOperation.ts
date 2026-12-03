@@ -18,18 +18,18 @@ import { type CreationContext, createWorkflow } from "./createWorkflow";
 import { allDefinitions } from "./definitionLocator";
 
 export interface WorkflowsContext extends CreationContext {
-  /** La mémoire des formes de ce document (voir `Shapes`) ; complétée après chaque écriture. */
+  /** The memory of the shapes of this document (see `Shapes`); completed after each write. */
   shapes: Map<string, string> & Shapes;
 }
 
 export interface WorkflowsOutcome {
-  /** Le workflow qui vient d'être créé. */
+  /** The workflow that has just been created. */
   created?: string;
 }
 
 /**
- * Comme `runOperation` : saisies et confirmations, puis un seul `WorkspaceEdit`
- * calculé sur le texte du moment. `workflows.xml` n'est jamais sauvegardé.
+ * Like `runOperation`: inputs and confirmations, then a single `WorkspaceEdit`
+ * computed on the current text. `workflows.xml` is never saved.
  */
 export async function runWorkflowsOperation(
   document: vscode.TextDocument,
@@ -51,10 +51,10 @@ export async function runWorkflowsOperation(
       return {};
     }
 
-    // Le XML a pu changer pendant les saisies : tout est recalculé sur le texte courant.
+    // The XML may have changed during the inputs: everything is recomputed on the current text.
     const { parsed, tool } = read(document);
     if (workflowsImpact(tool, operation) !== workflowsImpact(before.tool, operation)) {
-      throw new OperationError("Le XML a changé pendant la confirmation. Recommencez.");
+      throw new OperationError("The XML changed during the confirmation. Try again.");
     }
     const { edits, shape } = planWorkflowsOperation(parsed, tool, operation, shapes);
     if (edits.length > 0) {
@@ -64,7 +64,7 @@ export async function runWorkflowsOperation(
       }
     }
   } catch (error) {
-    reportFailure(error, prompts, "les workflows");
+    reportFailure(error, prompts, "the workflows");
   }
   return {};
 }
@@ -74,14 +74,14 @@ function read(document: vscode.TextDocument) {
   return { parsed, tool: buildWorkflowTool(parsed) };
 }
 
-/** Demande ce qui manque à la requête. `undefined` : l'utilisateur renonce. */
+/** Asks for what the request is missing. `undefined`: the user gives up. */
 async function complete(
   { parsed, tool }: ReturnType<typeof read>,
   request: Exclude<WorkflowsRequest, { type: "createWorkflow" }>,
   context: WorkflowsContext,
 ): Promise<WorkflowsOperation | undefined> {
   const { prompts } = context;
-  /** Ceux que cite le fichier, et ceux qui ont un `definition.xml`. */
+  /** Those the file refers to, and those that have a `definition.xml`. */
   const known = async () => [
     ...new Set([
       ...citedWorkflows(buildWorkflowsView(parsed, tool)),
@@ -92,11 +92,11 @@ async function complete(
   switch (request.type) {
     case "moveType": {
       const { typeId } = typeAt(tool, request.key);
-      const chosen = await askWorkflow(prompts, `Workflow du type « ${typeId} »`, await known(), request.from);
+      const chosen = await askWorkflow(prompts, `Workflow of type “${typeId}”`, await known(), request.from);
       return chosen && { type: "assignType", key: request.key, from: request.from, to: chosen.id };
     }
     case "addType": {
-      const typeId = await prompts.input("Nouveau type de contenu (type_id)", "", (value) =>
+      const typeId = await prompts.input("New content type (type_id)", "", (value) =>
         typeIdError(tool, value),
       );
       if (typeId === undefined) {
@@ -105,14 +105,14 @@ async function complete(
       if (request.workflowId !== undefined) {
         return { type: "addType", typeId, workflowId: request.workflowId };
       }
-      const chosen = await askWorkflow(prompts, `Workflow du type « ${typeId} »`, await known(), undefined);
+      const chosen = await askWorkflow(prompts, `Workflow of type “${typeId}”`, await known(), undefined);
       return chosen && { type: "addType", typeId, workflowId: chosen.id };
     }
     case "removeType": {
       const confirmed = await prompts.confirm(
-        `Supprimer le type « ${typeAt(tool, request.key).typeId} » de <bindings> ?`,
+        `Delete type “${typeAt(tool, request.key).typeId}” from <bindings>?`,
         workflowsImpact(tool, request)!,
-        "Supprimer",
+        "Delete",
       );
       return confirmed ? request : undefined;
     }
@@ -122,9 +122,8 @@ async function complete(
 }
 
 /**
- * Un des workflows connus, un identifiant saisi, ou « Sans workflow » (`id`
- * vaut alors `null`). `current`, celui d'aujourd'hui, n'est pas proposé :
- * `undefined` pour un nouveau type.
+ * One of the known workflows, a typed id, or “No workflow” (`id` is then
+ * `null`). `current`, today's one, is not offered: `undefined` for a new type.
  */
 async function askWorkflow(
   prompts: Prompts,
@@ -132,14 +131,14 @@ async function askWorkflow(
   known: string[],
   current: string | null | undefined,
 ): Promise<{ id: string | null } | undefined> {
-  const typed = Symbol("autre");
+  const typed = Symbol("other");
   const chosen = await prompts.pick<{ id: string | null | typeof typed }>(title, [
     ...known
       .filter((id) => id !== current)
       .sort((a, b) => a.localeCompare(b))
       .map((id) => ({ label: id, value: { id } })),
-    { label: "$(edit) Autre identifiant…", value: { id: typed } },
-    ...(current === null ? [] : [{ label: "$(circle-slash) Sans workflow", value: { id: null } }]),
+    { label: "$(edit) Other id…", value: { id: typed } },
+    ...(current === null ? [] : [{ label: "$(circle-slash) No workflow", value: { id: null } }]),
   ]);
   if (!chosen) {
     return undefined;

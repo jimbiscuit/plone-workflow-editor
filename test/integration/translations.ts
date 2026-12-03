@@ -6,7 +6,7 @@ import { DIAGNOSTIC_SOURCE } from "../../src/extension/diagnostics";
 import { type DocumentTranslations, TranslationStore } from "../../src/extension/translationStore";
 
 const TIMEOUT_MS = 30_000;
-/** La surveillance d'un dossier démarre à retardement. */
+/** Watching a folder starts with a delay. */
 const WATCHER_START_MS = 2000;
 
 const XML = [
@@ -40,12 +40,12 @@ const pause = (delay: number) => new Promise((done) => setTimeout(done, delay));
 async function until(what: string, done: () => boolean): Promise<void> {
   const deadline = Date.now() + TIMEOUT_MS;
   while (!done()) {
-    assert.ok(Date.now() < deadline, `attendu en vain : ${what}`);
+    assert.ok(Date.now() < deadline, `waited in vain for: ${what}`);
     await pause(100);
   }
 }
 
-/** Les fichiers PO d'une arborescence de paquet, avec les vrais surveillants de VS Code. */
+/** The PO files of a package tree, with the real VS Code watchers. */
 export async function checkTranslations(directory: string): Promise<void> {
   const source = join(directory, "translations", "src", "pkg");
   const definition = join(source, "profiles/default/workflows/demo/definition.xml");
@@ -70,37 +70,37 @@ export async function checkTranslations(directory: string): Promise<void> {
     (key === "deposit" ? view()?.states : view()?.transitions)?.[key]?.hits.map(({ text }) => text);
 
   try {
-    await until("le premier chargement", () => view() !== undefined);
+    await until("the first load", () => view() !== undefined);
     assert.equal(view()!.language, "fr");
     assert.deepEqual(view()!.languages, ["fr"]);
     assert.deepEqual(textOf("deposit"), ["Dépôt", "Dépôt (urban)"]);
     assert.deepEqual(textOf("authorize_FT"), ["Autoriser"]);
-    console.log("ok - traductions : le dossier locales d'un paquet est trouvé, plone.po d'abord");
+    console.log("ok - translations: the locales folder of a package is found, plone.po first");
 
     await pause(WATCHER_START_MS);
     await write(join(french, "plone.po"), po({ deposit: "Dépôt modifié" }));
-    await until("la modification d'un .po", () => textOf("deposit")?.[0] === "Dépôt modifié");
-    console.log("ok - traductions : un .po modifié est relu");
+    await until("the modification of a .po", () => textOf("deposit")?.[0] === "Dépôt modifié");
+    console.log("ok - translations: a modified .po is re-read");
 
     await write(join(source, "locales/nl/LC_MESSAGES/plone.po"), po({ deposit: "Aanvraag" }));
-    await until("une nouvelle langue", () => view()?.languages.join() === "fr,nl");
+    await until("a new language", () => view()?.languages.join() === "fr,nl");
     await store.setPreferredLanguage("nl");
-    await until("le changement de langue", () => textOf("deposit")?.[0] === "Aanvraag");
+    await until("the language change", () => textOf("deposit")?.[0] === "Aanvraag");
     assert.deepEqual(textOf("authorize_FT"), []);
     assert.equal(new TranslationStore(state).preferredLanguage, "nl");
-    console.log("ok - traductions : une langue ajoutée est proposée, et le choix est mémorisé");
+    console.log("ok - translations: an added language is offered, and the choice is stored");
 
     await rm(join(source, "locales"), { recursive: true });
-    await until("la suppression de locales", () => view()?.language === null);
+    await until("the deletion of locales", () => view()?.language === null);
     await pause(WATCHER_START_MS);
-    // Un `locales` plus proche, créé après coup.
+    // A closer `locales`, created afterwards.
     const near = join(source, "profiles/locales/fr/LC_MESSAGES/plone.po");
     await write(near, po({ deposit: "Tardif" }));
-    await until("la création d'un locales", () => textOf("deposit")?.[0] === "Tardif");
-    assert.equal(view()!.language, "fr", "langue de repli");
-    assert.equal(store.preferredLanguage, "nl", "un repli ne remplace pas le choix");
+    await until("the creation of a locales", () => textOf("deposit")?.[0] === "Tardif");
+    assert.equal(view()!.language, "fr", "fallback language");
+    assert.equal(store.preferredLanguage, "nl", "a fallback does not replace the choice");
     assert.deepEqual(warnings, []);
-    console.log("ok - traductions : un dossier locales supprimé, puis créé après coup, est suivi");
+    console.log("ok - translations: a locales folder deleted, then created afterwards, is followed");
   } finally {
     held.release();
     store.dispose();
@@ -109,7 +109,7 @@ export async function checkTranslations(directory: string): Promise<void> {
   await checkMissingDiagnostics(uri, join(source, "profiles/locales/fr/LC_MESSAGES/plone.po"));
 }
 
-/** La validation, sans graphe : les traductions introuvables sont des erreurs. */
+/** Validation, without a graph: missing translations are errors. */
 async function checkMissingDiagnostics(uri: vscode.Uri, file: string): Promise<void> {
   const missing = () =>
     vscode.languages
@@ -118,14 +118,14 @@ async function checkMissingDiagnostics(uri: vscode.Uri, file: string): Promise<v
   const lines = () => missing().map(({ range }) => range.start.line + 1);
   await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
   try {
-    // `deposit` est traduit, pas `authorize` (ligne 6).
-    await until("l'erreur de traduction", () => lines().join() === "6");
+    // `deposit` is translated, not `authorize` (line 6).
+    await until("the translation error", () => lines().join() === "6");
     assert.equal(missing()[0]!.severity, vscode.DiagnosticSeverity.Error);
-    assert.match(missing()[0]!.message, /Traduction introuvable \(fr\).*authorize/);
+    assert.match(missing()[0]!.message, /Translation not found \(fr\).*authorize/);
     await pause(WATCHER_START_MS);
     await write(file, po({ deposit: "Tardif", authorize: "Autoriser" }));
-    await until("la disparition de l'erreur", () => missing().length === 0);
-    console.log("ok - traductions : l'onglet Problèmes signale les msgid absents, et suit les .po");
+    await until("the disappearance of the error", () => missing().length === 0);
+    console.log("ok - translations: the Problems tab reports missing msgids, and follows the .po");
   } finally {
     await vscode.commands.executeCommand("workbench.action.closeAllEditors");
   }

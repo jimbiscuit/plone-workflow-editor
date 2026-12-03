@@ -3,7 +3,7 @@ import type { DefinitionStatus } from "../core/protocol";
 import { DEFINITION_VIEW_TYPE } from "../core/viewType";
 import type { Prompts } from "./applyOperation";
 
-/** Les fichiers d'une sorte dans le dossier ouvert ; remplacée dans les tests d'intégration. */
+/** The files of one kind in the open folder; replaced in integration tests. */
 export type WorkspaceSearch = () => Thenable<vscode.Uri[]>;
 
 export const searchWorkspace: WorkspaceSearch = () =>
@@ -11,17 +11,17 @@ export const searchWorkspace: WorkspaceSearch = () =>
 
 export const searchWorkflowsXml: WorkspaceSearch = () => vscode.workspace.findFiles("**/workflows.xml");
 
-/** Les `definition.xml` connus, par nom de dossier. */
+/** The known `definition.xml` files, by folder name. */
 export interface Definitions {
-  /** Ceux de `workflows/`, à côté de `workflows.xml`. */
+  /** Those of `workflows/`, next to `workflows.xml`. */
   profile: Map<string, vscode.Uri>;
   workspace: Map<string, vscode.Uri[]>;
 }
 
 /**
- * Le dossier d'un workflow porte son nom dans le portail (celui qu'emploie
- * `workflows.xml`), les espaces devenant des `_`. Son `workflow_id` peut
- * différer. `undefined` pour un nom qui ne peut pas être un dossier.
+ * The folder of a workflow has its name in the portal (the one `workflows.xml`
+ * uses), with spaces becoming `_`. Its `workflow_id` may differ. `undefined`
+ * for a name that cannot be a folder.
  */
 export function folderName(workflowId: string): string | undefined {
   const name = workflowId.replace(/ /g, "_");
@@ -60,7 +60,7 @@ async function profileDefinitions(workflowsXml: vscode.Uri): Promise<Map<string,
   return new Map(definitions.filter((entry) => entry !== undefined));
 }
 
-/** Tous les fichiers connus, chacun une fois, par nom de dossier : les sources d'une copie. */
+/** All known files, each one once, by folder name: the sources of a copy. */
 export function allDefinitions({ profile, workspace }: Definitions): { folder: string; uri: vscode.Uri }[] {
   const local = new Set([...profile.values()].map(String));
   return [
@@ -71,7 +71,7 @@ export function allDefinitions({ profile, workspace }: Definitions): { folder: s
   ].sort((a, b) => a.folder.localeCompare(b.folder) || a.uri.path.localeCompare(b.uri.path));
 }
 
-/** Les fichiers d'un workflow : celui du même profil prime sur les autres. */
+/** The files of a workflow: the one of the same profile takes precedence over the others. */
 function candidates(definitions: Definitions, workflowId: string): vscode.Uri[] {
   const folder = folderName(workflowId);
   if (folder === undefined) {
@@ -89,7 +89,7 @@ export function definitionStatus(definitions: Definitions, workflowId: string): 
   return candidates(definitions, workflowId).length > 0 ? "workspace" : "missing";
 }
 
-/** Ouvre un workflow dans l'éditeur nodal. S'il y a plusieurs fichiers, demande lequel. */
+/** Opens a workflow in the node editor. If there are several files, asks which one. */
 export async function openWorkflow(
   definitions: Definitions,
   workflowId: string,
@@ -98,7 +98,7 @@ export async function openWorkflow(
   const found = candidates(definitions, workflowId);
   if (found.length === 0) {
     prompts.info(
-      `Aucun definition.xml trouvé pour « ${workflowId} », ni à côté de workflows.xml ni dans le dossier ouvert. Il vient peut-être d'un autre paquet.`,
+      `No definition.xml found for “${workflowId}”, neither next to workflows.xml nor in the open folder. It may come from another package.`,
     );
     return;
   }
@@ -106,7 +106,7 @@ export async function openWorkflow(
     found.length === 1
       ? found[0]
       : await prompts.pick(
-          `Plusieurs definition.xml pour « ${workflowId} »`,
+          `Several definition.xml files for “${workflowId}”`,
           found.map((uri) => ({ label: vscode.workspace.asRelativePath(uri), value: uri })),
         );
   if (target) {
@@ -115,8 +115,8 @@ export async function openWorkflow(
 }
 
 /**
- * Le `workflows.xml` du profil d'une définition (`<profil>/workflows/<dossier>/definition.xml`),
- * sinon un de ceux du dossier ouvert. S'il y en a plusieurs, demande lequel.
+ * The `workflows.xml` of the profile of a definition (`<profile>/workflows/<folder>/definition.xml`),
+ * otherwise one of those in the open folder. If there are several, asks which one.
  */
 export async function findWorkflowsXml(
   definition: vscode.Uri,
@@ -128,17 +128,17 @@ export async function findWorkflowsXml(
     await vscode.workspace.fs.stat(local);
     return local;
   } catch {
-    // Un profil peut ne redéfinir qu'un workflow, sans son propre `workflows.xml`.
+    // A profile may redefine only one workflow, without its own `workflows.xml`.
   }
   const found = [...(await search())].sort((a, b) => a.path.localeCompare(b.path));
   if (found.length === 0) {
-    prompts.info("Aucun workflows.xml trouvé, ni dans le profil de cette définition ni dans le dossier ouvert.");
+    prompts.info("No workflows.xml found, neither in the profile of this definition nor in the open folder.");
     return undefined;
   }
   return found.length === 1
     ? found[0]
     : prompts.pick(
-        "Plusieurs workflows.xml",
+        "Several workflows.xml files",
         found.map((uri) => ({ label: vscode.workspace.asRelativePath(uri), value: uri })),
       );
 }

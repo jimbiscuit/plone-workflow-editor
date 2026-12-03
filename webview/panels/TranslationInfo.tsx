@@ -8,7 +8,7 @@ const Origin = ({ hit }: { hit: TranslationHit }) => (
   </span>
 );
 
-/** La traduction d'un état ou d'une transition, en lecture seule : elle n'est jamais écrite dans le XML. */
+/** The translation of a state or a transition, read-only: it is never written in the XML. */
 export function TranslationInfo({ kind, entityKey }: { kind: "state" | "transition"; entityKey: string }) {
   const translations = useContext(TranslationsContext);
   const found = translationOf(translations, kind, entityKey);
@@ -20,8 +20,8 @@ export function TranslationInfo({ kind, entityKey }: { kind: "state" | "transiti
   const searched = (
     <p className="translation-origin">
       {localesFolders.length > 0
-        ? `Dossiers consultés : ${localesFolders.join(", ")}`
-        : "Aucun dossier « locales » trouvé près de ce fichier."}
+        ? `Folders searched: ${localesFolders.join(", ")}`
+        : "No “locales” folder found near this file."}
     </p>
   );
   return (
@@ -35,13 +35,13 @@ export function TranslationInfo({ kind, entityKey }: { kind: "state" | "transiti
       ) : (
         <>
           <p className="translation-missing">
-            {language === null ? "Aucun fichier PO trouvé." : "Traduction introuvable."}
+            {language === null ? "No PO file found." : "Translation not found."}
           </p>
           {searched}
         </>
       )}
       <p className="translation-origin">
-        msgid « {found.msgid} »{found.fromId && " : le title est vide, l'identifiant est cherché"}
+        msgid “{found.msgid}”{found.fromId && ": the title is empty, the id is looked up"}
       </p>
       {others.length > 0 && (
         <details>

@@ -3,13 +3,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 export interface MenuItem {
   label: string;
   disabled?: boolean;
-  /** Ne modifie rien : proposé même sur un XML invalide. */
+  /** Modifies nothing: offered even on invalid XML. */
   always?: boolean;
   action: () => void;
 }
 
 export interface MenuState {
-  /** Coordonnées dans la fenêtre. */
+  /** Coordinates in the window. */
   x: number;
   y: number;
   items: MenuItem[];
@@ -17,12 +17,12 @@ export interface MenuState {
 
 const MARGIN = 4;
 
-/** Menu du clic droit. Se ferme sur Échap, un clic ailleurs ou la perte du focus. */
+/** Right-click menu. Closes on Escape, a click elsewhere or loss of focus. */
 export function ContextMenu({ menu, onClose }: { menu: MenuState; onClose: () => void }) {
   const element = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ x: menu.x, y: menu.y });
 
-  // Le menu reste entier dans la fenêtre.
+  // The menu stays entirely within the window.
   useLayoutEffect(() => {
     const { width, height } = element.current!.getBoundingClientRect();
     setPosition({
@@ -43,7 +43,7 @@ export function ContextMenu({ menu, onClose }: { menu: MenuState; onClose: () =>
         onClose();
       }
     };
-    // En phase de capture : React Flow arrête la propagation de ces événements.
+    // In the capture phase: React Flow stops the propagation of these events.
     window.addEventListener("pointerdown", outside, true);
     window.addEventListener("wheel", outside, true);
     window.addEventListener("keydown", escape);

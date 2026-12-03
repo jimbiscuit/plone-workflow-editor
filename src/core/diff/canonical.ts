@@ -2,8 +2,8 @@ import { attributeValue, type Element, textContent, type XmlDocument } from "../
 import type { RawDiff } from "./types";
 
 /**
- * Le sens d'un élément, sans sa mise en forme : ni indentation, ni guillemets, ni
- * ordre des attributs, ni commentaires. Les blancs à l'intérieur d'un texte comptent.
+ * The meaning of an element, without its formatting: no indentation, quotes,
+ * attribute order or comments. Whitespace inside a text counts.
  */
 export function canonical(document: XmlDocument, element: Element): string {
   const text = textContent(document, element).trim();
@@ -13,7 +13,7 @@ export function canonical(document: XmlDocument, element: Element): string {
   return JSON.stringify([
     element.name,
     attributes,
-    // Entre des enfants, les blancs ne sont que de la mise en forme.
+    // Between children, whitespace is only formatting.
     element.children.length > 0 ? text.replace(/\s+/g, " ") : text,
     element.children.map((child) => canonical(document, child)),
   ]);
@@ -21,13 +21,13 @@ export function canonical(document: XmlDocument, element: Element): string {
 
 export const noRawDiff = (): RawDiff => ({ added: [], removed: [] });
 
-/** Les éléments non gérés d'un côté et de l'autre, sans tenir compte de leur ordre. */
+/** Unmanaged elements on one side and on the other, ignoring their order. */
 export interface RawSide {
   document: XmlDocument;
   elements: readonly Element[];
 }
 
-/** `excerpts` : les extraits de `base`, dans le même ordre que ses éléments. */
+/** `excerpts`: the excerpts of `base`, in the same order as its elements. */
 export function diffRaw(base: RawSide, excerpts: readonly string[], current: RawSide): RawDiff {
   const remaining = base.elements.map((element) => canonical(base.document, element));
   const added: number[] = [];

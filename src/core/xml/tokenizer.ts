@@ -1,7 +1,7 @@
 import { FORBIDDEN_CHARACTER, findInvalidReference } from "./entities";
 import { XmlError } from "./errors";
 
-/** Intervalle `[start, end)` dans le texte source. */
+/** `[start, end)` range in the source text. */
 export interface Range {
   start: number;
   end: number;
@@ -9,12 +9,12 @@ export interface Range {
 
 export interface Attribute {
   name: string;
-  /** Texte entre les guillemets, non décodé. */
+  /** Text between the quotes, not decoded. */
   rawValue: string;
   quote: '"' | "'";
-  /** Du début du nom au guillemet fermant compris. */
+  /** From the start of the name to the closing quote included. */
   range: Range;
-  /** Entre les guillemets. */
+  /** Between the quotes. */
   valueRange: Range;
 }
 
@@ -29,8 +29,8 @@ const NAME = /[A-Za-z_:À-�][\w.\-:·À-�]*/y;
 const SPACES = /[ \t\r\n]*/y;
 
 /**
- * Découpe le texte en jetons contigus : mis bout à bout, ils redonnent le texte
- * exact. Le texte n'est jamais normalisé.
+ * Splits the text into contiguous tokens: put end to end, they give back the
+ * exact text. The text is never normalized.
  */
 export function tokenize(text: string): Token[] {
   const tokens: Token[] = [];
@@ -42,20 +42,20 @@ export function tokenize(text: string): Token[] {
 
   const forbidden = FORBIDDEN_CHARACTER.exec(text);
   if (forbidden) {
-    fail(forbidden.index, "Caractère interdit en XML.");
+    fail(forbidden.index, "Character forbidden in XML.");
   }
 
   const checkReferences = (start: number, end: number): void => {
     const invalid = findInvalidReference(text.slice(start, end));
     if (invalid !== -1) {
-      fail(start + invalid, "« & » isolé ou entité inconnue (écrire « &amp; » pour le caractère &).");
+      fail(start + invalid, "Lone “&” or unknown entity (write “&amp;” for the & character).");
     }
   };
 
-  /** Position qui suit `terminator`, cherché à partir de `from`. */
+  /** Position following `terminator`, searched from `from`. */
   const endOf = (terminator: string, from: number, what: string): number => {
     const index = text.indexOf(terminator, from);
-    return index === -1 ? fail(position, `${what} non terminé.`) : index + terminator.length;
+    return index === -1 ? fail(position, `Unterminated ${what}.`) : index + terminator.length;
   };
 
   const readName = (from: number): string | undefined => {
@@ -87,20 +87,20 @@ export function tokenize(text: string): Token[] {
         return i + 1;
       }
     }
-    return fail(position, "DOCTYPE non terminé.");
+    return fail(position, "Unterminated DOCTYPE.");
   };
 
   const readEndTag = (): Token => {
-    const name = readName(position + 2) ?? fail(position, "Nom de balise fermante invalide.");
+    const name = readName(position + 2) ?? fail(position, "Invalid closing tag name.");
     const close = skipSpaces(position + 2 + name.length);
     if (text[close] !== ">") {
-      fail(position, `Balise </${name}> non terminée.`);
+      fail(position, `Unterminated </${name}> tag.`);
     }
     return { type: "endTag", name, start: position, end: close + 1 };
   };
 
   const readStartTag = (): Token => {
-    const name = readName(position + 1) ?? fail(position, "« < » non suivi d'un nom de balise (écrire « &lt; »).");
+    const name = readName(position + 1) ?? fail(position, "“<” not followed by a tag name (write “&lt;”).");
     const attrs: Attribute[] = [];
     let cursor = position + 1 + name.length;
 
@@ -114,28 +114,28 @@ export function tokenize(text: string): Token[] {
       }
       const attributeName = next > cursor ? readName(next) : undefined;
       if (attributeName === undefined) {
-        return fail(position, `Balise <${name}> non terminée ou mal formée.`);
+        return fail(position, `Unterminated or malformed <${name}> tag.`);
       }
       const equals = skipSpaces(next + attributeName.length);
       if (text[equals] !== "=") {
-        fail(next, `Attribut « ${attributeName} » sans valeur.`);
+        fail(next, `Attribute “${attributeName}” without a value.`);
       }
       const open = skipSpaces(equals + 1);
       const quote = text[open];
       if (quote !== '"' && quote !== "'") {
-        return fail(next, `Valeur de l'attribut « ${attributeName} » sans guillemets.`);
+        return fail(next, `Unquoted value for attribute “${attributeName}”.`);
       }
       const close = text.indexOf(quote, open + 1);
       if (close === -1) {
-        fail(next, `Valeur de l'attribut « ${attributeName} » non terminée.`);
+        fail(next, `Unterminated value for attribute “${attributeName}”.`);
       }
       const rawValue = text.slice(open + 1, close);
       if (rawValue.includes("<")) {
-        fail(next, `« < » dans la valeur de l'attribut « ${attributeName} » : guillemet manquant ?`);
+        fail(next, `“<” in the value of attribute “${attributeName}”: missing quote?`);
       }
       checkReferences(open + 1, close);
       if (attrs.some((attribute) => attribute.name === attributeName)) {
-        fail(next, `Attribut « ${attributeName} » en double.`);
+        fail(next, `Duplicate attribute “${attributeName}”.`);
       }
       attrs.push({
         name: attributeName,
@@ -156,25 +156,25 @@ export function tokenize(text: string): Token[] {
       checkReferences(start, end);
       const illegal = text.slice(start, end).indexOf("]]>");
       if (illegal !== -1) {
-        fail(start + illegal, "« ]]> » interdit dans un texte.");
+        fail(start + illegal, "“]]>” is forbidden in a text.");
       }
       return { type: "text", start, end };
     }
     if (text.startsWith("<!--", start)) {
-      const end = endOf("-->", start + 4, "Commentaire");
+      const end = endOf("-->", start + 4, "comment");
       if (text.indexOf("--", start + 4) < end - 3) {
-        fail(start, "« -- » interdit à l'intérieur d'un commentaire.");
+        fail(start, "“--” is forbidden inside a comment.");
       }
       return { type: "comment", start, end };
     }
     if (text.startsWith("<![CDATA[", start)) {
-      return { type: "cdata", start, end: endOf("]]>", start + 9, "Bloc CDATA") };
+      return { type: "cdata", start, end: endOf("]]>", start + 9, "CDATA block") };
     }
     if (text.startsWith("<!DOCTYPE", start)) {
       return { type: "doctype", start, end: readDoctype() };
     }
     if (text.startsWith("<?", start)) {
-      return { type: "pi", start, end: endOf("?>", start + 2, "Instruction « <? »") };
+      return { type: "pi", start, end: endOf("?>", start + 2, "“<?” instruction") };
     }
     if (text.startsWith("</", start)) {
       return readEndTag();

@@ -21,8 +21,8 @@ export interface EditorHost {
 }
 
 /**
- * Initialise la webview d'un éditeur personnalisé. `handle` reçoit aussi chaque
- * message, `ready` après l'envoi de `init`. Ne modifie jamais le document.
+ * Initializes the webview of a custom editor. `handle` also receives each
+ * message, `ready` after `init` is sent. Never modifies the document.
  */
 export function setupWebview(
   host: EditorHost,
@@ -55,14 +55,14 @@ export function setupWebview(
   });
   panel.onDidDispose(() => subscription.dispose());
 
-  // L'écoute doit être en place avant de charger la page, qui envoie `ready`.
+  // The listener must be in place before loading the page, which sends `ready`.
   webview.html = renderHtml(webview, root, viewType);
 }
 
 function renderHtml(webview: vscode.Webview, root: vscode.Uri, viewType: ViewType): string {
   const asset = (name: string) => webview.asWebviewUri(vscode.Uri.joinPath(root, "assets", name));
   const nonce = randomBytes(16).toString("base64");
-  // 'unsafe-inline' pour les styles : React Flow positionne les nœuds avec `style`.
+  // 'unsafe-inline' for styles: React Flow positions nodes with `style`.
   const csp = [
     "default-src 'none'",
     `img-src ${webview.cspSource} data:`,
@@ -72,7 +72,7 @@ function renderHtml(webview: vscode.Webview, root: vscode.Uri, viewType: ViewTyp
   ].join("; ");
 
   return `<!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="${csp}">

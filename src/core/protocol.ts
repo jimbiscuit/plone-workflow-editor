@@ -10,8 +10,8 @@ import type { WorkflowsView } from "./view/workflowsView";
 import type { ViewType } from "./viewType";
 
 /**
- * Une édition demandée par la webview. Quand il faut un identifiant, un choix ou
- * une confirmation, c'est l'extension qui les demande.
+ * An edit requested by the webview. When an id, a choice or a confirmation is
+ * needed, the extension asks for it.
  */
 export type OperationRequest =
   | Extract<
@@ -31,40 +31,40 @@ export type OperationRequest =
           | "changePermissionMaps";
       }
     >
-  /** Le nom est demandé par l'extension. */
+  /** The name is asked by the extension. */
   | { type: "addPermission" }
-  /** L'identifiant est demandé par l'extension. */
+  /** The id is asked by the extension. */
   | { type: "createVariable" }
   | { type: "removePermission"; name: string }
-  /** `position` : celle du futur nœud, si on la connaît. */
+  /** `position`: that of the future node, if known. */
   | { type: "createState"; position?: Position }
   | { type: "duplicateState"; key: string; position?: Position }
   | { type: "renameState" | "renameTransition"; key: string }
-  /** Une flèche tirée d'un état vers un autre (deux clés d'état). */
+  /** An arrow drawn from one state to another (two state keys). */
   | { type: "connect"; source: string; target: string };
 
 /**
- * Une édition de `workflows.xml`. Les identifiants, les choix et les
- * confirmations sont demandés par l'extension.
+ * An edit of `workflows.xml`. Ids, choices and confirmations are asked by the
+ * extension.
  */
 export type WorkflowsRequest =
   | Extract<WorkflowsOperation, { type: "assignType" | "setDefault" | "removeType" }>
-  /** Le workflow d'arrivée est demandé. `from` : celui qu'a le type. */
+  /** The destination workflow is asked. `from`: the one the type has. */
   | { type: "moveType"; key: string; from: string | null }
-  /** Sans `workflowId`, il est demandé aussi. */
+  /** Without `workflowId`, it is asked too. */
   | { type: "addType"; workflowId?: string }
-  /** Un `definition.xml` et sa déclaration. */
+  /** A `definition.xml` and its declaration. */
   | { type: "createWorkflow" };
 
-/** Un endroit de `workflows.xml` à montrer. */
+/** A place of `workflows.xml` to show. */
 export type RevealTarget =
   | { kind: "default" }
   | { kind: "type"; key: string }
   | { kind: "declaration"; name: string };
 
 /**
- * Où se trouve le `definition.xml` d'un workflow : à côté de `workflows.xml`,
- * ailleurs dans le dossier ouvert, ou nulle part.
+ * Where the `definition.xml` of a workflow is: next to `workflows.xml`,
+ * elsewhere in the open folder, or nowhere.
  */
 export type DefinitionStatus = "profile" | "workspace" | "missing";
 
@@ -72,65 +72,65 @@ export type WebviewToExtension =
   | { type: "ready" }
   | { type: "openAsXml" }
   /**
-   * Positions de tous les nœuds affichés, après le déplacement d'un nœud ou d'une
-   * capsule. Dans ce second cas, le décalage de la flèche s'y ajoute (`bendKey`) ;
-   * `layout` et `nodePositions` portent aussi ces décalages.
+   * Positions of all displayed nodes, after a node or a capsule has been moved. In
+   * the latter case, the offset of the arrow is added to them (`bendKey`);
+   * `layout` and `nodePositions` also carry these offsets.
    */
   | { type: "moveNodes"; positions: Positions }
-  /** Oublier les positions et redisposer le graphe ; l'extension demande confirmation. */
+  /** Forget the positions and lay out the graph again; the extension asks for confirmation. */
   | { type: "resetLayout" }
   | { type: "revealInXml"; ref: EntityRef }
-  /** Une des langues proposées ; le choix vaut pour tous les éditeurs. */
+  /** One of the offered languages; the choice applies to all editors. */
   | { type: "setLanguage"; language: string }
   | { type: "op"; request: OperationRequest }
-  /** Remplace le presse-papiers des permissions, partagé entre les éditeurs. */
+  /** Replaces the permission clipboard, shared between editors. */
   | { type: "copy"; clipboard: PermissionClipboard }
   | { type: "workflowsOp"; request: WorkflowsRequest }
-  /** Ouvre le workflow dans l'éditeur nodal. */
+  /** Opens the workflow in the node editor. */
   | { type: "openWorkflow"; workflowId: string }
-  /** Depuis une définition : ouvre `workflows.xml` sur le bloc du workflow. */
+  /** From a definition: opens `workflows.xml` on the block of the workflow. */
   | { type: "openWorkflows" }
-  /** Montre `<default>`, un `<type>` ou une déclaration dans le XML. */
+  /** Shows `<default>`, a `<type>` or a declaration in the XML. */
   | { type: "revealChain"; target: RevealTarget }
   /**
-   * Un nouveau graphe est affiché (utilisé par les tests d'intégration). Pour
-   * `workflows.xml` : le nombre de types et de workflows liés.
+   * A new graph is displayed (used by the integration tests). For `workflows.xml`:
+   * the number of types and of bound workflows.
    */
   | { type: "rendered"; nodes: number; edges: number };
 
 export type ExtensionToWebview =
   | { type: "init"; viewType: ViewType; fileName: string }
   | { type: "model"; view: WorkflowView }
-  /** Les anomalies du dernier modèle ; suit chaque `model` et tout changement de réglage. */
+  /** The problems of the last model; follows each `model` and each setting change. */
   | { type: "diagnostics"; problems: ProblemView[] }
-  /** Suit chaque `model` une fois les `.po` chargés, et tout changement de ceux-ci ou de la langue. */
+  /** Follows each `model` once the `.po` are loaded, and each change of them or of the language. */
   | { type: "translations"; translations: TranslationsView }
   | { type: "workflowsModel"; view: WorkflowsView }
   /**
-   * Différences avec le dernier commit, `null` s'il n'y en a pas à montrer. Envoyées
-   * quand elles changent : après un `model`, ou après un commit sans nouveau modèle.
+   * Differences with the last commit, `null` if there are none to show. Sent when
+   * they change: after a `model`, or after a commit without a new model.
    */
   | { type: "changes"; changes: WorkflowDiff | null }
   | { type: "workflowsChanges"; changes: WorkflowsDiff | null }
-  /** Suit chaque `workflowsModel` et tout ajout ou retrait d'un `definition.xml`. */
+  /** Follows each `workflowsModel` and each addition or removal of a `definition.xml`. */
   | { type: "definitions"; statuses: Record<string, DefinitionStatus> }
-  /** Après une création, ou à l'arrivée depuis une définition : le bloc est amené à l'écran. */
+  /** After a creation, or when arriving from a definition: the block is brought on screen. */
   | { type: "showWorkflow"; workflowId: string }
-  /** Le dernier `model` ou `workflowsModel` reçu reste affiché. */
+  /** The last `model` or `workflowsModel` received stays displayed. */
   | { type: "parseError"; line: number; message: string }
   /**
-   * Positions mémorisées ; vide en mode `auto`. `reset` : elles viennent d'être
-   * oubliées, et le graphe redisposé est à recadrer.
+   * Stored positions; empty in `auto` mode. `reset`: they have just been
+   * forgotten, and the graph laid out again is to be reframed.
    */
   | { type: "layout"; positions: Positions; reset?: true }
   /**
-   * Précède le `model` d'une édition : `copies` (nouvelle clé → ancienne) puis
-   * `positions` complètent les positions connues.
+   * Precedes the `model` of an edit: `copies` (new key → old one) then `positions`
+   * complete the known positions.
    */
   | { type: "nodePositions"; copies: Record<string, string>; positions: Positions }
-  /** Suit le `model` d'une édition qui crée ou renomme une entité. */
+  /** Follows the `model` of an edit that creates or renames an entity. */
   | { type: "select"; ref: EntityRef }
-  /** Suit le `select` d'une variable créée : son bloc est ouvert et amené à l'écran. */
+  /** Follows the `select` of a created variable: its block is opened and brought on screen. */
   | { type: "showVariable"; key: string }
-  /** Après chaque copie, et à l'ouverture d'une webview s'il n'est pas vide. */
+  /** After each copy, and when a webview opens if it is not empty. */
   | { type: "clipboard"; clipboard: PermissionClipboard };

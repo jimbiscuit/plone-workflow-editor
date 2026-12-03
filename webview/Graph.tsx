@@ -33,48 +33,48 @@ import { graphLabel } from "./translations";
 import { onMessage, persist, persistedState, postMessage } from "./vscodeApi";
 
 /**
- * `fitView` ignore les flèches : sans plafond ni marge, les boucles d'un petit graphe
- * sortent du cadre. La marge est en pourcentage : un nombre seul compte en pixels.
+ * `fitView` ignores arrows: without a ceiling or a margin, the loops of a small
+ * graph go out of the frame. The margin is a percentage: a bare number counts in pixels.
  */
 const FIT_VIEW = { maxZoom: 1, padding: "6%" } as const;
 
 const resetLayout = () => postMessage({ type: "resetLayout" });
 
-/** En deçà, un geste sur une poignée est un clic, pas une flèche tirée. */
+/** Below this, a gesture on a handle is a click, not a drawn arrow. */
 const MIN_CONNECTION_DRAG = 12;
 
 interface Props {
   view: WorkflowView;
-  /** N'influent pas sur la disposition. */
+  /** Do not affect the layout. */
   problems: ProblemView[];
-  /** Positions mémorisées par l'extension. Un nouvel objet les remplace toutes. */
+  /** Positions stored by the extension. A new object replaces them all. */
   saved: Positions;
   selection: EntityRef;
   onSelect: (ref: EntityRef) => void;
-  /** Sélection multiple d'états, commune avec la matrice. */
+  /** Multiple selection of states, shared with the matrix. */
   marked: string[];
   onMark: (keys: string[]) => void;
-  /** Faux quand le XML est invalide. */
+  /** False when the XML is invalid. */
   editable: boolean;
-  /** Les traductions à écrire à la place des identifiants ; `null` pour garder ceux-ci. */
+  /** The translations to write instead of ids; `null` to keep the latter. */
   translated: TranslationsView | null;
-  /** Les chemins à mettre en évidence ; `null` hors de ce mode. */
+  /** The paths to highlight; `null` outside this mode. */
   paths: PathQuery | null;
   onPaths: (query: PathQuery | null) => void;
-  /** Montre les chemins d'un état vers un autre. */
+  /** Shows the paths from one state to another. */
   onOpenPaths: (from: string, to: string) => void;
-  /** Un élément à cadrer, demandé depuis un autre onglet ou un panneau. */
+  /** An element to frame, requested from another tab or a panel. */
   reveal: EntityRef | null;
   onRevealed: () => void;
 }
 
-/** Une vue et les nœuds placés pour elle : les flèches ne précèdent jamais leurs nœuds. */
+/** A view and the nodes placed for it: arrows never precede their nodes. */
 interface Placed {
   view: WorkflowView;
-  /** Les positions mémorisées dont le placement est parti. */
+  /** The stored positions the placement started from. */
   saved: Positions;
   nodes: GraphNode[];
-  /** Décalages des flèches déviées, par clé de flèche. */
+  /** Offsets of the bent arrows, by arrow key. */
   bends: Positions;
 }
 
@@ -110,12 +110,12 @@ const bendsOf = (view: WorkflowView, positions: Positions): Positions =>
 const positionsOf = (nodes: GraphNode[]): Positions =>
   Object.fromEntries(nodes.map(({ id, position }) => [id, { x: position.x, y: position.y }]));
 
-/** Écart entre un nœud supprimé sans position mémorisée et ceux qui lui étaient reliés. */
+/** Gap between a deleted node without a stored position and those linked to it. */
 const REMOVED_GAP = 70;
 
 /**
- * Les nœuds supprimés, autour des nœuds placés qui, eux, ne bougent pas. Chacun
- * reprend sa position mémorisée, sinon il se place près de ses voisins.
+ * The deleted nodes, around the placed nodes, which do not move. Each one gets
+ * its stored position back, otherwise it is placed near its neighbors.
  */
 function removedNodes(
   removed: OverlayNode[],
@@ -190,7 +190,7 @@ export function Graph({
   const showRoles = useContext(ShowRolesContext);
   const [placed, setPlaced] = useState<Placed>();
   const [failure, setFailure] = useState<string>();
-  /** Positions mémorisées ou déjà affichées, y compris de nœuds momentanément absents. */
+  /** Stored or already displayed positions, including those of temporarily absent nodes. */
   const known = useRef<Positions>({});
   const source = useRef<Positions>(undefined);
   const [initialViewport] = useState(() => persistedState().viewport);
@@ -200,12 +200,12 @@ export function Graph({
   const flow = useRef<ReactFlowInstance<GraphNode, ArrowEdge>>(undefined);
   const dragStart = useRef<{ x: number; y: number }>(undefined);
   const container = useRef<HTMLDivElement>(null);
-  /** Le graphe vient d'être réorganisé : à recadrer une fois ses nœuds placés. */
+  /** The graph has just been rearranged: to be reframed once its nodes are placed. */
   const refit = useRef(false);
-  /** Pour les gestes sur les flèches, qui ne sont pas recalculées quand un nœud bouge. */
+  /** For gestures on arrows, which are not recomputed when a node moves. */
   const latest = useRef<Placed>(undefined);
 
-  // `nodePositions` précède le modèle d'une édition : les nœuds renommés ou créés gardent leur place.
+  // `nodePositions` precedes the model of an edit: renamed or created nodes keep their place.
   useEffect(
     () =>
       onMessage((message) => {
@@ -216,7 +216,7 @@ export function Graph({
           return;
         }
         const before = known.current;
-        // Toutes les copies partent des positions d'avant l'édition.
+        // All copies start from the positions before the edit.
         const copied = Object.entries(message.copies).flatMap(([key, from]) => {
           const position = before[from];
           return position ? [[key, position] as const] : [];
@@ -226,7 +226,7 @@ export function Graph({
     [],
   );
 
-  // Les actions d'un menu ouvert désignent des éléments qui ont pu changer.
+  // The actions of an open menu designate elements that may have changed.
   useEffect(closeMenu, [view, editable, closeMenu]);
 
   useEffect(() => {
@@ -234,12 +234,12 @@ export function Graph({
     setDisplayedPositions(placed ? positionsOf(placed.nodes) : {});
   }, [placed]);
 
-  /** Dévie une flèche, ou la redresse avec un décalage nul. Le XML n'est pas touché. */
+  /** Bends an arrow, or straightens it with a zero offset. The XML is not touched. */
   const bendArrow = useCallback((edgeKey: string, bend: Position) => {
     if (!latest.current) {
       return;
     }
-    // Les nœuds sont mémorisés avec elle, comme après le déplacement de l'un d'eux.
+    // The nodes are stored along with it, as after moving one of them.
     const positions = { ...positionsOf(latest.current.nodes), [bendKey(edgeKey)]: bend };
     known.current = { ...known.current, ...positions };
     setPlaced((current) => current && { ...current, bends: { ...current.bends, [edgeKey]: bend } });
@@ -256,18 +256,18 @@ export function Graph({
   );
 
   const stateItems = (key: string): MenuItem[] => [
-    { label: "Renommer…", action: () => sendOperation({ type: "renameState", key }) },
-    { label: "Dupliquer…", action: () => sendOperation(duplicateRequest(key)) },
+    { label: "Rename…", action: () => sendOperation({ type: "renameState", key }) },
+    { label: "Duplicate…", action: () => sendOperation(duplicateRequest(key)) },
     {
-      label: "Définir comme état initial",
+      label: "Set as initial state",
       disabled: key === view.initialStateKey,
       action: () => sendOperation({ type: "setInitialState", key }),
     },
-    { label: "Supprimer", action: () => sendOperation({ type: "deleteState", key }) },
+    { label: "Delete", action: () => sendOperation({ type: "deleteState", key }) },
     ...(marked.length === 2 && marked.includes(key)
       ? [
           {
-            label: `Chemins de ${marked[0]} vers ${marked[1]}`,
+            label: `Paths from ${marked[0]} to ${marked[1]}`,
             always: true,
             action: () => onOpenPaths(marked[0]!, marked[1]!),
           },
@@ -278,19 +278,19 @@ export function Graph({
 
   const paneItems = (event: { clientX: number; clientY: number }): MenuItem[] => {
     const point = flow.current?.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    // Le nouveau nœud est centré sur le clic.
+    // The new node is centered on the click.
     const position = point && {
       x: Math.round(point.x - NODE_SIZE.width / 2),
       y: Math.round(point.y - NODE_SIZE.height / 2),
     };
     return [
-      { label: "Nouvel état…", action: () => sendOperation({ type: "createState", position }) },
-      // Ne touche pas au XML : proposé même s'il est invalide.
-      { label: "Réorganiser le graphe…", always: true, action: resetLayout },
+      { label: "New state…", action: () => sendOperation({ type: "createState", position }) },
+      // Does not touch the XML: offered even if it is invalid.
+      { label: "Rearrange the graph…", always: true, action: resetLayout },
     ];
   };
 
-  /** Une flèche peut être lâchée n'importe où sur un état, y compris sa source. */
+  /** An arrow can be dropped anywhere on a state, including its source. */
   const onConnectEnd: OnConnectEnd = (event, connection) => {
     const start = dragStart.current;
     dragStart.current = undefined;
@@ -316,7 +316,7 @@ export function Graph({
 
     const place = async () => {
       const keys = [...view.states, ...view.ghosts].map(({ key }) => key);
-      // Le fantôme d'un état disparu prend sa place.
+      // The ghost of a vanished state takes its place.
       for (const { key, missing, name } of view.ghosts) {
         if (missing === "state" && !Object.hasOwn(known.current, key) && Object.hasOwn(known.current, name)) {
           known.current = { ...known.current, [key]: known.current[name]! };
@@ -324,12 +324,12 @@ export function Graph({
       }
       let computed: Positions = {};
       let problem: string | undefined;
-      // ELK n'est utile que s'il reste des nœuds sans position.
+      // ELK is only useful if nodes without a position remain.
       if (keys.some((key) => !Object.hasOwn(known.current, key))) {
         try {
           computed = await layoutWithElk(view);
         } catch (error) {
-          problem = `Disposition automatique impossible : ${String(error)}`;
+          problem = `Automatic layout failed: ${String(error)}`;
         }
       }
       if (outdated) {
@@ -337,7 +337,7 @@ export function Graph({
       }
       const sizes = Object.fromEntries(keys.map((key) => [key, NODE_SIZE]));
       const positions = placeNodes(known.current, computed, sizes);
-      // En cas d'échec, les positions de secours ne sont pas retenues.
+      // On failure, the fallback positions are not retained.
       if (!problem) {
         known.current = { ...known.current, ...positions };
       }
@@ -356,7 +356,7 @@ export function Graph({
     if (!refit.current) {
       return;
     }
-    // À l'image suivante : React Flow a alors les nouvelles positions.
+    // On the next frame: React Flow then has the new positions.
     const frame = requestAnimationFrame(() => {
       refit.current = false;
       void flow.current?.fitView(FIT_VIEW);
@@ -364,10 +364,10 @@ export function Graph({
     return () => cancelAnimationFrame(frame);
   }, [shownSaved]);
 
-  /** Cadre un état, ou les états qu'une transition relie, sans dépasser l'échelle 1. */
+  /** Frames a state, or the states a transition links, without exceeding scale 1. */
   const frame = useCallback((ref: EntityRef) => {
     const targets = latest.current ? graphTargets(latest.current.view, ref) : [];
-    // Une transition sans flèche n'a rien à cadrer : la vue ne bouge pas.
+    // A transition without arrows has nothing to frame: the view does not move.
     if (targets.length > 0) {
       void flow.current?.fitView({ nodes: targets.map((id) => ({ id })), maxZoom: 1, padding: "10%", duration: 300 });
     }
@@ -378,8 +378,8 @@ export function Graph({
     if (!reveal || !ready) {
       return;
     }
-    // Deux images plus tard : venu d'un autre onglet, le graphe a changé de largeur,
-    // et React Flow ne l'a pas encore mesurée.
+    // Two frames later: coming from another tab, the graph changed width,
+    // and React Flow has not measured it yet.
     let next = requestAnimationFrame(() => {
       next = requestAnimationFrame(() => {
         frame(reveal);
@@ -397,24 +397,24 @@ export function Graph({
     }
   }, [shownView, nodeCount]);
 
-  // D'après la vue placée, comme les flèches. Les nœuds supprimés restent à part :
-  // ils ne sont ni mémorisés, ni disposés par ELK, ni comptés.
+  // From the placed view, like the arrows. Deleted nodes stay apart: they are
+  // neither stored, nor laid out by ELK, nor counted.
   const overlay = useMemo(
     () => (shownView ? graphOverlay(shownView, changes) : null),
-    // `shownSaved` : après une réorganisation, les nœuds supprimés sont replacés aussi.
+    // `shownSaved`: after a rearrangement, deleted nodes are placed again too.
     [shownView, changes, shownSaved],
   );
   const [removed, setRemoved] = useState<{ overlay: typeof overlay; nodes: GraphNode[] }>({
     overlay: null,
     nodes: [],
   });
-  // Recalculés quand la vue, les différences ou la disposition changent, pas pendant un déplacement.
-  // Pendant le rendu, et non après : le premier cadrage du graphe doit les compter.
+  // Recomputed when the view, the differences or the layout change, not during a move.
+  // During rendering, not after: the first framing of the graph must count them.
   if (removed.overlay !== overlay) {
     const nodes = overlay ? removedNodes(overlay.nodes, overlay.edges, placed?.nodes ?? [], known.current) : [];
     setRemoved({
       overlay,
-      // Les dimensions mesurées par React Flow sont gardées.
+      // The dimensions measured by React Flow are kept.
       nodes: nodes.map((node) => ({ ...removed.nodes.find(({ id }) => id === node.id), ...node })),
     });
   }
@@ -433,7 +433,7 @@ export function Graph({
     if (!changed || !placed) {
       return;
     }
-    // Tous les nœuds sont mémorisés : le dessin reste stable quand le graphe évolue.
+    // All nodes are stored: the drawing stays stable when the graph evolves.
     const positions = { ...positionsOf(placed.nodes), ...moved };
     known.current = { ...known.current, ...positions };
     postMessage({ type: "moveNodes", positions });
@@ -441,18 +441,18 @@ export function Graph({
 
   const from = paths?.from;
   const to = paths?.to;
-  // D'après la vue placée : les flèches mises en évidence sont celles qui sont dessinées.
+  // From the placed view: the highlighted arrows are the drawn ones.
   const search = useMemo(
     () => (shownView && from !== undefined && to !== undefined ? findPaths(shownView, from, to) : null),
     [shownView, from, to],
   );
-  // Sans aucun chemin, rien n'est estompé.
+  // Without any path, nothing is dimmed.
   const emphasis = useMemo(
     () => (search && search.distance !== null ? pathEmphasis(search, paths?.selected ?? null) : null),
     [search, paths?.selected],
   );
 
-  // Échap quitte les chemins, sauf s'il sert à un menu, à un champ ou à la matrice.
+  // Escape leaves the paths, unless it is used by a menu, a field or the matrix.
   useEffect(() => {
     if (!search) {
       return;
@@ -461,7 +461,7 @@ export function Graph({
       const target = event.target as Element;
       if (
         event.key === "Escape" &&
-        // Une case à cocher n'a rien à annuler : l'interrupteur des traductions garde le focus.
+        // A checkbox has nothing to cancel: the translation switch keeps the focus.
         !target.closest('input:not([type="checkbox"]), textarea, select') &&
         !container.current?.closest("[inert]") &&
         !document.querySelector(".context-menu, .role-prompt")
@@ -469,7 +469,7 @@ export function Graph({
         onPaths(null);
       }
     };
-    // En capture : le menu contextuel est encore là quand on le cherche.
+    // In capture: the context menu is still there when we look for it.
     window.addEventListener("keydown", escape, true);
     return () => window.removeEventListener("keydown", escape, true);
   }, [search, onPaths]);
@@ -478,7 +478,7 @@ export function Graph({
     () =>
       placed?.nodes.map((node): GraphNode => {
         const selected = selection.kind === "state" && selection.key === node.id;
-        // Un élément sélectionné reste lisible, même hors des chemins.
+        // A selected element stays readable, even outside the paths.
         const className = emphasis && !selected && !emphasis.states.has(node.id) ? "dimmed" : undefined;
         if (node.type === "ghost" && overlay?.deletedGhosts.has(node.id)) {
           return { ...node, selected, className, data: { ...node.data, deleted: true } };
@@ -488,7 +488,7 @@ export function Graph({
         }
         const alert = alertOf(problemsOf(problems, { kind: "state", key: node.id }));
         const endpoint = !search ? undefined : node.id === from ? "A" : node.id === to ? "B" : undefined;
-        // Ici et non dans `nodesOf` : changer de libellés ne relance pas la disposition.
+        // Here and not in `nodesOf`: changing labels does not restart the layout.
         const translation = graphLabel(translated, "state", node.id);
         const change = changes?.states[node.id];
         const data = { ...node.data, alert, marked: marked.includes(node.id), endpoint, translation, change } as const;
@@ -496,7 +496,7 @@ export function Graph({
       }),
     [placed?.nodes, selection, problems, marked, search, emphasis, from, to, translated, overlay, changes],
   );
-  /** Avec les nœuds supprimés, estompés quand des chemins sont mis en évidence. */
+  /** With the deleted nodes, dimmed when paths are highlighted. */
   const allNodes = useMemo(
     () => nodes && [...nodes, ...removed.nodes.map((node) => ({ ...node, className: emphasis ? "dimmed" : undefined }))],
     [nodes, removed.nodes, emphasis],
@@ -515,12 +515,12 @@ export function Graph({
     const shown = shownView?.edges.map((edge): ArrowEdge => {
       const rank = rankOf(edge.source, edge.target);
       const change = changes && Object.hasOwn(changes.edges, edge.key) ? changes.edges[edge.key] : undefined;
-      // Sans transition, il n'y a que l'état source à montrer.
+      // Without a transition, there is only the source state to show.
       const ref: EntityRef =
         edge.transitionKey === null
           ? { kind: "state", key: edge.source }
           : { kind: "transition", key: edge.transitionKey };
-      // Une transition partagée met toutes ses flèches en évidence.
+      // A shared transition highlights all its arrows.
       const selected = selection.kind === "transition" && selection.key === edge.transitionKey;
       const broken = shownView.ghosts.some(({ key }) => key === edge.target);
       const level: Emphasis | undefined = !emphasis
@@ -532,7 +532,7 @@ export function Graph({
             : selected
               ? undefined
               : "dimmed";
-      // Une transition introuvable n'a pas de titre : son identifiant reste.
+      // A transition that is not found has no title: its id remains.
       const translation =
         edge.transitionKey === null ? undefined : graphLabel(translated, "transition", edge.transitionKey);
       const bend = bends && Object.hasOwn(bends, edge.key) ? bends[edge.key] : undefined;
@@ -570,19 +570,19 @@ export function Graph({
           onBend: (next) => bendArrow(edge.key, next),
           onPick: () => onSelect(ref),
           onMenu: (event) => {
-            // Sans quoi le fond ouvrirait son propre menu.
+            // Otherwise the background would open its own menu.
             event.stopPropagation();
             const { transitionKey } = edge;
             openMenu(event, [
               ...(bent
-                ? [{ label: "Redresser la flèche", always: true, action: () => bendArrow(edge.key, { x: 0, y: 0 }) }]
+                ? [{ label: "Straighten the arrow", always: true, action: () => bendArrow(edge.key, { x: 0, y: 0 }) }]
                 : []),
-              { label: "Supprimer la flèche", action: () => sendOperation({ type: "deleteExit", edge: edge.key }) },
+              { label: "Delete the arrow", action: () => sendOperation({ type: "deleteExit", edge: edge.key }) },
               ...(transitionKey === null
                 ? []
                 : [
                     {
-                      label: "Renommer la transition…",
+                      label: "Rename the transition…",
                       action: () => sendOperation({ type: "renameTransition", key: transitionKey }),
                     },
                   ]),
@@ -591,7 +591,7 @@ export function Graph({
         },
       };
     });
-    // Après les autres : elles ne changent pas le rang des vraies flèches.
+    // After the others: they do not change the rank of the real arrows.
     const deleted = (overlay?.edges ?? []).map((edge): ArrowEdge => {
       const stored = bendKey(edge.key);
       const level: Emphasis | undefined = emphasis ? "dimmed" : undefined;
@@ -611,8 +611,8 @@ export function Graph({
           rank: rankOf(edge.source, edge.target),
           emphasis: level,
           removed: edge.transitionDeleted
-            ? "Transition supprimée depuis le dernier commit"
-            : "Flèche supprimée depuis le dernier commit",
+            ? "Transition deleted since the last commit"
+            : "Arrow deleted since the last commit",
           bend: Object.hasOwn(known.current, stored) ? known.current[stored] : undefined,
           onBend: () => {},
           onPick: () => {},
@@ -626,11 +626,11 @@ export function Graph({
     return shown && [...shown, ...deleted];
   }, [shownView, bends, bendArrow, problems, selection, onSelect, openMenu, emphasis, translated, changes, overlay]);
 
-  // Une flèche attend que ses deux nœuds soient là.
+  // An arrow waits for its two nodes to be there.
   const ids = new Set(allNodes?.map(({ id }) => id));
 
   if (!allNodes || !edges) {
-    return <div className="graph loading">Disposition en cours…</div>;
+    return <div className="graph loading">Laying out…</div>;
   }
 
   return (
@@ -677,16 +677,16 @@ export function Graph({
         onNodeContextMenu={(event, node) => openMenu(event, node.type === "state" ? stateItems(node.id) : [])}
         onEdgeContextMenu={(event, edge) => edge.data?.onMenu(event)}
         onPaneContextMenu={(event) => openMenu(event, paneItems(event))}
-        // Une sélection de transition couvre plusieurs flèches : la touche Suppr serait ambiguë.
+        // A transition selection covers several arrows: the Delete key would be ambiguous.
         deleteKeyCode={null}
         selectionKeyCode={null}
         multiSelectionKeyCode={null}
-        // Les flèches du clavier déplaceraient des nœuds sans que ce soit mémorisé.
+        // The keyboard arrows would move nodes without it being stored.
         disableKeyboardA11y
       >
         <Background />
         <Controls showInteractive={false}>
-          <ControlButton onClick={resetLayout} title="Réorganiser le graphe" aria-label="Réorganiser le graphe">
+          <ControlButton onClick={resetLayout} title="Rearrange the graph" aria-label="Rearrange the graph">
             <ArrangeIcon />
           </ControlButton>
         </Controls>
@@ -716,7 +716,7 @@ export function Graph({
   );
 }
 
-/** Trois nœuds disposés en arbre. React Flow remplit les icônes de ses boutons. */
+/** Three nodes laid out as a tree. React Flow fills the icons of its buttons. */
 const ArrangeIcon = () => (
   <svg viewBox="0 0 16 16" aria-hidden="true">
     <path d="M5 1h6v4H8.75v2.25H13V11h2v4H9v-4h2.25V8.75h-6.5V11H7v4H1v-4h2V7.25h4.25V5H5z" />
@@ -729,7 +729,7 @@ const themeOfBody = (): ColorMode =>
     ? "light"
     : "dark";
 
-/** Thème de React Flow, d'après la classe que VS Code pose sur `body`. */
+/** React Flow theme, based on the class VS Code puts on `body`. */
 function useColorMode(): ColorMode {
   const [mode, setMode] = useState(themeOfBody);
   useEffect(() => {

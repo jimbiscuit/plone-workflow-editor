@@ -1,5 +1,5 @@
-// L'onglet Matrice : tous les états comparés, ou les permissions d'un seul état
-// contre les rôles.
+// The Matrix tab: all states compared, or the permissions of a single state
+// against the roles.
 
 import { type MatrixFilter, NO_FILTER } from "../src/core/view/permissions";
 import { Matrix, type MatrixProps } from "./Matrix";
@@ -8,27 +8,27 @@ import { RoleGrid } from "./RoleGrid";
 export type MatrixMode = "all" | "state";
 
 const MODES: [MatrixMode, string][] = [
-  ["all", "Tous les états"],
-  ["state", "Un état"],
+  ["all", "All states"],
+  ["state", "One state"],
 ];
 
 interface Props extends MatrixProps {
   mode: MatrixMode;
   onMode: (mode: MatrixMode) => void;
-  /** Le dernier état sélectionné ; la grille montre le premier à défaut. */
+  /** The last selected state; the grid shows the first one by default. */
   roleState: string | null;
-  /** Les colonnes de la grille. */
+  /** The columns of the grid. */
   roles: string[];
   onAddRole: (role: string) => void;
   onFilter: (filter: MatrixFilter) => void;
 }
 
-const FILTER_HINT = "Plusieurs termes, séparés par des virgules, s'additionnent.";
+const FILTER_HINT = "Several comma-separated terms add up.";
 
 export function MatrixTab({ mode, onMode, roleState, roles, onAddRole, onFilter, ...matrix }: Props) {
   const { view, problems, editable, onSelect, filter } = matrix;
   const state = view.states.find(({ key }) => key === roleState) ?? view.states[0];
-  // La grille d'un état n'a que le filtre des permissions : « Effacer » ne vise que ce qu'on voit.
+  // The grid of a state only has the permission filter: “Clear” only targets what is visible.
   const filtered = filter.permissions !== "" || (mode === "all" && filter.states !== "");
 
   const filterField = (name: keyof MatrixFilter, label: string) => (
@@ -36,9 +36,9 @@ export function MatrixTab({ mode, onMode, roleState, roles, onAddRole, onFilter,
       {label}
       <input
         type="search"
-        aria-label={`Filtrer les ${label.toLowerCase()}`}
+        aria-label={`Filter the ${label.toLowerCase()}`}
         title={FILTER_HINT}
-        placeholder="Filtrer…"
+        placeholder="Filter…"
         spellCheck={false}
         value={filter[name]}
         onChange={(event) => onFilter({ ...filter, [name]: event.target.value })}
@@ -49,7 +49,7 @@ export function MatrixTab({ mode, onMode, roleState, roles, onAddRole, onFilter,
   return (
     <div className="matrix-tab">
       <div className="matrix-toolbar">
-        <div className="modes" role="group" aria-label="Affichage">
+        <div className="modes" role="group" aria-label="Display">
           {MODES.map(([name, label]) => (
             <button type="button" key={name} aria-pressed={mode === name} onClick={() => onMode(name)}>
               {label}
@@ -58,7 +58,7 @@ export function MatrixTab({ mode, onMode, roleState, roles, onAddRole, onFilter,
         </div>
         {mode === "state" && state && (
           <label>
-            État
+            State
             <select value={state.key} onChange={(event) => onSelect({ kind: "state", key: event.target.value })}>
               {view.states.map(({ key, title }) => (
                 <option key={key} value={key}>
@@ -69,14 +69,14 @@ export function MatrixTab({ mode, onMode, roleState, roles, onAddRole, onFilter,
           </label>
         )}
         {filterField("permissions", "Permissions")}
-        {mode === "all" && filterField("states", "États")}
+        {mode === "all" && filterField("states", "States")}
         {filtered && (
           <button
             type="button"
             className="link"
             onClick={() => onFilter(mode === "all" ? NO_FILTER : { ...filter, permissions: "" })}
           >
-            Effacer les filtres
+            Clear filters
           </button>
         )}
       </div>
@@ -93,7 +93,7 @@ export function MatrixTab({ mode, onMode, roleState, roles, onAddRole, onFilter,
           editable={editable}
         />
       ) : (
-        <p className="placeholder">Ce workflow n'a aucun état.</p>
+        <p className="placeholder">This workflow has no states.</p>
       )}
     </div>
   );

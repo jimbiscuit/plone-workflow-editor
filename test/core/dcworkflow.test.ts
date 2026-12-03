@@ -41,13 +41,13 @@ function anomalies(workflow: Workflow) {
   };
 }
 
-describe("fichiers réels", () => {
+describe("real files", () => {
   it.each<[string, number, number, number]>([
     ["article127_workflow", 13, 17, 24],
     ["codt_uniquelicence_workflow", 18, 24, 31],
     ["envclassone_workflow", 16, 21, 27],
     ["ticket_workflow", 9, 10, 20],
-  ])("%s : %i états, %i transitions, %i permissions", (name, states, transitions, permissions) => {
+  ])("%s: %i states, %i transitions, %i permissions", (name, states, transitions, permissions) => {
     const workflow = real(name);
     expect(workflow.states).toHaveLength(states);
     expect(workflow.transitions).toHaveLength(transitions);
@@ -56,7 +56,7 @@ describe("fichiers réels", () => {
     expect(workflow.raw).toEqual([]);
   });
 
-  it("article127 : conserve les anomalies de la spec, et invalidate_completion", () => {
+  it("article127: keeps the problems of the spec, and invalidate_completion", () => {
     expect(anomalies(real("article127_workflow"))).toEqual({
       unknownTransitions: ["complete -> invalidate_completion", "report_written -> validate_report_2"],
       unknownStates: [],
@@ -68,18 +68,18 @@ describe("fichiers réels", () => {
     });
   });
 
-  it("envclassone : garde les deux états « abandoned » et les références cassées", () => {
+  it("envclassone: keeps both “abandoned” states and the broken references", () => {
     const found = anomalies(real("envclassone_workflow"));
     expect(found.duplicateStates).toEqual(["abandoned"]);
     expect(found.unknownStates).toEqual(["pre_analysis"]);
     expect(found.unknownTransitions).toEqual(["inacceptable -> complete"]);
   });
 
-  it("ticket : garde les maps de permissions non déclarées", () => {
+  it("ticket: keeps the maps of undeclared permissions", () => {
     expect(anomalies(real("ticket_workflow")).undeclaredPermissions).toHaveLength(13);
   });
 
-  it("article127 : lit le détail d'un état, d'une transition et d'une variable", () => {
+  it("article127: reads the detail of a state, a transition and a variable", () => {
     const workflow = real("article127_workflow");
     expect(workflow).toMatchObject({
       id: "article127_workflow",
@@ -101,7 +101,7 @@ describe("fichiers réels", () => {
   });
 
   it.each(["article127_workflow", "codt_uniquelicence_workflow", "envclassone_workflow", "ticket_workflow"])(
-    "%s : chaque élément du fichier est rattaché au modèle",
+    "%s: each element of the file is attached to the model",
     (name) => {
       const document = load(`real/${name}/definition.xml`);
       const covered = new Set<Element>();
@@ -111,7 +111,7 @@ describe("fichiers réels", () => {
         } else if (value && typeof value === "object") {
           if (key === "source" || key === "descriptionSource" || key === "raw") {
             for (const element of walk(value as Element)) {
-              // Un `source` ne couvre que lui-même, un `raw` tout son contenu.
+              // A `source` only covers itself, a `raw` all its content.
               covered.add(element);
               if (key !== "raw") {
                 break;
@@ -124,16 +124,16 @@ describe("fichiers réels", () => {
       };
       collect(buildWorkflow(document));
       const missing = [...walk(document.root)].filter((element) => !covered.has(element));
-      // <default> est seulement le conteneur de la valeur.
+      // <default> is only the container of the value.
       expect([...new Set(missing.map(({ name }) => name))]).toEqual(["default"]);
     },
   );
 });
 
-describe("constructions absentes des fichiers réels", () => {
+describe("constructs absent from the real files", () => {
   const workflow = buildWorkflow(load("synthetic.xml"));
 
-  it("lit la description dans un élément ou un attribut", () => {
+  it("reads the description from an element or an attribute", () => {
     expect(workflow.description).toBe("Workflow de test");
     expect(state(workflow, "draft")).toMatchObject({
       title: "L'ébauche",
@@ -146,7 +146,7 @@ describe("constructions absentes des fichiers réels", () => {
     expect(both.raw.map(({ name }) => name)).toEqual(["description"]);
   });
 
-  it("lit le guard, l'action et la valeur par défaut", () => {
+  it("reads the guard, the action and the default value", () => {
     expect(workflow.title).toBe("Synthèse & cas limites");
     expect(workflow.managerBypass).toBe(true);
     const [publish, retract] = workflow.transitions;
@@ -160,12 +160,12 @@ describe("constructions absentes des fichiers réels", () => {
     expect(workflow.variables[0]!.default).toMatchObject({ kind: "value", text: "none" });
   });
 
-  it("garde en lecture seule les sections non gérées et les éléments inconnus", () => {
+  it("keeps unmanaged sections and unknown elements read-only", () => {
     expect(workflow.raw.map(({ name }) => name)).toEqual(["worklist", "script", "élément-inconnu"]);
     expect(state(workflow, "draft").raw.map(({ name }) => name)).toEqual(["assignment"]);
   });
 
-  it("ne perd pas les doublons d'un élément unique", () => {
+  it("does not lose the duplicates of a single element", () => {
     const odd = buildWorkflow(
       parseXml(
         '<dc-workflow><transition transition_id="t"><guard/><guard/></transition>' +
@@ -179,10 +179,10 @@ describe("constructions absentes des fichiers réels", () => {
 
   it.each<[string, string, number]>([
     ["autre racine", "<object/>", 1],
-    ["état sans identifiant", "<dc-workflow>\n<state/></dc-workflow>", 2],
-    ["transition sans identifiant", '<dc-workflow>\n\n<transition transition_id=""/></dc-workflow>', 3],
-    ["variable sans identifiant", "<dc-workflow><variable/></dc-workflow>", 1],
-  ])("refuse : %s", (_, text, line) => {
+    ["state without id", "<dc-workflow>\n<state/></dc-workflow>", 2],
+    ["transition without id", '<dc-workflow>\n\n<transition transition_id=""/></dc-workflow>', 3],
+    ["variable without id", "<dc-workflow><variable/></dc-workflow>", 1],
+  ])("refuses: %s", (_, text, line) => {
     expect(() => buildWorkflow(parseXml(text))).toThrow(XmlError);
     expect(() => buildWorkflow(parseXml(text))).toThrow(expect.objectContaining({ line }));
   });
