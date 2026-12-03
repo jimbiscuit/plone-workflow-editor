@@ -209,7 +209,7 @@
     "watch": "pnpm run watch:extension & pnpm run watch:webview",
     "watch:extension": "node esbuild.mjs --watch",
     "watch:webview": "vite build --watch",
-    "package": "pnpm run build && pnpm dlx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository",
+    "package": "node scripts/release.mjs --check && pnpm run build && node scripts/release.mjs && pnpm dlx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository",
     "typecheck":"tsc -p tsconfig.json && tsc -p webview/tsconfig.json",
     "test": "vitest run",
     "test:integration": "pnpm run build && node esbuild.mjs --tests && node dist/test/runTest.js"

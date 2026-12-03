@@ -22,6 +22,8 @@ pnpm run package
 code --install-extension plone-workflow-editor-0.0.1.vsix
 ```
 
+`pnpm run package` also bumps the version (see [Releasing](#releasing)), so the file name above follows the current version.
+
 ## Development
 
 | Command | Purpose |
@@ -38,6 +40,19 @@ In VS Code, F5 runs “Run Extension”.
 - `src/extension/`: the custom editors and the exchanges with VS Code.
 - `webview/`: the React interface.
 - `test/fixtures/real/`: real files, compared byte by byte. `.gitattributes` forbids git from converting their line endings.
+
+## Releasing
+
+`pnpm run package` computes the next version from the [Conventional Commits](https://www.conventionalcommits.org) made since the last `v*` tag (or, before the first tag, since the commit that set the current version):
+
+| Commits since the last release | New version |
+| --- | --- |
+| `feat!:`, `fix!:` or a `BREAKING CHANGE:` footer | major (minor while the version is 0.x) |
+| `feat:` | minor |
+| `fix:`, `perf:` | patch |
+| only `docs:`, `chore:`, `test:`, `refactor:`… or unprefixed messages | none: the current version is packaged again |
+
+Commit messages are written in English, as `type(scope): subject`. The highest level wins. When the version changes, the script updates `package.json` and the file name above, commits `chore(release): X.Y.Z` and creates the tag `vX.Y.Z`. It does not push: run `git push --follow-tags` yourself. It refuses to bump if the working tree has uncommitted changes, before building. `node scripts/release.mjs --dry-run` shows the next version without changing anything.
 
 ## Settings
 
